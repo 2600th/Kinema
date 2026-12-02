@@ -17,6 +17,10 @@ export default defineConfig({
   // Rapier ships its physics as a real .wasm module (ESM integration), streamed and compiled
   // in parallel with the other boot chunks instead of base64-decoded from JS.
   plugins: [wasm()],
+  define: {
+    // Web Analytics only makes sense on the Vercel deployment; forks and local builds ship without it.
+    __VERCEL_ANALYTICS__: JSON.stringify(process.env.VERCEL === '1'),
+  },
   optimizeDeps: {
     exclude: ['@dimforge/rapier3d'],
   },

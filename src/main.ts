@@ -1,7 +1,6 @@
 import { shouldUseCompatibilityRenderer } from "@core/mobilePlatform";
 import type { InputState } from "@core/types";
 import { detectGraphicsProfile, readDeviceHints } from "@renderer/qualityTier";
-import { inject } from "@vercel/analytics";
 import * as THREE from "three";
 import "./ui/theme.css";
 
@@ -26,8 +25,9 @@ function showBootstrapError(err: unknown): void {
 }
 
 async function bootstrap(): Promise<void> {
-  // Initialize Vercel Web Analytics
-  inject();
+  if (__VERCEL_ANALYTICS__) {
+    void import("@vercel/analytics").then(({ inject }) => inject());
+  }
 
   const bootstrapParams = new URLSearchParams(window.location.search);
   const forceWebGL = /^(1|true)$/i.test(bootstrapParams.get("forceWebGL") ?? "");
