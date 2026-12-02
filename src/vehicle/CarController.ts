@@ -89,7 +89,6 @@ type CarTuning = {
   readonly boostEngineRear: number;
   readonly reverseEngineFront: number;
   readonly reverseEngineRear: number;
-  readonly coastBrake: number;
   readonly serviceBrake: number;
   readonly handbrakeFrontBrake: number;
   readonly handbrakeRearBrake: number;
@@ -173,7 +172,9 @@ export const CAR_TUNING: CarTuning = {
   chassisHalfExtents: new THREE.Vector3(1.15, 0.18, 2.0),
   additionalMass: 8.8,
   centerOfMass: new RAPIER.Vector3(0, -0.35, 0.08),
-  principalAngularInertia: new RAPIER.Vector3(2.7, 4.4, 2.3),
+  // Pitch/roll inertia near a solid 2.3 x 4 m slab's: much lower and the stiff suspension's
+  // damper overshoots each step, so the car rocks between axles and loses yaw assist.
+  principalAngularInertia: new RAPIER.Vector3(11, 4.4, 8),
   additionalSolverIterations: 6,
   wheelRadius: 0.32,
   suspensionRestLength: 0.52,
@@ -192,15 +193,16 @@ export const CAR_TUNING: CarTuning = {
   boostEngineRear: 5.2,
   reverseEngineFront: 1.6,
   reverseEngineRear: 2.8,
-  coastBrake: 0.45,
   serviceBrake: 2.0,
   handbrakeFrontBrake: 0.8,
   handbrakeRearBrake: 4.0,
   frontFrictionSlip: 2.0,
   rearFrictionSlip: 2.2,
   handbrakeRearFrictionSlip: 1.8,
-  frontSideFriction: 2.1,
-  rearSideFriction: 2.3,
+  // Rapier solves each wheel's side friction alone, so stiffness above 1 overshoots and the
+  // chassis buzzes in yaw; the arcade lateral-grip assist supplies the extra grip instead.
+  frontSideFriction: 1,
+  rearSideFriction: 1,
   handbrakeRearSideFriction: 0.48,
   maxSteerAngle: Math.PI / 5.8,
   highSpeedSteerScale: 0.68,
@@ -228,7 +230,7 @@ export const CAR_TUNING: CarTuning = {
   driveAssistForwardAccel: 15.5,
   driveAssistBoostAccel: 19.5,
   driveAssistReverseAccel: 11.5,
-  driveAssistCoastDecel: 4.4,
+  driveAssistCoastDecel: 8,
   driveAssistBrakeDecel: 16,
   driveAssistLateralGrip: 9.5,
   driveAssistHandbrakeGrip: 2.2,
@@ -639,8 +641,10 @@ export function resolveCarDriveCommand(
 
   let frontEngineForce = 0;
   let rearEngineForce = 0;
-  let frontBrake = grounded ? tuning.coastBrake : 0;
-  let rearBrake = grounded ? tuning.coastBrake : 0;
+  // No wheel brake while coasting: the drive assist bleeds speed off, and a per-wheel brake at
+  // rest fights itself in yaw (each wheel corrects the whole spin) and makes a parked car buzz.
+  let frontBrake = 0;
+  let rearBrake = 0;
   let braking = false;
 
   if (throttle > 0.01) {
