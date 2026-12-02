@@ -102,7 +102,6 @@ export class LevelManager implements Disposable {
   private ladderZones: THREE.Box3[] = [];
   private simTime = 0;
   private animatedMaterials: AnimatedMaterialEntry[] = [];
-  private vfxNoiseTexture: THREE.CanvasTexture | null = null;
   private vfxLightningLight: THREE.PointLight | null = null;
   private dustMotes: DustMoteEntry[] = [];
   private sparkleParticles: { update(dt: number): void; dispose(): void } | null = null;
@@ -570,8 +569,6 @@ export class LevelManager implements Disposable {
     this.ladderZones = [];
     this.simTime = 0;
     this.animatedMaterials = [];
-    this.vfxNoiseTexture?.dispose();
-    this.vfxNoiseTexture = null;
     this.vfxLightningLight = null;
     this.dustMotes = [];
     this.sparkleParticles?.dispose();
@@ -943,7 +940,6 @@ export class LevelManager implements Disposable {
     this.dustMotes = result.dustMotes;
     this.sparkleParticles = result.sparkleParticles;
     this.spawnPoint = result.spawnPoint;
-    this.vfxNoiseTexture = result.vfxNoiseTexture;
     this.vfxLightningLight = result.vfxLightningLight;
     this.navMeshManager = result.navMeshManager;
     this.navPatrolSystem = result.navPatrolSystem;
