@@ -37,7 +37,8 @@ test("main menu renders correctly with no bootstrap errors", async ({ page }) =>
 
   // Verify main menu UI elements
   await expect(page.locator("text=Kinema")).toBeVisible();
-  await expect(page.locator("text=Play")).toBeVisible();
+  // The hidden results card also says "Play again", so match the menu button exactly.
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
   await expect(page.locator("text=Settings")).toBeVisible();
   await expect(page.locator("text=Quit")).toBeVisible();
 

@@ -15,3 +15,5 @@ skills-lock.json
 /screenshots
 test-results/
 .superpowers/
+# Written by tests/station-screenshots.ts on every run.
+/tests/screenshots/stations/

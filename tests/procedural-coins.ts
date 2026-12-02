@@ -37,22 +37,34 @@ test.describe("Procedural Coins", () => {
     const initialCoins = await listCoins(page);
     expect(initialCoins.length).toBeGreaterThan(8);
 
-    const [firstCoin, secondCoin] = initialCoins;
-    expect(firstCoin).toBeDefined();
-    expect(secondCoin).toBeDefined();
+    // Nearby coins fly to the hero, so a pickup can bring neighbours with it: take two coins
+    // far apart and check the count against what actually left the list.
+    const firstCoin = initialCoins[0];
+    const distance = (coin: (typeof initialCoins)[number]) =>
+      Math.hypot(coin.position.x - firstCoin.position.x, coin.position.z - firstCoin.position.z);
+    const secondCoin = initialCoins.reduce((far, coin) => (distance(coin) > distance(far) ? coin : far));
+    expect(distance(secondCoin)).toBeGreaterThan(10);
 
     await collectCoin(page, firstCoin.id);
-    await page.waitForFunction(() => (window as any).__KINEMA__.getCollectibleCount() === 1, undefined, { timeout: 10_000 });
+    await page.waitForFunction(() => (window as any).__KINEMA__.getCollectibleCount() >= 1, undefined, { timeout: 10_000 });
+    await page.waitForTimeout(600);
 
     let remaining = await listCoins(page);
     expect(remaining.some((coin) => coin.id === firstCoin.id)).toBe(false);
+    expect(await getCoinCount(page)).toBe(initialCoins.length - remaining.length);
+    const afterFirst = remaining.length;
 
     await collectCoin(page, secondCoin.id);
-    await page.waitForFunction(() => (window as any).__KINEMA__.getCollectibleCount() === 2, undefined, { timeout: 10_000 });
+    await page.waitForFunction(
+      (id) => !(window as any).__KINEMA__.listCollectibles().some((coin: { id: string }) => coin.id === id),
+      secondCoin.id,
+      { timeout: 10_000 },
+    );
+    await page.waitForTimeout(600);
 
     remaining = await listCoins(page);
-    expect(remaining.some((coin) => coin.id === secondCoin.id)).toBe(false);
-    expect(remaining.length).toBe(initialCoins.length - 2);
+    expect(remaining.length).toBeLessThan(afterFirst);
+    expect(await getCoinCount(page)).toBe(initialCoins.length - remaining.length);
   });
 
   test("direct station loads spawn only that station's coin subset", async ({ page }) => {
