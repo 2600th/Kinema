@@ -52,6 +52,15 @@ export class ParticleSystem implements RuntimeSystem {
       }),
     );
     this.unsubs.push(
+      // Vehicle hits throw up the same dust ring as a hard landing; drifts leave tyre smoke.
+      this.eventBus.on("vehicle:impact", ({ position, impactSpeed }) => {
+        this.gameParticles?.landingImpact(position, impactSpeed);
+      }),
+      this.eventBus.on("vehicle:skid", ({ position, intensity }) => {
+        this.gameParticles?.skidSmoke(position, intensity);
+      }),
+    );
+    this.unsubs.push(
       this.eventBus.on("player:respawned", () => {
         if (this.gameParticles) {
           this.gameParticles.landingImpact(this.playerController.groundPosition, 8);

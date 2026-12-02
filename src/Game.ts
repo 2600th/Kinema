@@ -204,6 +204,13 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
           { duration: 0, onStart: () => this.fovPunch.punch(chomper ? 2 : 1.2) },
         ]);
       }),
+      // Vehicle crashes and hard landings scale shake and FOV kick with the speed lost; big ones freeze a beat.
+      this.eventBus.on("vehicle:impact", ({ impactSpeed, landing }) => {
+        const k = Math.min(1, Math.max(0, (impactSpeed - 2.5) / 15));
+        this.camera.addTrauma(0.1 + k * 0.35);
+        this.fovPunch.punch(landing ? -1 - k * 1.5 : -1.5 - k * 2.5);
+        if (k > 0.45) this.hitstop.trigger(0.05);
+      }),
       this.eventBus.on("bounce:launched", () => {
         this.feedbackPlayer.play([
           { duration: 0, onStart: () => this.fovPunch.punch(2.4) },

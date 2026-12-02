@@ -230,6 +230,10 @@ export interface EventMap {
   "vehicle:engineStop": undefined;
   "vehicle:speedUpdate": { speedNorm: number };
   "vehicle:handlingUpdate": VehicleHandlingFeelState | null;
+  /** The driven vehicle hit something or landed hard (impactSpeed: m/s lost in one step). */
+  "vehicle:impact": { position: THREE.Vector3; impactSpeed: number; landing: boolean };
+  /** A drifting wheel is scrubbing the ground (intensity 0..1; position is reused, copy to keep). */
+  "vehicle:skid": { position: THREE.Vector3; intensity: number };
   "menu:toggle": undefined;
   "menu:opened": { screen: string };
   "menu:closed": undefined;

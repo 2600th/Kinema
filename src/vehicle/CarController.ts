@@ -1040,6 +1040,18 @@ export class CarController implements VehicleController {
     this.physicsWorld.removeBody(this.body);
   }
 
+  getSkidPoints(out: THREE.Vector3[]): number {
+    let count = 0;
+    // Rear wheels (2, 3) are the ones that step out in a drift.
+    for (let i = 2; i < 4 && count < out.length; i++) {
+      if (!this.wheelInContact[i]) continue;
+      const point = this.vehicleController.wheelContactPoint(i, _rv3A);
+      if (!point) continue;
+      out[count++].set(point.x, point.y, point.z);
+    }
+    return count;
+  }
+
   getDebugState(): {
     contactWheelCount: number;
     groundedWheelCount: number;

@@ -11,7 +11,16 @@ import type {
 } from "@core/types";
 import { NULL_INPUT } from "@core/types";
 import type { InteractionManager } from "@interaction/InteractionManager";
+import * as THREE from "three";
 import type { VehicleController } from "./VehicleController";
+import { detectVehicleImpact, VehicleLandingTracker } from "./vehicleImpact";
+
+/** Seconds between impact events, so one crash's rebounds read as a single hit. */
+const IMPACT_COOLDOWN = 0.25;
+/** Drift amount above which the rear wheels smoke. */
+const SKID_DRIFT_THRESHOLD = 0.3;
+/** Seconds between skid puffs per wheel. */
+const SKID_INTERVAL = 1 / 20;
 
 export class VehicleManager implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Disposable {
   private static readonly VEHICLE_RESET_Y = -8;
@@ -21,6 +30,13 @@ export class VehicleManager implements FixedUpdatable, PostPhysicsUpdatable, Upd
   /** Blocks immediate re-entry on the same tick as an exit. */
   private exitCooldown = 0;
   private unsubs: (() => void)[] = [];
+  /** Active vehicle's velocity after its own impulses, before the world step. */
+  private readonly preStepVelocity = new THREE.Vector3();
+  private hasPreStepVelocity = false;
+  private impactCooldown = 0;
+  private readonly landingTracker = new VehicleLandingTracker();
+  private skidTimer = 0;
+  private readonly skidPoints = [new THREE.Vector3(), new THREE.Vector3()];
 
   constructor(
     private eventBus: EventBus,
@@ -79,15 +95,23 @@ export class VehicleManager implements FixedUpdatable, PostPhysicsUpdatable, Upd
       this.active.setControlYaw(this.camera.getYaw());
     }
     if (this.active) {
+      this.emitImpact(this.active, dt);
       this.active.fixedUpdate(dt);
       this.resetIfOutOfBounds(this.active);
       const lv = this.active.body.linvel();
+      this.preStepVelocity.set(lv.x, lv.y, lv.z);
+      this.hasPreStepVelocity = true;
       const sn = Math.min(Math.hypot(lv.x, lv.z) / 18, 1);
       const handlingFeel = this.active.getHandlingFeelState?.() ?? null;
       this.camera.setVehicleSpeedRatio(sn);
       this.camera.setVehicleHandlingFeel(handlingFeel);
       this.eventBus.emit("vehicle:speedUpdate", { speedNorm: sn });
       this.eventBus.emit("vehicle:handlingUpdate", handlingFeel);
+      if (handlingFeel) {
+        const landingSpeed = this.landingTracker.update(handlingFeel.grounded, lv.y, dt);
+        if (landingSpeed !== null) this.emitImpactEvent(this.active, landingSpeed, true);
+      }
+      this.emitSkids(this.active, handlingFeel?.grounded ? handlingFeel.driftAmount : 0, dt);
       return;
     }
     // Keep parked vehicles simulating (e.g., drone auto-landing).
@@ -146,9 +170,41 @@ export class VehicleManager implements FixedUpdatable, PostPhysicsUpdatable, Upd
     this.vehicles.clear();
   }
 
+  /** The world step just ended: a big velocity change since the last tick is a crash or landing. */
+  private emitImpact(vehicle: VehicleController, dt: number): void {
+    this.impactCooldown = Math.max(0, this.impactCooldown - dt);
+    if (!this.hasPreStepVelocity || this.impactCooldown > 0) return;
+    const impact = detectVehicleImpact(this.preStepVelocity, vehicle.body.linvel());
+    if (impact) this.emitImpactEvent(vehicle, impact.impactSpeed, impact.landing);
+  }
+
+  private emitImpactEvent(vehicle: VehicleController, impactSpeed: number, landing: boolean): void {
+    if (this.impactCooldown > 0) return;
+    this.impactCooldown = IMPACT_COOLDOWN;
+    const p = vehicle.body.translation();
+    this.eventBus.emit("vehicle:impact", { position: new THREE.Vector3(p.x, p.y, p.z), impactSpeed, landing });
+  }
+
+  private emitSkids(vehicle: VehicleController, driftAmount: number, dt: number): void {
+    if (driftAmount < SKID_DRIFT_THRESHOLD || !vehicle.getSkidPoints) {
+      this.skidTimer = 0;
+      return;
+    }
+    this.skidTimer -= dt;
+    if (this.skidTimer > 0) return;
+    this.skidTimer = SKID_INTERVAL;
+    const intensity = Math.min(1, (driftAmount - SKID_DRIFT_THRESHOLD) / (1 - SKID_DRIFT_THRESHOLD) + 0.25);
+    const count = vehicle.getSkidPoints(this.skidPoints);
+    for (let i = 0; i < count; i++) {
+      this.eventBus.emit("vehicle:skid", { position: this.skidPoints[i], intensity });
+    }
+  }
+
   private enterVehicle(vehicle: VehicleController): void {
     if (this.active || this.exitCooldown > 0) return;
     this.releaseHeldInteractionBeforeEntry();
+    this.hasPreStepVelocity = false;
+    this.landingTracker.reset();
     this.active = vehicle;
     this.player.setActive(false);
     this.player.setEnabled(false);

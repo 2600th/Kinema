@@ -23,6 +23,7 @@ export class GameParticles {
   private hurtGlowPool: ParticlePool;
   private beaconSparkPool: ParticlePool;
   private beaconGlowPool: ParticlePool;
+  private smokePool: ParticlePool;
 
   constructor(scene: THREE.Scene) {
     // Dust: earthy brown, normal blending, soft and floaty
@@ -86,6 +87,18 @@ export class GameParticles {
       gravity: 1.1,
       drag: 1.15,
       additive: true,
+    });
+
+    // Tyre smoke: big pale puffs that drift up and hang in the air behind a drifting car.
+    this.smokePool = new ParticlePool(scene, {
+      maxParticles: 160,
+      size: 0.62,
+      sizeVariation: 0.5,
+      // Lavender-grey, not white: it has to read against the cream floor tiles as well as the sky.
+      color: new THREE.Color(0xb9b2cc),
+      gravity: -0.6,
+      drag: 2.6,
+      additive: false,
     });
 
     this.beaconGlowPool = new ParticlePool(scene, {
@@ -374,8 +387,23 @@ export class GameParticles {
     });
   }
 
+  /** Tyre smoke puff at a skidding wheel's contact point (intensity 0..1). */
+  skidSmoke(position: THREE.Vector3, intensity: number): void {
+    _emitPos.copy(position);
+    _emitPos.y += 0.08;
+    _dustVelMin.set(-0.5, 0.2, -0.5);
+    _dustVelMax.set(0.5, 0.5 + intensity * 0.5, 0.5);
+    this.smokePool.emit(_emitPos, intensity > 0.6 ? 3 : 2, {
+      velocityMin: _dustVelMin,
+      velocityMax: _dustVelMax,
+      lifetime: 0.55 + intensity * 0.35,
+      spread: 0.18,
+    });
+  }
+
   update(dt: number, camera?: THREE.Camera): void {
     this.dustPool.update(dt, camera);
+    this.smokePool.update(dt, camera);
     this.sparkPool.update(dt, camera);
     this.coinGlowPool.update(dt, camera);
     this.hurtSparkPool.update(dt, camera);
@@ -386,6 +414,7 @@ export class GameParticles {
 
   dispose(): void {
     this.dustPool.dispose();
+    this.smokePool.dispose();
     this.sparkPool.dispose();
     this.coinGlowPool.dispose();
     this.hurtSparkPool.dispose();

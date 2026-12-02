@@ -57,4 +57,6 @@ export interface VehicleController extends FixedUpdatable, PostPhysicsUpdatable,
   getSteeringDebugTrace?(): unknown;
   dumpSteeringDebugTrace?(): unknown;
   getHandlingFeelState?(): VehicleHandlingFeelState | null;
+  /** Optional: write the world contact points of wheels that can skid into `out`; returns the count. */
+  getSkidPoints?(out: THREE.Vector3[]): number;
 }

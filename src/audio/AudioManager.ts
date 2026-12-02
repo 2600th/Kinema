@@ -508,6 +508,9 @@ export class AudioManager implements AudioController {
       }),
     );
 
+    this.unsubscribers.push(
+      this.eventBus.on("vehicle:impact", ({ impactSpeed }) => this.sfxEngine.landHard(impactSpeed)),
+    );
     this.unsubscribers.push(this.eventBus.on("vehicle:engineStart", () => this.startEngine()));
     this.unsubscribers.push(this.eventBus.on("vehicle:engineStop", () => this.stopEngine()));
     this.unsubscribers.push(this.eventBus.on("vehicle:speedUpdate", ({ speedNorm }) => this.updateEngine(speedNorm)));
