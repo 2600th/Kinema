@@ -23,6 +23,7 @@ import { ColliderFactory } from "@physics/ColliderFactory";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 // ---------------------------------------------------------------------------
 // Result type returned to LevelManager after a procedural build.
@@ -111,6 +112,22 @@ const SIGN_FONT_DISPLAY = '"Fredoka Variable", "Arial Rounded MT Bold", "Segoe U
 const SIGN_FONT_BODY = '"Nunito Variable", "Segoe UI", Arial, sans-serif';
 
 /** Canvas text never triggers webfont downloads, so request the sign fonts before drawing. */
+/**
+ * Rectangular band that hugs the outside of a width x length footprint: four thin strips,
+ * `thickness` proud of each side face and `height` tall, merged into one geometry.
+ */
+function createRimBandGeometry(width: number, length: number, thickness: number, height: number): THREE.BufferGeometry {
+  const strips = [
+    new THREE.BoxGeometry(width + thickness * 2, height, thickness).translate(0, 0, length / 2 + thickness / 2),
+    new THREE.BoxGeometry(width + thickness * 2, height, thickness).translate(0, 0, -length / 2 - thickness / 2),
+    new THREE.BoxGeometry(thickness, height, length).translate(width / 2 + thickness / 2, 0, 0),
+    new THREE.BoxGeometry(thickness, height, length).translate(-width / 2 - thickness / 2, 0, 0),
+  ];
+  const merged = mergeGeometries(strips);
+  for (const strip of strips) strip.dispose();
+  return merged ?? new THREE.BoxGeometry(width, height, length);
+}
+
 async function loadSignFonts(): Promise<void> {
   if (typeof document === "undefined" || !document.fonts) return;
   await Promise.all([
@@ -363,17 +380,17 @@ export class ProceduralBuilder {
       this.colliders.push(this.colliderFactory.createTrimesh(pedestal));
       this.createBayAccessRamps(z, bayWidth, bayTopY, stationColor);
 
-      // Emissive accent edge — glowing strip around the pedestal top edge for bloom.
-      // Subtle emissive accent — gentle bloom glow.
+      // Glowing trim band wrapped around the pedestal's outer rim (a ring, not a slab, so the
+      // tiled top stays visible). One merged geometry per bay keeps it a single draw call.
       const accentMat = new THREE.MeshStandardMaterial({
         color: 0x000000,
         emissive: stationColor,
-        emissiveIntensity: 2.0,
-        roughness: 0.0,
+        emissiveIntensity: 1.6,
+        roughness: 0.3,
         metalness: 0.0,
       });
-      const accentRing = new THREE.Mesh(new THREE.BoxGeometry(bayWidth + 0.2, 0.06, bayLength + 0.2), accentMat);
-      accentRing.position.set(0, bayTopY + 0.03, z);
+      const accentRing = new THREE.Mesh(createRimBandGeometry(bayWidth, bayLength, 0.1, 0.09), accentMat);
+      accentRing.position.set(0, bayTopY - 0.05, z);
       accentRing.name = `ShowcaseBayAccent${i}`;
       this.scene.add(accentRing);
       this.meshes.push(accentRing);
@@ -2055,16 +2072,11 @@ export class ProceduralBuilder {
     const overlap = 0.01;
     const edgeInset = 0.35;
     const longitudinalSize = new THREE.Vector3(bayWidth - edgeInset * 2, rampThickness, rampRun);
-    const rampMaterial = new THREE.MeshPhysicalMaterial({
-      color: stationColor,
-      roughness: 0.24,
-      metalness: 0.0,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.08,
-      transmission: 0.0,
-      thickness: 0.0,
-      emissive: stationColor,
-      emissiveIntensity: 0.06,
+    // Same bevelled tiles as the pedestal so ramp and stage read as one piece.
+    const rampMaterial = createToyMaterial(stationColor, {
+      tiled: true,
+      maxAnisotropy: this.maxAnisotropy,
+      roughness: 0.44,
     });
 
     this.createStaticRamp(
@@ -2102,7 +2114,8 @@ export class ProceduralBuilder {
     kind = "showcase-static",
     extraUserData?: Record<string, unknown>,
   ): void {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z), material);
+    // Box-projected UVs keep tiled toy materials at 1 m per tile; untextured materials ignore them.
+    const mesh = new THREE.Mesh(applyBoxProjectedUVs(new THREE.BoxGeometry(size.x, size.y, size.z), 1), material);
     mesh.name = `${name}_col`;
     mesh.position.copy(position);
     mesh.rotation.copy(rotation);
