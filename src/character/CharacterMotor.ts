@@ -53,6 +53,61 @@ export function notSensorOrVehicle(c: RAPIER.Collider): boolean {
   return true;
 }
 
+/**
+ * The steepest non-walkable surface the capsule is touching (a wall or a slope past
+ * `maxSlopeAngle`), written to `out` as the surface normal facing the player. Ceilings and
+ * walkable floors are ignored. Returns false when there is no such contact.
+ */
+export function findSteepContactNormal(
+  world: RAPIER.World,
+  collider: RAPIER.Collider,
+  maxSlopeAngle: number,
+  out: THREE.Vector3,
+): boolean {
+  const walkableUp = Math.cos(maxSlopeAngle);
+  let found = false;
+  world.contactPairsWith(collider, (other) => {
+    if (other.isSensor()) return;
+    world.contactPair(collider, other, (manifold, flipped) => {
+      if (manifold.numContacts() === 0) return;
+      const n = manifold.normal();
+      // The manifold normal points from the first collider to the second; face it at the player.
+      const sign = flipped ? 1 : -1;
+      const ny = n.y * sign;
+      if (ny >= walkableUp || ny < -0.2) return;
+      if (!found || ny < out.y) {
+        out.set(n.x * sign, ny, n.z * sign);
+        found = true;
+      }
+    });
+  });
+  return found;
+}
+
+const _steepNormal = new THREE.Vector3();
+
+/**
+ * Pushing into a wall or a too-steep slope lets the solver slide the capsule up its face.
+ * Remove the horizontal part of `velocity` (x/z) that drives into such a surface.
+ */
+export function rejectPushIntoSteepContact(
+  world: RAPIER.World,
+  collider: RAPIER.Collider,
+  maxSlopeAngle: number,
+  velocity: { x: number; z: number },
+): void {
+  if (!findSteepContactNormal(world, collider, maxSlopeAngle, _steepNormal)) return;
+  const len = Math.hypot(_steepNormal.x, _steepNormal.z);
+  if (len < 1e-4) return;
+  const nx = _steepNormal.x / len;
+  const nz = _steepNormal.z / len;
+  const into = velocity.x * nx + velocity.z * nz;
+  if (into < 0) {
+    velocity.x -= into * nx;
+    velocity.z -= into * nz;
+  }
+}
+
 export interface GroundInfo {
   closeToGround: boolean;
   movementGrounded: boolean;

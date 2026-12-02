@@ -1,7 +1,7 @@
 import { type InputState, STATE } from "@core/types";
 import RAPIER from "@dimforge/rapier3d";
 import * as THREE from "three";
-import { shouldApplyGroundReaction } from "../CharacterMotor";
+import { rejectPushIntoSteepContact, shouldApplyGroundReaction } from "../CharacterMotor";
 import type { CharacterMode, PlayerContext } from "./CharacterMode";
 
 // Pre-allocated vectors for air movement and jump logic.
@@ -10,6 +10,7 @@ const _jumpVelocityVec = new THREE.Vector3();
 const _jumpDirection = new THREE.Vector3();
 const _actualSlopeNormal = new THREE.Vector3(0, 1, 0);
 const _standingForcePoint = new THREE.Vector3();
+const _airVelocity = { x: 0, z: 0 };
 
 const _rv3A = new RAPIER.Vector3(0, 0, 0);
 const _rv3B = new RAPIER.Vector3(0, 0, 0);
@@ -139,7 +140,11 @@ export class AirMode implements CharacterMode {
       nextVz = lv.z + (0 - lv.z) * t;
     }
 
-    ctx.body.setLinvel(_setRV(_rv3A, nextVx, lv.y, nextVz), true);
+    _airVelocity.x = nextVx;
+    _airVelocity.z = nextVz;
+    rejectPushIntoSteepContact(ctx.physicsWorld.world, ctx.collider, ctx.config.slopeMaxAngle, _airVelocity);
+
+    ctx.body.setLinvel(_setRV(_rv3A, _airVelocity.x, lv.y, _airVelocity.z), true);
   }
 
   // ---------------------------------------------------------------------------

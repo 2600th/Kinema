@@ -1,13 +1,14 @@
 import { type InputState, STATE } from "@core/types";
 import RAPIER from "@dimforge/rapier3d";
 import * as THREE from "three";
-import { shouldApplyGroundReaction } from "../CharacterMotor";
+import { rejectPushIntoSteepContact, shouldApplyGroundReaction } from "../CharacterMotor";
 import type { CharacterMode, PlayerContext } from "./CharacterMode";
 
 // Pre-allocated vectors for movement, step assist, and crouch logic.
 /** How far a grabbed box may run ahead or lag behind (m) before it holds the player back. */
 const GRAB_HOLD_SLACK = 0.12;
 const _movingDirection = new THREE.Vector3();
+const _groundVelocity = { x: 0, z: 0 };
 const _actualSlopeNormal = new THREE.Vector3(0, 1, 0);
 const _standingForcePoint = new THREE.Vector3();
 const _distanceFromCharacterToObject = new THREE.Vector3();
@@ -320,6 +321,12 @@ export class GroundedMode implements CharacterMode {
           }
         }
 
+        // A too-steep face dropping away ahead (a bevelled ledge, a ramp's far end) is an edge
+        // to walk off, not a slope to run down: following it points the move into the floor.
+        if (forwardSlopeTooSteep && slopeDirY < 0) {
+          useSlope = false;
+        }
+
         if (slopeDirY > 0.001) {
           slopeExtraMultiplier = 1 + ctx.config.slopeUpExtraForce;
         } else if (slopeDirY < -0.001) {
@@ -381,7 +388,11 @@ export class GroundedMode implements CharacterMode {
       nextVz = relVz0 + (0 - relVz0) * t + platformVz;
     }
 
-    ctx.body.setLinvel(_setRV(_rv3A, nextVx, nextVy, nextVz), true);
+    _groundVelocity.x = nextVx;
+    _groundVelocity.z = nextVz;
+    rejectPushIntoSteepContact(ctx.physicsWorld.world, ctx.collider, ctx.config.slopeMaxAngle, _groundVelocity);
+
+    ctx.body.setLinvel(_setRV(_rv3A, _groundVelocity.x, nextVy, _groundVelocity.z), true);
   }
 
   // ---------------------------------------------------------------------------
