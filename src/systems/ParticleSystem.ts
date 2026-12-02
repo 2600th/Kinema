@@ -98,6 +98,10 @@ export class ParticleSystem implements RuntimeSystem {
         const at = position.clone();
         emit((p) => p.stompBurst(at));
       }),
+      this.eventBus.on("checkpoint:activated", ({ position }) => {
+        const at = this.playerController.position.clone().set(position.x, position.y + 2.6, position.z);
+        emit((p) => p.beaconComplete(at));
+      }),
       this.eventBus.on("bounce:launched", ({ position }) => {
         const at = position.clone();
         emit((p) => p.bounceBurst(at));
