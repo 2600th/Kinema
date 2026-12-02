@@ -14,6 +14,7 @@ import {
   STATION_SPAWN_OVERRIDES,
 } from "@level/ShowcaseLayout";
 import { SparkleParticles } from "@level/SparkleParticles";
+import { applyBoxProjectedUVs, createToyMaterial, TOY_PALETTE } from "@level/style/toyStyle";
 import { NavDebugOverlay } from "@navigation/NavDebugOverlay";
 import { NavMeshManager } from "@navigation/NavMeshManager";
 import { NavPatrolSystem } from "@navigation/NavPatrolSystem";
@@ -105,8 +106,6 @@ export interface ProceduralBuildResult {
  * (loading, unloading, runtime updates) while this class owns geometry creation.
  */
 export class ProceduralBuilder {
-  private static groundGridTextureTemplate: THREE.CanvasTexture | null = null;
-  private static floorRoughnessTextureTemplate: THREE.CanvasTexture | null = null;
   private static sectionLabelTextureTemplates = new Map<string, THREE.CanvasTexture>();
 
   // Accumulator arrays populated during build and returned as ProceduralBuildResult.
@@ -158,55 +157,15 @@ export class ProceduralBuilder {
   async build(onProgress?: (progress: number) => void): Promise<void> {
     this.progressCallback = onProgress;
     onProgress?.(0.05);
-    const gridTexture = this.createGroundGridTexture();
-    // ── Astro Bot-inspired bright, plastic-toy palette — all clearcoat for premium look ──
-    const floorMat = new THREE.MeshPhysicalMaterial({
-      color: 0xe8ecf0,
-      map: gridTexture,
-      roughness: 0.25,
-      metalness: 0.0,
-      clearcoat: 0.6,
-      clearcoatRoughness: 0.15,
-    });
-    const stepMat = new THREE.MeshPhysicalMaterial({
-      color: 0x00a2ff,
-      roughness: 0.35,
-      metalness: 0.0,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
-      emissive: 0x0066cc,
-      emissiveIntensity: 0.1,
-    });
-    const slopeMat = new THREE.MeshPhysicalMaterial({
-      color: 0x33cc33,
-      roughness: 0.35,
-      metalness: 0.0,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
-    });
-    const obstacleMat = new THREE.MeshPhysicalMaterial({
-      color: 0xff3366,
-      roughness: 0.3,
-      metalness: 0.0,
-      clearcoat: 0.8,
-      clearcoatRoughness: 0.1,
-      emissive: 0xff1144,
-      emissiveIntensity: 0.08,
-    });
-    const kinematicPlatformMat = new THREE.MeshPhysicalMaterial({
-      color: 0xffd700,
-      roughness: 0.25,
-      metalness: 0.0,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
-    });
-    const floatingPlatformMat = new THREE.MeshPhysicalMaterial({
-      color: 0x00cccc,
-      roughness: 0.3,
-      metalness: 0.0,
-      clearcoat: 0.8,
-      clearcoatRoughness: 0.1,
-    });
+    // ── Toy-box palette: glossy painted plastic, bevelled tiles on walkable floors ──
+    const tileOptions = { tiled: true, maxAnisotropy: this.maxAnisotropy } as const;
+    const floorMat = createToyMaterial(TOY_PALETTE.cream, { ...tileOptions, roughness: 0.5 });
+    const baseRockMat = createToyMaterial(TOY_PALETTE.rock, { roughness: 0.7 });
+    const stepMat = createToyMaterial(TOY_PALETTE.sky, { roughness: 0.38 });
+    const slopeMat = createToyMaterial(TOY_PALETTE.lime, { roughness: 0.4 });
+    const obstacleMat = createToyMaterial(TOY_PALETTE.coral, { roughness: 0.36 });
+    const kinematicPlatformMat = createToyMaterial(TOY_PALETTE.sunny, { roughness: 0.34 });
+    const floatingPlatformMat = createToyMaterial(TOY_PALETTE.teal, { roughness: 0.36 });
     const fallbackGrassMat = this.supportsAdvancedGpuEffects
       ? null
       : new THREE.MeshStandardMaterial({
@@ -226,7 +185,7 @@ export class ProceduralBuilder {
       const stationZ = getShowcaseStationZ(this.stationFilterKey!);
       const stationFloorSize = new THREE.Vector3(60, 1, 30);
       const stationFloor = new THREE.Mesh(
-        new THREE.BoxGeometry(stationFloorSize.x, stationFloorSize.y, stationFloorSize.z),
+        applyBoxProjectedUVs(new THREE.BoxGeometry(stationFloorSize.x, stationFloorSize.y, stationFloorSize.z), 2),
         floorMat,
       );
       stationFloor.position.set(0, -1.5, stationZ);
@@ -240,7 +199,7 @@ export class ProceduralBuilder {
     // Broad floor
     if (buildAll) {
       const floorSize = new THREE.Vector3(SHOWCASE_LAYOUT.hall.width, 5, SHOWCASE_LAYOUT.hall.length);
-      const floor = new THREE.Mesh(new THREE.BoxGeometry(floorSize.x, floorSize.y, floorSize.z), floorMat);
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(floorSize.x, floorSize.y, floorSize.z), baseRockMat);
       // WHY: The showcase hall floor surface sits at y=-1.0. If the broad floor
       // also has its top face at y=-1.0, the two coplanar surfaces z-fight and
       // the grid flickers. Keep the broad floor below the hall floor plane.
@@ -264,26 +223,8 @@ export class ProceduralBuilder {
     const bayPedestalY = SHOWCASE_LAYOUT.bay.pedestalY;
     const bayPedestalHeight = SHOWCASE_LAYOUT.bay.pedestalHeight;
     const bayTopY = getShowcaseBayTopY();
-    // Corridor-only assets are created lazily below so station-filter loads skip the work.
-    // Correct texture repeat for corridor aspect ratio (60w x 700l ≈ 1:12).
-    // Both grid and roughness maps need proportional repeat so tiles are square in world space.
-    const floorRoughnessNoise = buildAll ? this.createFloorRoughnessTexture() : null;
-    const corridorAspect = buildAll ? hallLength / hallWidth : 1;
-    const hallGridTex = buildAll ? gridTexture.clone() : null;
-    hallGridTex?.repeat.set(10, 10 * corridorAspect);
-    if (hallGridTex) hallGridTex.needsUpdate = true;
-    floorRoughnessNoise?.repeat.set(3, 3 * corridorAspect);
-    // Bright white clearcoat floor — shiny Astro Bot toybox plastic.
-    const hallFloorMat = new THREE.MeshPhysicalMaterial({
-      color: 0xf0f4f8,
-      roughness: 0.2,
-      metalness: 0.0,
-      clearcoat: 0.8,
-      clearcoatRoughness: 0.1,
-    });
-    hallFloorMat.map = hallGridTex;
-    hallFloorMat.roughnessMap = floorRoughnessNoise;
-    hallFloorMat.needsUpdate = true;
+    // Walkway floor: the same cream tiles as the station floors, 2 m per tile.
+    const hallFloorMat = floorMat;
     // (Walls removed — open-air design. hallWallMat no longer needed.)
     // Bay material is now per-station themed (see stationColors array below).
 
@@ -293,7 +234,7 @@ export class ProceduralBuilder {
     if (buildAll) {
       const hallFloorSize = new THREE.Vector3(hallWidth, 0.6, hallLength);
       const hallFloor = new THREE.Mesh(
-        new THREE.BoxGeometry(hallFloorSize.x, hallFloorSize.y, hallFloorSize.z),
+        applyBoxProjectedUVs(new THREE.BoxGeometry(hallFloorSize.x, hallFloorSize.y, hallFloorSize.z), 2),
         hallFloorMat,
       );
       hallFloor.position.set(0, -1.3, showcaseCenterZ);
@@ -365,22 +306,22 @@ export class ProceduralBuilder {
 
     await this.yieldProgress(0.2);
 
-    // ── Per-station Astro Bot color theme palette ──
+    // ── Per-station candy palette (order matches SHOWCASE_STATION_ORDER) ──
     const stationColors: number[] = [
-      0x00a2ff, // steps — sky blue
-      0x33cc33, // slopes — green
-      0xffcc66, // movement — warm yellow
-      0xff3399, // doubleJump — hot pink
-      0x00ffff, // grab — cyan
-      0xff6600, // throw — orange
-      0x9900ff, // door — purple
-      0xffd700, // vehicles — gold
-      0x00b3b3, // platformsMoving — teal
-      0xe63900, // platformsPhysics — red
-      0x00e680, // materials — emerald
-      0x4b0082, // vfx — indigo
-      0xc0c0c0, // navigation — silver
-      0xffdf00, // futureA — bright yellow
+      TOY_PALETTE.sky, // steps
+      TOY_PALETTE.lime, // slopes
+      TOY_PALETTE.sunny, // movement
+      TOY_PALETTE.bubblegum, // doubleJump
+      TOY_PALETTE.aqua, // grab
+      TOY_PALETTE.tangerine, // throw
+      TOY_PALETTE.lilac, // door
+      TOY_PALETTE.coral, // vehicles
+      TOY_PALETTE.teal, // platformsMoving
+      TOY_PALETTE.berry, // platformsPhysics
+      TOY_PALETTE.mint, // materials
+      TOY_PALETTE.grape, // vfx
+      TOY_PALETTE.peach, // navigation
+      TOY_PALETTE.lemon, // futureA
     ];
 
     // Bay pedestals: all in normal mode, single target in station mode.
@@ -392,20 +333,10 @@ export class ProceduralBuilder {
       // Per-station colored pedestal — MeshPhysicalMaterial with clearcoat for premium plastic.
       const stationColorIdx = SHOWCASE_STATION_ORDER.indexOf(stationKeys[i] ?? stationKeys[0]);
       const stationColor = stationColors[stationColorIdx] ?? 0xe8ecf4;
-      const stationBayMat = new THREE.MeshPhysicalMaterial({
-        color: stationColor,
-        roughness: 0.2,
-        metalness: 0.0,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.05,
-        transmission: 0.15,
-        thickness: 0.5,
-        emissive: stationColor,
-        emissiveIntensity: 0.08,
-      });
-      // Rounded box for soft toy-like edges that catch specular highlights.
+      const stationBayMat = createToyMaterial(stationColor, { ...tileOptions, roughness: 0.44 });
+      // Rounded box for soft toy-like edges that catch specular highlights; 1 m tiles on top.
       const pedestal = new THREE.Mesh(
-        new RoundedBoxGeometry(bayWidth, bayPedestalHeight, bayLength, 4, 0.06),
+        applyBoxProjectedUVs(new RoundedBoxGeometry(bayWidth, bayPedestalHeight, bayLength, 4, 0.06), 1),
         stationBayMat,
       );
       pedestal.position.set(0, bayPedestalY, z);
@@ -543,11 +474,11 @@ export class ProceduralBuilder {
       this.scene.add(post);
       this.meshes.push(post);
 
-      // Glowing lamp head
+      // Glowing lamp head — emissive + bloom stands in for a real light (no per-pixel light cost).
       const lampMat = new THREE.MeshStandardMaterial({
         color: stationColor,
         emissive: stationColor,
-        emissiveIntensity: 1.0,
+        emissiveIntensity: 2.6,
         roughness: 0.1,
       });
       const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 12), lampMat);
@@ -555,14 +486,6 @@ export class ProceduralBuilder {
       lamp.name = `StationLampHead${i}`;
       this.scene.add(lamp);
       this.meshes.push(lamp);
-
-      // Warm point light from the lamp
-      const light = new THREE.PointLight(stationColor, 30, 20, 2);
-      light.position.set(-bayWidth / 2 + 2, bayTopY + 3.5, z);
-      light.castShadow = false;
-      light.name = `StationLampLight${i}`;
-      this.scene.add(light);
-      this.meshes.push(light);
     }
 
     // Spawn point: near corridor entrance in full mode, near target station in station mode.
@@ -1107,12 +1030,6 @@ export class ProceduralBuilder {
         );
         laneHalo.position.set(theme.x, bayTopY + 2.42, targetZ - 0.77);
         addStaticMesh(laneHalo, `ThrowLaneHalo_${theme.name}`, false);
-
-        const accentLight = new THREE.PointLight(theme.glow, theme.x === 0 ? 18 : 12, 9, 2);
-        accentLight.position.set(theme.x, bayTopY + 2.65, targetZ - 0.15);
-        accentLight.castShadow = false;
-        this.scene.add(accentLight);
-        this.meshes.push(accentLight);
       }
 
       const bottlePedestal = new THREE.Mesh(
@@ -1466,173 +1383,9 @@ export class ProceduralBuilder {
     if (buildAll) {
       this.addFloorCenterline(hallLength, showcaseCenterZ);
       this.addDustMotes(hallWidth, hallLength, showcaseCenterZ);
-      this.addHeroSpotlights(bayZ, bayPedestalY);
     } // end buildAll visual polish
 
     // spawnPoint is set to the showcase corridor near the top of this method.
-  }
-
-  private createGroundGridTexture(): THREE.CanvasTexture {
-    const cached = ProceduralBuilder.groundGridTextureTemplate;
-    if (cached) {
-      const clone = cached.clone();
-      clone.anisotropy = this.maxAnisotropy;
-      clone.needsUpdate = true;
-      return clone;
-    }
-
-    const canvas = document.createElement("canvas");
-    canvas.width = 2048;
-    canvas.height = 2048;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-      return new THREE.CanvasTexture(canvas);
-    }
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    // Bright white-blue tile floor — Astro Bot toybox aesthetic.
-    ctx.fillStyle = "#e4eaf0";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    // Subtle light-blue/white checkerboard for playful tile rhythm.
-    const tileSize = 256;
-    for (let ty = 0; ty < canvas.height; ty += tileSize) {
-      for (let tx = 0; tx < canvas.width; tx += tileSize) {
-        const checker = (tx / tileSize + ty / tileSize) % 2 === 0;
-        ctx.fillStyle = checker ? "rgba(220, 235, 250, 0.5)" : "rgba(200, 215, 235, 0.35)";
-        ctx.fillRect(tx + 2, ty + 2, tileSize - 4, tileSize - 4);
-      }
-    }
-
-    const majorStep = 256;
-    const minorStep = 64;
-
-    // Draw crisp, tileable lines:
-    // - avoid drawing outside the canvas bounds (no `<= width`),
-    // - draw on pixel centers for stable mipmaps,
-    // - then copy border pixels ("wrap pad") so RepeatWrapping is seamless.
-    ctx.save();
-    ctx.translate(0.5, 0.5);
-
-    ctx.strokeStyle = "rgba(180, 195, 210, 0.25)";
-    ctx.lineWidth = 1;
-    for (let x = 0; x < canvas.width; x += minorStep) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, canvas.height - 1);
-      ctx.stroke();
-    }
-    for (let y = 0; y < canvas.height; y += minorStep) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(canvas.width - 1, y);
-      ctx.stroke();
-    }
-
-    ctx.strokeStyle = "rgba(160, 180, 200, 0.35)";
-    ctx.lineWidth = 2;
-    for (let x = 0; x < canvas.width; x += majorStep) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, canvas.height - 1);
-      ctx.stroke();
-    }
-    for (let y = 0; y < canvas.height; y += majorStep) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(canvas.width - 1, y);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // Ensure RepeatWrapping is seamless by matching border texels.
-    const wrapPad = 4; // pixels
-    const w = canvas.width;
-    const h = canvas.height;
-    const img = ctx.getImageData(0, 0, w, h);
-    const d = img.data;
-    const copyPixel = (sx: number, sy: number, dx: number, dy: number): void => {
-      const si = (sy * w + sx) * 4;
-      const di = (dy * w + dx) * 4;
-      d[di + 0] = d[si + 0];
-      d[di + 1] = d[si + 1];
-      d[di + 2] = d[si + 2];
-      d[di + 3] = d[si + 3];
-    };
-    // Copy left edge band to right edge band
-    for (let y = 0; y < h; y += 1) {
-      for (let x = 0; x < wrapPad; x += 1) {
-        copyPixel(x, y, w - wrapPad + x, y);
-      }
-    }
-    // Copy top edge band to bottom edge band
-    for (let y = 0; y < wrapPad; y += 1) {
-      for (let x = 0; x < w; x += 1) {
-        copyPixel(x, y, x, h - wrapPad + y);
-      }
-    }
-    ctx.putImageData(img, 0, 0);
-
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(10, 10);
-    texture.minFilter = THREE.LinearMipmapLinearFilter;
-    texture.magFilter = THREE.LinearFilter;
-    texture.generateMipmaps = true;
-    texture.anisotropy = this.maxAnisotropy;
-    texture.needsUpdate = true;
-    ProceduralBuilder.groundGridTextureTemplate = texture;
-    const clone = texture.clone();
-    clone.anisotropy = this.maxAnisotropy;
-    clone.needsUpdate = true;
-    return clone;
-  }
-
-  /** Procedural noise texture for floor roughness — breaks up flat specularity. */
-  private createFloorRoughnessTexture(): THREE.CanvasTexture {
-    const cached = ProceduralBuilder.floorRoughnessTextureTemplate;
-    if (cached) {
-      const clone = cached.clone();
-      clone.needsUpdate = true;
-      return clone;
-    }
-
-    const size = 512;
-    const canvas = document.createElement("canvas");
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext("2d")!;
-    const img = ctx.createImageData(size, size);
-    const d = img.data;
-    // Low-frequency isotropic noise for subtle roughness variation.
-    // Avoids high-frequency aliasing at grazing camera angles.
-    for (let i = 0; i < size * size; i++) {
-      const x = i % size;
-      const y = (i / size) | 0;
-      // Low-frequency broad strokes (no aliasing at distance)
-      const n1 = Math.sin(x * 0.03 + y * 0.025) * Math.cos(y * 0.03 - x * 0.02) * 0.15;
-      const n2 = Math.sin(x * 0.07 + 1.7) * Math.cos(y * 0.07 + 2.3) * 0.08;
-      const noise = 0.7 + n1 + n2; // ~0.55 – 0.85 range, gentle variation
-      const v = Math.max(0, Math.min(255, (noise * 255) | 0));
-      const idx = i * 4;
-      d[idx] = v;
-      d[idx + 1] = v;
-      d[idx + 2] = v;
-      d[idx + 3] = 255;
-    }
-    ctx.putImageData(img, 0, 0);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(6, 6);
-    texture.colorSpace = THREE.NoColorSpace;
-    texture.generateMipmaps = true;
-    texture.needsUpdate = true;
-    ProceduralBuilder.floorRoughnessTextureTemplate = texture;
-    const clone = texture.clone();
-    clone.needsUpdate = true;
-    return clone;
   }
 
   private registerAnimatedMaterial(mat: THREE.MeshStandardMaterial, baseIntensity: number, speed: number): void {
@@ -2679,27 +2432,6 @@ export class ProceduralBuilder {
     }
   }
 
-  /** Focused SpotLight per bay for hero illumination. */
-  private addHeroSpotlights(bayZ: number[], bayPedestalY: number): void {
-    // Themed colors for specific bays; neutral white for most
-    const bayColors: Record<number, number> = {};
-    // VFX bay at index 11 gets warm orange, materials at 10 gets cool cyan
-    bayColors[11] = 0xfff0dd;
-    bayColors[10] = 0xd8e8ff;
-    bayZ.forEach((z, i) => {
-      const color = bayColors[i] ?? 0xffeedd;
-      const light = new THREE.SpotLight(color, 20, 14, 0.5, 0.6);
-      light.position.set(0, bayPedestalY + 8, z);
-      light.target.position.set(0, bayPedestalY, z);
-      light.castShadow = false;
-      light.name = `HeroSpot_${i}`;
-      this.scene.add(light);
-      this.scene.add(light.target);
-      this.meshes.push(light);
-      this.meshes.push(light.target);
-    });
-  }
-
   private createSectionLabel(text: string, position: THREE.Vector3, scaleX = 9.6, scaleY = 2.7): void {
     const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2));
     const textureCacheKey = `${dpr}:${text}`;
@@ -3015,24 +2747,6 @@ export class ProceduralBuilder {
     };
     placeRow(frontRow, frontZ);
     placeRow(backRow, backZ);
-
-    // Point light near emissive (green glow)
-    const emissiveX = startX + 4 * spacing;
-    const greenLight = new THREE.PointLight(0x44ff99, 8, 10, 2);
-    greenLight.position.set(emissiveX, base.y + 2.0, frontZ);
-    greenLight.castShadow = false;
-    greenLight.name = "MatLight_Green";
-    this.scene.add(greenLight);
-    this.meshes.push(greenLight);
-
-    // Point light near lava (orange glow)
-    const lavaX = startX + 4 * spacing;
-    const lavaLight = new THREE.PointLight(0xff6622, 10, 10, 2);
-    lavaLight.position.set(lavaX, base.y + 2.0, backZ);
-    lavaLight.castShadow = false;
-    lavaLight.name = "MatLight_Lava";
-    this.scene.add(lavaLight);
-    this.meshes.push(lavaLight);
 
     // Backplate removed — open-air design, no walls.
   }
