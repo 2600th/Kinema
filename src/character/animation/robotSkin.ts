@@ -1,3 +1,4 @@
+import { applyRimLight } from "@level/style/rimLight";
 import * as THREE from "three";
 
 /**
@@ -51,6 +52,8 @@ export function applyRobotSkin(root: THREE.Object3D, options: RobotSkinOptions =
       material.metalness = isJoint ? 0.15 : 0;
       material.envMapIntensity = 1.1;
       material.needsUpdate = true;
+      // A sky-cyan edge (the eye-glow hue) outlines the white shell against cream and white floors.
+      if (!isJoint) applyRimLight(material, { color: 0x58b8f0, strength: 0.75, power: 2.2, mode: "tint" });
     }
   });
 

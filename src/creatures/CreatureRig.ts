@@ -1,5 +1,6 @@
 import { type SpringState, stepSpring } from "@core/spring";
 import { SquashStretch, volumePreservingScale } from "@juice/SquashStretch";
+import { applyRimLight } from "@level/style/rimLight";
 import { createToyMaterial, TOY_PALETTE } from "@level/style/toyStyle";
 import * as THREE from "three";
 
@@ -42,6 +43,8 @@ function material(color: number, roughness = 0.34): THREE.MeshStandardMaterial {
   let mat = sharedMaterials.get(key);
   if (!mat) {
     mat = createToyMaterial(color, { roughness });
+    // Soft white rim: the glossy-vinyl sheen that lifts the toy bodies off the floor.
+    applyRimLight(mat, { strength: 0.4, power: 3 });
     sharedMaterials.set(key, mat);
   }
   return mat;
