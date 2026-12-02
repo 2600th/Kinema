@@ -142,72 +142,115 @@ const SHOTS = {
     await page.context().close();
   },
 
-  /** Chompers give chase across the meadow; the hero turns and stomps one flat. */
+  /**
+   * Chompers give chase across the meadow; the hero turns, stomps one flat and keeps clear of the rest.
+   * Where the creatures are when a take starts is not repeatable, so takes are rolled until one has a
+   * clean stomp with room either side of it for the cut.
+   */
   async chase(browser) {
-    const page = await openGame(browser, "/?station=adventure");
-    const garden = await plat(page, "AdventureGarden_col");
-    await teleport(page, { x: garden.x - 3, y: garden.top + 1.2, z: garden.z + 3.2 });
-    let phase = "bait";
-    let stompAt = -1;
-    const log = [];
-    await record(page, "chase", 330, async (f) => {
-      const everyone = await creatures(page);
-      const squashed = everyone.some((c) => c.mode === "squashed");
-      const all = everyone.filter((c) => c.species === "chomper" && c.mode !== "squashed");
-      const hero = await page.evaluate(() => window.__T.state());
-      const near = all
-        .map((c) => ({ ...c, d: Math.hypot(c.position.x - hero.x, c.position.z - hero.z) }))
-        .sort((a, b) => a.d - b.d)[0];
-      const cmd = { look: [0.2, lerp(2.5, 2.0, ease(Math.min(1, f / 200)))], sprint: true };
-      if (phase === "bait") {
-        // Stand a moment so a chomper notices and charges; meet it rather than outrun it.
-        if (f > 24 || (near && near.d < 5)) phase = "turn";
-      } else if (phase === "turn") {
-        if (near) cmd.to = { x: near.position.x, z: near.position.z };
-        cmd.sprint = false;
-        cmd.power = near && near.d < 6 ? 0.45 : 1;
-        cmd.jump = Boolean(near && near.d < 2.5 && hero.grounded);
-        if (!hero.grounded && hero.vy > 2) phase = "air";
-      } else if (phase === "air") {
-        if (near) cmd.to = { x: near.position.x, z: near.position.z };
-        cmd.jump = hero.vy > 0;
-        if (squashed && stompAt < 0) stompAt = f;
-        // Missed: line up and jump again.
-        if (hero.grounded) phase = stompAt < 0 ? "turn" : "done";
-      } else {
-        cmd.to = { x: garden.x + 2, z: garden.z + 1 };
+    for (let take = 1; take <= 6; take++) {
+      const page = await openGame(browser, "/?station=adventure");
+      const garden = await plat(page, "AdventureGarden_col");
+      const inMeadow = (x, z) => ({
+        x: Math.max(garden.x - garden.hx + 2.5, Math.min(garden.x + garden.hx - 2.5, x)),
+        z: Math.max(garden.z - garden.hz + 2.5, Math.min(garden.z + garden.hz - 2.5, z)),
+      });
+      await teleport(page, { x: garden.x - 3, y: garden.top + 1.2, z: garden.z + 3.2 });
+      const hearts = () => page.evaluate(() => window.__KINEMA__.getHealth().current);
+      const full = await hearts();
+      let phase = "bait";
+      let flat = 0;
+      let hurtAt = -1;
+      const stomps = [];
+      const log = [];
+      await record(page, "chase", 330, async (f) => {
+        const everyone = await creatures(page);
+        const squashed = everyone.filter((c) => c.mode === "squashed").length;
+        if (squashed > flat) stomps.push(f);
+        flat = squashed;
+        if (hurtAt < 0 && (await hearts()) < full) hurtAt = f;
+        const all = everyone.filter((c) => c.species === "chomper" && c.mode !== "squashed");
+        const hero = await page.evaluate(() => window.__T.state());
+        const near = all
+          .map((c) => ({ ...c, d: Math.hypot(c.position.x - hero.x, c.position.z - hero.z) }))
+          .sort((a, b) => a.d - b.d)[0];
+        const cmd = { look: [0.2, lerp(2.5, 2.0, ease(Math.min(1, f / 200)))], sprint: true };
+        if (phase === "bait") {
+          // Stand a moment so a chomper notices and charges; meet it rather than outrun it.
+          if (f > 24 || (near && near.d < 5)) phase = "turn";
+        } else if (phase === "turn") {
+          if (near) cmd.to = { x: near.position.x, z: near.position.z };
+          cmd.sprint = false;
+          cmd.power = near && near.d < 6 ? 0.45 : 1;
+          cmd.jump = Boolean(near && near.d < 2.5 && hero.grounded);
+          if (!hero.grounded && hero.vy > 2) phase = "air";
+        } else if (phase === "air") {
+          if (near) cmd.to = { x: near.position.x, z: near.position.z };
+          cmd.jump = hero.vy > 0;
+          // Missed: line up and jump again.
+          if (hero.grounded) phase = stomps.length ? "clear" : "turn";
+        } else {
+          // Keep the others at arm's length, without leaving the meadow.
+          const threatened = Boolean(near && near.d < 9);
+          const away = threatened ? { x: hero.x - near.position.x, z: hero.z - near.position.z } : { x: 0, z: 0 };
+          const length = Math.hypot(away.x, away.z) || 1;
+          cmd.to = inMeadow(hero.x + (away.x / length) * 5, hero.z + (away.z / length) * 5);
+          cmd.power = threatened ? 1 : 0;
+        }
+        await frame(page, cmd);
+        if (f % 10 === 0) log.push(`${f}:${phase} ${near ? near.mode : "-"} d${near ? near.d.toFixed(1) : "-"}`);
+        // No stomp, or hurt too soon after it: this take cannot be cut, so stop paying for it.
+        const stomp = stomps[0] ?? -1;
+        if ((stomp < 0 && (f > 150 || hurtAt >= 0)) || (stomp >= 0 && hurtAt >= 0 && hurtAt < stomp + 90)) return "stop";
+        return stomp >= 0 && f > stomp + 100 ? "stop" : undefined;
+      });
+      await page.context().close();
+      const stomp = stomps[0] ?? -1;
+      const clean = stomp >= 24 && (hurtAt < 0 || hurtAt >= stomp + 90);
+      console.log(`chase take ${take}: stomp at ${stomp}, hurt at ${hurtAt}${clean ? "" : " (rolling again)"}`);
+      if (clean) {
+        console.log(log.join(" | "));
+        return;
       }
-      await frame(page, cmd);
-      if (f % 10 === 0) log.push(`${f}:${phase} ${near ? near.mode : "-"} d${near ? near.d.toFixed(1) : "-"} s${stompAt}`);
-      return undefined;
-    });
-    console.log(log.join(" | "));
-    console.log("creature sample", JSON.stringify((await creatures(page))[0]));
-    await page.context().close();
+    }
+    throw new Error("chase: no clean take in six tries");
   },
 
   /** Tear down the corridor in the buggy. */
+  /**
+   * The buggy: boost away, throw it sideways on the handbrake, power out, then stand on the
+   * brakes. The chase camera is the game's own; the skids leave rubber and smoke.
+   */
   async buggy(browser) {
-    const page = await openGame(browser, "/?spawn=vehicles", { zoom: 1.7 });
+    const page = await openGame(browser, "/?spawn=vehicles", { zoom: 1.45 });
     await teleport(page, { x: 8.6, y: 1, z: 11.2 });
     await page.waitForTimeout(400);
     await page.evaluate(() => window.__KINEMA__.enterVehicle("car-1"));
     await page.waitForTimeout(900);
     const log = [];
-    await record(page, "buggy", 170, async (f) => {
-      const turn = f > 62 && f < 80 ? { left: true, moveX: -1 } : f > 92 && f < 122 ? { right: true, moveX: 1 } : f > 134 && f < 150 ? { left: true, moveX: -1 } : {};
-      await frame(page, { vehicle: { forward: f > 8, moveY: f > 8 ? 1 : 0, sprint: f > 40, ...turn } });
-      if (f % 15 === 0) {
-        const v = await page.evaluate(() => window.__KINEMA__.getVehicleState("car-1"));
-        log.push(`${f}:${v.active} ${v.position.x.toFixed(1)},${v.position.y.toFixed(1)},${v.position.z.toFixed(1)}`);
-      }
-      return undefined;
-    });
+    await record(
+      page,
+      "buggy",
+      215,
+      async (f) => {
+        let drive = { forward: true, moveY: 1, sprint: f > 20 };
+        if (f >= 62 && f < 100) drive = { forward: true, moveY: 1, crouch: true, left: true, moveX: -1 };
+        else if (f >= 100 && f < 128) drive = { forward: true, moveY: 1, sprint: true, right: f < 112, moveX: f < 112 ? 0.6 : 0 };
+        else if (f >= 128 && f < 172) drive = { backward: true, moveY: -1 };
+        else if (f >= 172) drive = {};
+        if (f < 6) drive = {};
+        await frame(page, { vehicle: drive });
+        if (f % 15 === 0) {
+          const v = await page.evaluate(() => window.__KINEMA__.getVehicleState("car-1"));
+          log.push(`${f}:${v.active} ${v.position.x.toFixed(1)},${v.position.y.toFixed(1)},${v.position.z.toFixed(1)}`);
+        }
+        return undefined;
+      },
+      { focus: [0.5, 0.62] },
+    );
     console.log(log.join(" | "));
     await page.context().close();
   },
-
-  /** Take the drone up and out over the corridor. */
   async drone(browser) {
     const page = await openGame(browser, "/?spawn=vehicles", { zoom: 1.5 });
     await teleport(page, { x: -10, y: 1, z: 11.6 });
@@ -238,6 +281,80 @@ const SHOTS = {
     await page.context().close();
   },
 
+  /**
+   * The throw bay: walk up to the shelf, pick a ball up, turn and throw it into the stack of
+   * targets, then do it once more. Pick-ups and throws are single presses.
+   */
+  async throw(browser) {
+    const page = await openGame(browser, "/?spawn=throw", { zoom: 1.35 });
+    const things = await page.evaluate(() =>
+      window.__KINEMA__.listInteractables().filter((item) => String(item.id).startsWith("throw")),
+    );
+    const picks = [things[4], things[3]].map((item) => item.position);
+    // The can pyramid at the end of the right-hand lane, and the height of its middle.
+    const target = { x: 5, y: 0.5, z: picks[0].z - 4.48 };
+    await teleport(page, { x: picks[0].x + 0.5, y: 1, z: picks[0].z + 2.4 });
+    let round = 0;
+    let phase = "approach";
+    let since = 0;
+    let yaw = 0.62;
+    let pitch = 0.3;
+    const log = [];
+    await record(
+      page,
+      "throw",
+      320,
+      async (f) => {
+        const hero = await page.evaluate(() => window.__T.state());
+        const pick = picks[round];
+        // A throw goes where the camera looks: come round behind the hero and line up on the stack.
+        const aimYaw = Math.atan2(hero.x - target.x, hero.z - target.z);
+        const aimPitch = Math.atan2(hero.y + 1.6 - target.y, Math.hypot(hero.x - target.x, hero.z - target.z));
+        const carrying = phase === "aim" || phase === "watch";
+        yaw += ((carrying ? aimYaw : 0.5) - yaw) * (carrying ? 0.16 : 0.05);
+        pitch += ((carrying ? aimPitch : 0.3) - pitch) * 0.16;
+        const cmd = { look: [pitch, yaw] };
+        since += 1;
+        let step;
+        if (phase === "approach") {
+          // The shelf's console stops the hero about 1.8 m short of the things on it.
+          cmd.to = { x: pick.x, z: pick.z + 1.8 };
+          cmd.power = 0.7;
+          if (Math.hypot(hero.x - pick.x, hero.z - (pick.z + 1.8)) < 0.3 && f > 6) [phase, since] = ["grab", 0];
+        } else if (phase === "grab") {
+          // Face the shelf, then one press picks the thing up.
+          cmd.to = { x: pick.x, z: pick.z };
+          cmd.power = 0.12;
+          // The same key throws while carrying, and a held press lasts as long as the frame does:
+          // step a single physics tick so this is one press.
+          cmd.interact = since === 4;
+          if (since === 4) step = 17;
+          if (hero.mode === "carry") [phase, since] = ["aim", 0];
+          else if (since > 30) since = 0;
+        } else if (phase === "aim") {
+          // Hold still until the camera has settled on the stack, then throw.
+          cmd.primary = since === 30;
+          if (since === 30) step = 17;
+          if (hero.mode !== "carry" && since > 30) [phase, since] = ["watch", 0];
+        } else if (phase === "watch") {
+          // The flight and the hit play at half speed.
+          if (since < 50) step = 17;
+          if (since > 66) {
+            round += 1;
+            [phase, since] = [round < picks.length ? "approach" : "done", 0];
+          }
+        } else if (since > 30) {
+          return "stop";
+        }
+        await frame(page, cmd);
+        if (f % 10 === 0) log.push(`${f}:${phase} ${hero.mode} ${hero.x.toFixed(1)},${hero.z.toFixed(1)}`);
+        return step;
+      },
+      { focus: [0.5, 0.62] },
+    );
+    console.log(log.join(" | "));
+    await page.context().close();
+  },
   /**
    * The level editor in one take: place a tree, a critter and a coin on the starter scene,
    * click Play, then run the course to the goal and light it.
@@ -332,13 +449,12 @@ const SHOTS = {
           if (hero.grounded && hero.z < -5.7) phase = "light";
         }
       } else if (phase === "light") {
-        // Hold F at the beacon while the camera comes round to show the hero's face.
+        // Hold F at the beacon.
         if (lit < 0) {
           lit = f;
           await page.evaluate(() => window.__KINEMA__.simulateHoldInteract(240));
         }
-        const turn = ease(Math.min(1, (f - lit) / 70));
-        await page.evaluate(([pitch, yaw]) => window.__KINEMA__.setCameraLook(pitch, yaw), [lerp(0.24, 0.12, turn), lerp(0, 1.8, turn)]);
+        // The camera is left alone from here: the game swings it round for the victory dance itself.
         if (f % 15 === 0) log.push(`${f}:light`);
         return f > lit + 300 ? "stop" : undefined;
       }
