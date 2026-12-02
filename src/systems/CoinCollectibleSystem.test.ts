@@ -2,7 +2,7 @@ import { EventBus } from "@core/EventBus";
 import { getProceduralCoinPlacements } from "@level/CoinLayout";
 import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
-import { CoinCollectibleSystem } from "./CoinCollectibleSystem";
+import { CoinCollectibleSystem, coinPopCurve } from "./CoinCollectibleSystem";
 
 function createSystem() {
   const scene = new THREE.Scene();
@@ -33,7 +33,7 @@ describe("CoinCollectibleSystem", () => {
     system.dispose();
   });
 
-  it("collects an overlapping coin exactly once and removes it from the scene", () => {
+  it("collects an overlapping coin exactly once and removes it after the pickup pop", () => {
     const { scene, eventBus, player, system } = createSystem();
     const changed = vi.fn();
     const collected = vi.fn();
@@ -55,6 +55,9 @@ describe("CoinCollectibleSystem", () => {
     expect(system.listRemainingCoins().some((coin) => coin.id === firstCoin.id)).toBe(false);
     expect(collected).toHaveBeenCalledTimes(1);
     expect(changed).toHaveBeenLastCalledWith({ count: 1 });
+    // The coin pops for a moment before leaving the scene.
+    expect(scene.children.some((child) => child.name === "CoinCollectible_1")).toBe(true);
+    system.update(0.5, 1);
     expect(scene.children.some((child) => child.name === "CoinCollectible_1")).toBe(false);
     system.dispose();
   });
@@ -107,5 +110,14 @@ describe("CoinCollectibleSystem", () => {
 
     expect(hits).toHaveLength(0);
     system.dispose();
+  });
+});
+
+describe("coinPopCurve", () => {
+  it("swells past full size, rises, and shrinks to nothing", () => {
+    expect(coinPopCurve(0)).toEqual({ scale: 1, rise: 0 });
+    expect(coinPopCurve(0.35).scale).toBeGreaterThan(1.4);
+    expect(coinPopCurve(1).scale).toBeCloseTo(0, 6);
+    expect(coinPopCurve(1).rise).toBeGreaterThan(coinPopCurve(0.5).rise);
   });
 });

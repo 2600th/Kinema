@@ -6,6 +6,22 @@ import type { ShowcaseStationKey } from "@level/ShowcaseLayout";
 import type { VehicleManager } from "@vehicle/VehicleManager";
 import * as THREE from "three";
 
+interface PoppingCoin {
+  mesh: THREE.Group;
+  startY: number;
+  time: number;
+}
+
+/** Scale/rise curve of the pickup pop for normalized time t in [0, 1]. */
+export function coinPopCurve(t: number): { scale: number; rise: number } {
+  const clamped = Math.min(1, Math.max(0, t));
+  const swell = clamped < 0.35 ? clamped / 0.35 : 1;
+  const shrink = clamped < 0.35 ? 1 : 1 - (clamped - 0.35) / 0.65;
+  const scale = (1 + (COIN_POP_PEAK_SCALE - 1) * Math.sin((swell * Math.PI) / 2)) * shrink * shrink;
+  const rise = COIN_POP_RISE * (1 - (1 - clamped) ** 3);
+  return { scale, rise };
+}
+
 interface CoinEntry {
   id: string;
   station: ShowcaseStationKey;
@@ -27,6 +43,10 @@ const COIN_PICKUP_RADIUS = 1.15;
 const COIN_BOB_AMPLITUDE = 0.14;
 const COIN_BOB_FREQUENCY = 2.75;
 const COIN_SPIN_SPEED = Math.PI * 1.8;
+/** Collected coins pop up, swell, spin fast and shrink away instead of vanishing. */
+const COIN_POP_SECONDS = 0.32;
+const COIN_POP_RISE = 0.9;
+const COIN_POP_PEAK_SCALE = 1.5;
 
 const _eventPosition = new THREE.Vector3();
 const _playerPos = new THREE.Vector3();
@@ -53,6 +73,7 @@ export class CoinCollectibleSystem implements RuntimeSystem {
   });
 
   private coins: CoinEntry[] = [];
+  private popping: PoppingCoin[] = [];
   private collectedCount = 0;
 
   constructor(
@@ -102,6 +123,20 @@ export class CoinCollectibleSystem implements RuntimeSystem {
       coin.mesh.rotation.y += dt * COIN_SPIN_SPEED;
       coin.mesh.position.y =
         coin.basePosition.y + Math.sin(coin.bobTime * COIN_BOB_FREQUENCY + coin.bobPhase) * COIN_BOB_AMPLITUDE;
+    }
+    for (let index = this.popping.length - 1; index >= 0; index--) {
+      const pop = this.popping[index];
+      pop.time += dt;
+      const t = pop.time / COIN_POP_SECONDS;
+      if (t >= 1) {
+        this.scene.remove(pop.mesh);
+        this.popping.splice(index, 1);
+        continue;
+      }
+      const { scale, rise } = coinPopCurve(t);
+      pop.mesh.scale.setScalar(scale);
+      pop.mesh.position.y = pop.startY + rise;
+      pop.mesh.rotation.y += dt * COIN_SPIN_SPEED * 4;
     }
   }
 
@@ -169,7 +204,7 @@ export class CoinCollectibleSystem implements RuntimeSystem {
     }
 
     coin.mesh.getWorldPosition(_eventPosition);
-    this.scene.remove(coin.mesh);
+    this.popping.push({ mesh: coin.mesh, startY: coin.mesh.position.y, time: 0 });
     this.collectedCount += coin.value;
     this.eventBus.emit("collectible:changed", { count: this.collectedCount });
     this.eventBus.emit("collectible:collected", {
@@ -190,7 +225,11 @@ export class CoinCollectibleSystem implements RuntimeSystem {
     for (const coin of this.coins) {
       this.scene.remove(coin.mesh);
     }
+    for (const pop of this.popping) {
+      this.scene.remove(pop.mesh);
+    }
     this.coins.length = 0;
+    this.popping.length = 0;
   }
 
   private createCoinMesh(index: number): THREE.Group {
