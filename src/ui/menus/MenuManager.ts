@@ -5,6 +5,7 @@ import type { GameLoop } from "@core/GameLoop";
 import type { UserSettingsStore } from "@core/UserSettings";
 import type { InputManager } from "@input/InputManager";
 import { exitPointerLockIfSupported } from "@input/pointerLock";
+import type { ShowcaseStationKey } from "@level/ShowcaseLayout";
 import type { RendererManager } from "@renderer/RendererManager";
 import { HelpMenu } from "./HelpMenu";
 import { LevelSelectMenu } from "./LevelSelectMenu";
@@ -46,6 +47,7 @@ export class MenuManager {
     audioManager: AudioController,
     private onPlay: () => Promise<void>,
     private onPlayLevel: (key: string) => Promise<void>,
+    private onPlayStation: (key: ShowcaseStationKey) => Promise<void>,
     private onReturnToMainMenu: () => Promise<void>,
     private onCreateLevel?: () => Promise<void>,
   ) {
@@ -59,7 +61,7 @@ export class MenuManager {
       onBack: () => this.pop(),
     });
     this.mainMenu = new MainMenu({
-      onPlay: () => void this.handlePlay(),
+      onPlay: () => void this.handleStartRun(this.onPlay),
       onLevelSelect: () => this.push(this.levelSelectMenu),
       onCreateLevel: () => void this.handleCreateLevel(),
       onSettings: () => this.push(this.settingsMenu),
@@ -82,8 +84,9 @@ export class MenuManager {
       onBack: () => this.pop(),
     });
     this.levelSelectMenu = new LevelSelectMenu({
-      onSelectLevel: (key) => void this.handlePlaySavedLevel(key),
-      onPlayProcedural: () => void this.handlePlay(),
+      onSelectLevel: (key) => void this.handleStartRun(() => this.onPlayLevel(key)),
+      onSelectStation: (key) => void this.handleStartRun(() => this.onPlayStation(key)),
+      onPlayProcedural: () => void this.handleStartRun(this.onPlay),
       onBack: () => this.pop(),
     });
 
@@ -173,26 +176,14 @@ export class MenuManager {
     }
   }
 
-  private async handlePlay(): Promise<void> {
+  private async handleStartRun(start: () => Promise<void>): Promise<void> {
     // Close menus BEFORE starting the heavy level load so the loading screen
     // (appended to document.body) is clearly visible, not hidden behind the menu.
     while (this.stack.length) {
       this.pop();
     }
     this.resumeOnClose = false;
-    await this.onPlay();
-    void this.requestPointerLock();
-    if (!this.gameLoop.isRunning()) {
-      this.gameLoop.start();
-    }
-  }
-
-  private async handlePlaySavedLevel(key: string): Promise<void> {
-    while (this.stack.length) {
-      this.pop();
-    }
-    this.resumeOnClose = false;
-    await this.onPlayLevel(key);
+    await start();
     void this.requestPointerLock();
     if (!this.gameLoop.isRunning()) {
       this.gameLoop.start();

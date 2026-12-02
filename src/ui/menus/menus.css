@@ -596,6 +596,58 @@
 
 /* ---- Level select ---- */
 
+.menu-station-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.menu-station-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 60px;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 18px;
+  background: var(--ui-surface-sunken);
+  box-shadow: inset 0 -3px 0 rgba(28, 39, 72, 0.07);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.18s var(--ui-ease-bounce),
+    background-color 0.18s ease;
+}
+
+.menu-station-card:hover,
+.menu-station-card:focus-visible {
+  transform: translateY(-2px);
+  background: color-mix(in srgb, var(--ui-aqua) 14%, var(--ui-surface-sunken));
+}
+
+.menu-station-card:active {
+  transform: translateY(1px);
+}
+
+.menu-station-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ui-ink);
+}
+
+.menu-station-blurb {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--ui-ink-soft);
+}
+
+@media (max-width: 420px) {
+  .menu-station-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .menu-level-list {
   display: flex;
   flex-direction: column;
@@ -765,6 +817,7 @@
 
 .menu-overlay .menu-screen .menu-button:focus-visible,
 .menu-overlay .menu-screen .menu-button-small:focus-visible,
+.menu-overlay .menu-screen .menu-station-card:focus-visible,
 .menu-overlay .menu-screen .menu-tab:focus-visible,
 .menu-overlay .menu-screen .menu-select:focus-visible {
   outline: none;

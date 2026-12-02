@@ -1,7 +1,9 @@
 import { type LevelSaveMeta, LevelSaveStore } from "@level/LevelSaveStore";
+import { SHOWCASE_STATION_INFO, SHOWCASE_STATION_ORDER, type ShowcaseStationKey } from "@level/ShowcaseLayout";
 
 interface LevelSelectOptions {
   onSelectLevel: (key: string) => void;
+  onSelectStation: (key: ShowcaseStationKey) => void;
   onPlayProcedural: () => void;
   onBack: () => void;
 }
@@ -24,14 +26,24 @@ export class LevelSelectMenu {
     title.textContent = "Level Select";
     this.root.appendChild(title);
 
-    // Procedural Demo button (always first, primary style)
+    // The whole showcase corridor (always first, primary style)
     const proceduralBtn = document.createElement("button");
-    proceduralBtn.className = "menu-button";
-    proceduralBtn.textContent = "Procedural Demo";
+    proceduralBtn.className = "menu-button menu-button-primary";
+    proceduralBtn.textContent = "Full Showcase";
     proceduralBtn.addEventListener("click", () => this.options.onPlayProcedural());
     this.root.appendChild(proceduralBtn);
 
+    // One card per showcase station, loaded on its own for a quick look
+    this.root.appendChild(this.createSectionHeader("Feature demos"));
+    const stationGrid = document.createElement("div");
+    stationGrid.className = "menu-station-grid";
+    for (const key of SHOWCASE_STATION_ORDER) {
+      stationGrid.appendChild(this.createStationCard(key));
+    }
+    this.root.appendChild(stationGrid);
+
     // Scrollable level list
+    this.root.appendChild(this.createSectionHeader("Your levels"));
     this.listContainer = document.createElement("div");
     this.listContainer.className = "menu-level-list";
     this.root.appendChild(this.listContainer);
@@ -72,6 +84,29 @@ export class LevelSelectMenu {
     for (const meta of levels) {
       this.listContainer.appendChild(this.createLevelCard(meta));
     }
+  }
+
+  private createSectionHeader(text: string): HTMLDivElement {
+    const header = document.createElement("div");
+    header.className = "menu-section-header";
+    header.textContent = text;
+    return header;
+  }
+
+  private createStationCard(key: ShowcaseStationKey): HTMLButtonElement {
+    const info = SHOWCASE_STATION_INFO[key];
+    const card = document.createElement("button");
+    card.className = "menu-station-card";
+    card.dataset.station = key;
+    const title = document.createElement("span");
+    title.className = "menu-station-title";
+    title.textContent = info.title;
+    const blurb = document.createElement("span");
+    blurb.className = "menu-station-blurb";
+    blurb.textContent = info.blurb;
+    card.append(title, blurb);
+    card.addEventListener("click", () => this.options.onSelectStation(key));
+    return card;
   }
 
   private createLevelCard(meta: LevelSaveMeta): HTMLDivElement {

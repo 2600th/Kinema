@@ -34,7 +34,6 @@ export const SHOWCASE_LAYOUT = {
     materials: -160 + SHOWCASE_STATION_SHIFT_Z,
     vfx: -200 + SHOWCASE_STATION_SHIFT_Z,
     navigation: -240 + SHOWCASE_STATION_SHIFT_Z,
-    // Reserved empty stage near the corridor end for future features.
     portals: -270 + SHOWCASE_STATION_SHIFT_Z,
   },
 } as const;
@@ -60,6 +59,24 @@ export const SHOWCASE_STATION_ORDER: ShowcaseStationKey[] = [
   "navigation",
   "portals",
 ];
+
+/** Menu titles and one-line pitches for each station, in the same words as the in-world signs. */
+export const SHOWCASE_STATION_INFO: Record<ShowcaseStationKey, { title: string; blurb: string }> = {
+  steps: { title: "Steps & Autostep", blurb: "Stairs climbed automatically" },
+  slopes: { title: "Slopes", blurb: "Walkable, steep and slide-off angles" },
+  movement: { title: "Ladder, Crouch & Rope", blurb: "Climb, duck under and swing" },
+  doubleJump: { title: "Double Jump", blurb: "Multi-tier jump platforms" },
+  grab: { title: "Grab & Pull", blurb: "Grab heavy blocks and drag them" },
+  throw: { title: "Pick Up & Throw", blurb: "Toss crates at target stacks" },
+  door: { title: "Door & Beacon", blurb: "Swing a door, switch on a beacon" },
+  vehicles: { title: "Vehicles", blurb: "Drive a toy car, fly a drone" },
+  platformsMoving: { title: "Moving Platforms", blurb: "Side, elevating and rotating rides" },
+  platformsPhysics: { title: "Physics Platforms", blurb: "Boost pads and a rolling drum" },
+  materials: { title: "Materials", blurb: "Glass, mirror, metals and lava" },
+  vfx: { title: "Visual Effects", blurb: "Dissolve, fire, lightning and rain" },
+  navigation: { title: "Creature Garden", blurb: "Navmesh critters, chompers to stomp" },
+  portals: { title: "Warp Rings", blurb: "Live portals that keep your momentum" },
+};
 
 export const STATION_SPAWN_OVERRIDES: Partial<
   Record<

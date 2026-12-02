@@ -767,6 +767,7 @@ async function bootstrap(): Promise<void> {
       audioManager,
       startGame,
       startSavedLevel,
+      startStation,
       returnToMainMenu,
       startBlankLevelForEditor,
     );
