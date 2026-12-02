@@ -106,6 +106,19 @@ export interface ProceduralBuildResult {
  * Extracted from LevelManager to keep that class focused on orchestration
  * (loading, unloading, runtime updates) while this class owns geometry creation.
  */
+/** Sign fonts match the UI theme (src/ui/theme.css); fall back to rounded system fonts. */
+const SIGN_FONT_DISPLAY = '"Fredoka Variable", "Arial Rounded MT Bold", "Segoe UI", sans-serif';
+const SIGN_FONT_BODY = '"Nunito Variable", "Segoe UI", Arial, sans-serif';
+
+/** Canvas text never triggers webfont downloads, so request the sign fonts before drawing. */
+async function loadSignFonts(): Promise<void> {
+  if (typeof document === "undefined" || !document.fonts) return;
+  await Promise.all([
+    document.fonts.load(`700 84px ${SIGN_FONT_DISPLAY}`),
+    document.fonts.load(`700 44px ${SIGN_FONT_BODY}`),
+  ]).catch(() => undefined);
+}
+
 export class ProceduralBuilder {
   private static sectionLabelTextureTemplates = new Map<string, THREE.CanvasTexture>();
 
@@ -158,6 +171,7 @@ export class ProceduralBuilder {
   async build(onProgress?: (progress: number) => void): Promise<void> {
     this.progressCallback = onProgress;
     onProgress?.(0.05);
+    await loadSignFonts();
     // ── Toy-box palette: glossy painted plastic, bevelled tiles on walkable floors ──
     const tileOptions = { tiled: true, maxAnisotropy: this.maxAnisotropy } as const;
     const floorMat = createToyMaterial(TOY_PALETTE.cream, { ...tileOptions, roughness: 0.5 });
@@ -2498,145 +2512,63 @@ export class ProceduralBuilder {
     ctx.clearRect(0, 0, logicalWidth, logicalHeight);
     const panelInset = panelPad + 32;
     const panelX = panelInset;
-    const panelY = 112;
+    const panelY = 104;
     const panelW = logicalWidth - panelInset * 2;
     const panelH = logicalHeight - 224;
-    const panelRadius = 28;
+    const panelRadius = 64;
+    const ledge = 14;
 
+    // Toy plaque: white face on a coral ledge with a soft drop shadow (matches the UI pills).
     ctx.save();
-    roundedRect(panelX, panelY, panelW, panelH, panelRadius);
-    ctx.shadowColor = "rgba(0, 0, 0, 0.42)";
-    ctx.shadowBlur = 40;
-    ctx.shadowOffsetY = 16;
-    ctx.fillStyle = "rgba(4, 7, 13, 0.4)";
+    roundedRect(panelX, panelY + ledge, panelW, panelH, panelRadius);
+    ctx.shadowColor = "rgba(28, 39, 72, 0.28)";
+    ctx.shadowBlur = 36;
+    ctx.shadowOffsetY = 18;
+    ctx.fillStyle = "#d93b48";
     ctx.fill();
     ctx.restore();
-
-    const panelGradient = ctx.createLinearGradient(panelX, panelY, panelX + panelW, panelY + panelH);
-    panelGradient.addColorStop(0, "rgba(20, 29, 44, 0.72)");
-    panelGradient.addColorStop(0.42, "rgba(11, 17, 28, 0.68)");
-    panelGradient.addColorStop(1, "rgba(7, 10, 18, 0.7)");
-
     roundedRect(panelX, panelY, panelW, panelH, panelRadius);
-    ctx.fillStyle = panelGradient;
+    ctx.fillStyle = "#ffffff";
     ctx.fill();
-
-    ctx.save();
-    roundedRect(panelX, panelY, panelW, panelH, panelRadius);
-    ctx.clip();
-
-    const sheen = ctx.createLinearGradient(panelX, panelY, panelX + panelW, panelY + panelH);
-    sheen.addColorStop(0, "rgba(255,255,255,0.1)");
-    sheen.addColorStop(0.16, "rgba(255,255,255,0.035)");
-    sheen.addColorStop(0.7, "rgba(98,230,255,0.02)");
-    sheen.addColorStop(1, "rgba(255,121,186,0.02)");
-    ctx.fillStyle = sheen;
-    ctx.fillRect(panelX, panelY, panelW, panelH);
-
-    const highlight = ctx.createRadialGradient(
-      panelX + panelW * 0.18,
-      panelY + panelH * 0.18,
-      0,
-      panelX + panelW * 0.18,
-      panelY + panelH * 0.18,
-      panelW * 0.38,
-    );
-    highlight.addColorStop(0, "rgba(255,255,255,0.12)");
-    highlight.addColorStop(0.32, "rgba(255,255,255,0.05)");
-    highlight.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = highlight;
-    ctx.fillRect(panelX, panelY, panelW, panelH);
-
-    const haze = ctx.createRadialGradient(
-      panelX + panelW * 0.8,
-      panelY + panelH * 0.35,
-      0,
-      panelX + panelW * 0.8,
-      panelY + panelH * 0.35,
-      panelW * 0.28,
-    );
-    haze.addColorStop(0, "rgba(98,230,255,0.06)");
-    haze.addColorStop(0.35, "rgba(98,230,255,0.024)");
-    haze.addColorStop(1, "rgba(98,230,255,0)");
-    ctx.fillStyle = haze;
-    ctx.fillRect(panelX, panelY, panelW, panelH);
-
-    const edgeFade = ctx.createLinearGradient(panelX, panelY, panelX, panelY + panelH);
-    edgeFade.addColorStop(0, "rgba(255,255,255,0.08)");
-    edgeFade.addColorStop(0.12, "rgba(255,255,255,0.02)");
-    edgeFade.addColorStop(0.88, "rgba(255,255,255,0.015)");
-    edgeFade.addColorStop(1, "rgba(255,255,255,0.06)");
-    ctx.fillStyle = edgeFade;
-    ctx.fillRect(panelX, panelY, panelW, panelH);
-
-    const plateGrain = ctx.createLinearGradient(panelX, panelY, panelX + panelW, panelY);
-    plateGrain.addColorStop(0, "rgba(255,255,255,0.014)");
-    plateGrain.addColorStop(0.5, "rgba(255,255,255,0.004)");
-    plateGrain.addColorStop(1, "rgba(255,255,255,0.014)");
-    ctx.fillStyle = plateGrain;
-    for (let y = panelY + 14; y < panelY + panelH - 14; y += 10) {
-      ctx.fillRect(panelX + 18, y, panelW - 36, 1);
-    }
-    ctx.restore();
 
     const lines = text
       .split("\n")
       .map((s) => s.trim())
       .filter(Boolean);
-    const header = lines[0] ?? "";
-    const headerMatch = header.match(/^(\S+)\s+(.*)$/);
-    const headerCode = headerMatch?.[1] ?? null;
-    const headerTitle = headerMatch?.[2] ?? header;
+    const title = lines[0] ?? "";
     const bodyLines = lines.slice(1);
 
-    const headerFontPx = 72;
-    const bodyFontPx = bodyLines.length > 0 ? 46 : 62;
-    const headerLineHeight = headerFontPx * 1.05;
-    const bodyLineHeight = bodyFontPx * 1.05;
+    const titleFontPx = 84;
+    const bodyFontPx = bodyLines.length > 0 ? 44 : 60;
+    const titleLineHeight = titleFontPx * 1.05;
+    const bodyLineHeight = bodyFontPx * 1.15;
+    const titleFont = `700 ${titleFontPx}px ${SIGN_FONT_DISPLAY}`;
+    const bodyFont = `700 ${bodyFontPx}px ${SIGN_FONT_BODY}`;
 
     // Measure widths to compute a single horizontal scale factor.
     ctx.textBaseline = "middle";
-    ctx.textAlign = "left";
-    const contentX = panelX + 72;
-    const availableTextWidth = panelX + panelW - contentX - 72;
-    ctx.font = `800 ${headerFontPx}px Segoe UI, Arial, sans-serif`;
-    const headerWidth =
-      headerCode && headerTitle
-        ? ctx.measureText(`${headerCode}  ${headerTitle}`).width
-        : ctx.measureText(headerTitle).width;
-    ctx.font = `600 ${bodyFontPx}px Segoe UI, Arial, sans-serif`;
+    ctx.textAlign = "center";
+    const centerX = panelX + panelW / 2;
+    const availableTextWidth = panelW - 120;
+    ctx.font = titleFont;
+    const titleWidth = ctx.measureText(title).width;
+    ctx.font = bodyFont;
     const bodyWidths = bodyLines.map((l) => ctx.measureText(l).width);
-    const maxLineWidth = Math.max(1, headerWidth, ...bodyWidths);
+    const maxLineWidth = Math.max(1, titleWidth, ...bodyWidths);
     const scaleFactor = Math.min(1, availableTextWidth / maxLineWidth);
 
-    const totalHeight = headerLineHeight + bodyLineHeight * bodyLines.length;
-    const startY = (logicalHeight - totalHeight) / 2 + headerLineHeight / 2;
+    const totalHeight = titleLineHeight + bodyLineHeight * bodyLines.length;
+    const startY = panelY + (panelH - totalHeight) / 2 + titleLineHeight / 2;
 
     ctx.save();
-    ctx.translate(contentX, 0);
+    ctx.translate(centerX, 0);
     ctx.scale(scaleFactor, 1);
-    ctx.shadowColor = "rgba(0,0,0,0.45)";
-    ctx.shadowBlur = 10;
-
-    // Header: draw "code" in accent + title in white.
-    ctx.font = `800 ${headerFontPx}px Segoe UI, Arial, sans-serif`;
-    if (headerCode) {
-      const code = `${headerCode}`;
-      const codeWidth = ctx.measureText(`${code}  `).width;
-      ctx.fillStyle = "#9ae8f4";
-      ctx.fillText(code, 0, startY);
-      ctx.fillStyle = "#f7fbff";
-      ctx.fillText(`  ${headerTitle}`, codeWidth, startY);
-    } else {
-      ctx.fillStyle = "#f7fbff";
-      ctx.fillText(headerTitle, 0, startY);
-    }
-
-    // Body: smaller, slightly muted.
-    ctx.shadowBlur = 6;
-    ctx.font = `600 ${bodyFontPx}px Segoe UI, Arial, sans-serif`;
-    ctx.fillStyle = "rgba(224, 238, 255, 0.9)";
-    const bodyStartY = startY + headerLineHeight / 2 + bodyLineHeight / 2;
+    ctx.font = titleFont;
+    ctx.fillStyle = "#1c2748";
+    ctx.fillText(title, 0, startY);
+    ctx.font = bodyFont;
+    ctx.fillStyle = "#0fa3b8";
+    const bodyStartY = startY + titleLineHeight / 2 + bodyLineHeight / 2;
     for (let i = 0; i < bodyLines.length; i += 1) {
       ctx.fillText(bodyLines[i], 0, bodyStartY + i * bodyLineHeight);
     }
