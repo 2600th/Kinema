@@ -53,7 +53,7 @@ export class MenuManager {
     this.overlay.className = "menu-overlay";
     this.overlay.addEventListener("click", this._onOverlayClick);
     document.body.appendChild(this.overlay);
-    this.addCosmicBackground();
+    this.addSkyBackdrop();
 
     this.helpMenu = new HelpMenu({
       onBack: () => this.pop(),
@@ -137,6 +137,8 @@ export class MenuManager {
     if (this.stack.length === 0) {
       this.overlay.classList.add("active");
       this.resumeOnClose = this.gameLoop.isRunning();
+      // Over live gameplay the overlay tints and blurs the frozen frame instead of hiding it.
+      this.overlay.classList.toggle("in-game", this.resumeOnClose);
       if (this.resumeOnClose) {
         this.gameLoop.stop();
       } else {
@@ -285,66 +287,27 @@ export class MenuManager {
     this.pop();
   }
 
-  private addCosmicBackground(): void {
+  /** Toy-box sky with drifting cotton clouds, drawn in CSS so it shows before any level loads. */
+  private addSkyBackdrop(): void {
     const backdrop = document.createElement("div");
     backdrop.className = "menu-backdrop";
-
-    const glows = document.createElement("div");
-    glows.className = "menu-backdrop-glows";
-    ["a", "b", "c"].forEach((suffix) => {
-      const glow = document.createElement("div");
-      glow.className = `menu-backdrop-glow menu-backdrop-glow-${suffix}`;
-      glows.appendChild(glow);
-    });
-    backdrop.appendChild(glows);
-
-    const ribbons = document.createElement("div");
-    ribbons.className = "menu-backdrop-ribbons";
-    ["a", "b"].forEach((suffix) => {
-      const ribbon = document.createElement("div");
-      ribbon.className = `menu-backdrop-ribbon menu-backdrop-ribbon-${suffix}`;
-      ribbons.appendChild(ribbon);
-    });
-    backdrop.appendChild(ribbons);
-
-    const pane = document.createElement("div");
-    pane.className = "menu-backdrop-pane";
-
-    const paneShine = document.createElement("div");
-    paneShine.className = "menu-backdrop-pane-shine";
-    pane.appendChild(paneShine);
-
-    const particles = document.createElement("div");
-    particles.className = "menu-backdrop-particles";
-    const particleConfigs = [
-      { x: "10%", y: "68%", size: "220px", color: "rgba(97, 229, 255, 0.18)", duration: "22s", delay: "-4s" },
-      { x: "22%", y: "24%", size: "140px", color: "rgba(255, 95, 174, 0.18)", duration: "18s", delay: "-9s" },
-      { x: "38%", y: "78%", size: "260px", color: "rgba(122, 103, 255, 0.16)", duration: "26s", delay: "-3s" },
-      { x: "56%", y: "18%", size: "180px", color: "rgba(97, 229, 255, 0.14)", duration: "20s", delay: "-12s" },
-      { x: "74%", y: "62%", size: "210px", color: "rgba(255, 208, 105, 0.12)", duration: "24s", delay: "-7s" },
-      { x: "84%", y: "28%", size: "300px", color: "rgba(255, 95, 174, 0.14)", duration: "28s", delay: "-10s" },
+    const clouds = [
+      { x: "6%", y: "14%", scale: 1.1, duration: "70s", delay: "-12s" },
+      { x: "62%", y: "8%", scale: 0.8, duration: "85s", delay: "-40s" },
+      { x: "78%", y: "58%", scale: 1.35, duration: "95s", delay: "-25s" },
+      { x: "-4%", y: "70%", scale: 1.5, duration: "110s", delay: "-60s" },
+      { x: "34%", y: "84%", scale: 1.2, duration: "90s", delay: "-5s" },
     ];
-
-    for (const particle of particleConfigs) {
+    for (const cloud of clouds) {
       const el = document.createElement("div");
-      el.className = "menu-backdrop-particle";
-      el.style.left = particle.x;
-      el.style.top = particle.y;
-      el.style.width = particle.size;
-      el.style.height = particle.size;
-      el.style.setProperty("--particle-color", particle.color);
-      el.style.setProperty("--particle-duration", particle.duration);
-      el.style.setProperty("--particle-delay", particle.delay);
-      particles.appendChild(el);
+      el.className = "menu-cloud";
+      el.style.left = cloud.x;
+      el.style.top = cloud.y;
+      el.style.setProperty("--cloud-scale", String(cloud.scale));
+      el.style.setProperty("--cloud-duration", cloud.duration);
+      el.style.setProperty("--cloud-delay", cloud.delay);
+      backdrop.appendChild(el);
     }
-    pane.appendChild(particles);
-
-    const contour = document.createElement("div");
-    contour.className = "menu-backdrop-contour";
-    pane.appendChild(contour);
-
-    backdrop.appendChild(pane);
-
     this.overlay.appendChild(backdrop);
   }
 

@@ -1,3 +1,5 @@
+import { createMenuButton } from "./menuButton";
+
 interface PauseMenuOptions {
   onResume: () => void;
   onSettings: () => void;
@@ -11,18 +13,18 @@ export class PauseMenu {
 
   constructor(private options: PauseMenuOptions) {
     this.root = document.createElement("div");
-    this.root.className = "menu-screen";
+    this.root.className = "menu-screen menu-screen-hero";
 
     const title = document.createElement("h1");
     title.className = "menu-title";
     title.textContent = "Paused";
     this.root.appendChild(title);
 
-    const resumeBtn = this.createButton("Resume", this.options.onResume);
+    const resumeBtn = createMenuButton("Resume", this.options.onResume, "play");
     resumeBtn.classList.add("menu-button-primary");
-    const settingsBtn = this.createButton("Settings", this.options.onSettings);
-    const helpBtn = this.createButton("Help", this.options.onHelp);
-    const mainMenuBtn = this.createButton("Main Menu", this.options.onMainMenu);
+    const settingsBtn = createMenuButton("Settings", this.options.onSettings, "settings");
+    const helpBtn = createMenuButton("Help", this.options.onHelp, "help");
+    const mainMenuBtn = createMenuButton("Main Menu", this.options.onMainMenu, "home");
 
     this.root.appendChild(resumeBtn);
     this.root.appendChild(settingsBtn);
@@ -40,13 +42,5 @@ export class PauseMenu {
 
   dispose(): void {
     this.root.remove();
-  }
-
-  private createButton(label: string, onClick: () => void): HTMLButtonElement {
-    const btn = document.createElement("button");
-    btn.className = "menu-button";
-    btn.textContent = label;
-    btn.addEventListener("click", onClick);
-    return btn;
   }
 }

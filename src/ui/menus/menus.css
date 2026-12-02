@@ -1,475 +1,357 @@
+/*
+ * Menus: bright toy-box sky, chunky white pills with coloured icon tiles, and white cards for
+ * the denser screens (settings, levels, help). Tokens live in src/ui/theme.css.
+ */
+
 :root {
-  --menu-bg: rgba(15, 18, 34, 0.78);
-  --menu-accent: #7b6cff;
-  --menu-accent-hover: #ff79ba;
-  --menu-accent-cyan: #62e6ff;
-  --menu-text: #ffffff;
-  --menu-muted: rgba(228, 234, 255, 0.72);
-  --menu-line: rgba(255, 255, 255, 0.08);
-  --font-body: "Outfit", system-ui, sans-serif;
-  --font-heading: "Outfit", system-ui, sans-serif;
-  --menu-overlay-padding: clamp(16px, 3dvw, 32px);
+  --menu-overlay-padding: clamp(16px, 3dvw, 40px);
 }
 
-@keyframes menuPaneGlow {
-  0%,
-  100% {
-    transform: translate3d(-50%, -50%, 0) scale(1);
-    opacity: 0.7;
-  }
-  50% {
-    transform: translate3d(-49.3%, -50.7%, 0) scale(1.015);
-    opacity: 0.9;
-  }
-}
-
-@keyframes menuGlowDrift {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-    opacity: 0.58;
-  }
-  50% {
-    transform: translate3d(3%, -2%, 0) scale(1.06);
-    opacity: 0.92;
-  }
-}
-
-@keyframes menuRibbonDriftA {
-  0% {
-    transform: translate3d(-4%, -2%, 0) rotate(-10deg) scale(1);
-    opacity: 0.28;
-  }
-  100% {
-    transform: translate3d(8%, 4%, 0) rotate(-2deg) scale(1.08);
-    opacity: 0.68;
-  }
-}
-
-@keyframes menuRibbonDriftB {
-  0% {
-    transform: translate3d(4%, -2%, 0) rotate(12deg) scale(1);
-    opacity: 0.2;
-  }
-  100% {
-    transform: translate3d(-7%, 4%, 0) rotate(5deg) scale(1.12);
-    opacity: 0.56;
-  }
-}
-
-@keyframes menuParticleDrift {
-  0% {
-    transform: translate3d(-5%, 4%, 0) scale(0.9);
-    opacity: 0.18;
-  }
-  35% {
-    transform: translate3d(6%, -6%, 0) scale(1.08);
-    opacity: 0.42;
-  }
-  68% {
-    transform: translate3d(-4%, -10%, 0) scale(1.16);
-    opacity: 0.24;
-  }
-  100% {
-    transform: translate3d(8%, -16%, 0) scale(0.94);
-    opacity: 0.36;
-  }
-}
-
-@keyframes menuContourShift {
-  0%,
-  100% {
-    transform: translateX(-3%);
-    opacity: 0.22;
-  }
-  50% {
-    transform: translateX(3%);
-    opacity: 0.4;
-  }
-}
-
-/* ---- Overlay ---- */
+/* ---- Overlay + sky backdrop ---- */
 
 .menu-overlay {
   position: fixed;
   inset: 0;
   display: none;
-  background: radial-gradient(circle at 50% 50%, #0c1020 0%, #060911 68%, #020307 100%);
   z-index: 1200;
-  font-family: var(--font-body);
-  color: var(--menu-text);
-  transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   padding: var(--menu-overlay-padding);
   box-sizing: border-box;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+  font-family: var(--font-body);
+  color: var(--ui-ink);
+  background: linear-gradient(
+    180deg,
+    var(--ui-sky-zenith) 0%,
+    var(--ui-sky-upper) 42%,
+    var(--ui-sky-horizon) 88%,
+    #eef6ff 100%
+  );
 }
 
 .menu-overlay.active {
   display: grid;
   place-items: center;
+  animation: menuOverlayIn 0.28s var(--ui-ease-out);
 }
 
-.menu-backdrop,
-.menu-backdrop-glows,
-.menu-backdrop-ribbons,
-.menu-backdrop-particles,
-.menu-backdrop-contour {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
+/* Paused over live gameplay: tint and blur the frozen frame instead of replacing it. */
+.menu-overlay.in-game {
+  background: linear-gradient(180deg, rgba(44, 127, 230, 0.55), rgba(207, 234, 255, 0.35));
+  backdrop-filter: blur(10px) saturate(115%);
+  -webkit-backdrop-filter: blur(10px) saturate(115%);
+}
+
+@keyframes menuOverlayIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .menu-backdrop {
-  z-index: 0;
-  overflow: hidden;
-}
-
-.menu-backdrop-pane {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: min(1440px, calc(100dvw - var(--menu-overlay-padding) * 2));
-  height: min(880px, calc(100dvh - var(--menu-overlay-padding) * 2));
-  transform: translate(-50%, -50%);
-  border-radius: 54px;
-  overflow: hidden;
-  background:
-    linear-gradient(
-      130deg,
-      rgba(255, 255, 255, 0.11),
-      rgba(255, 255, 255, 0.025) 28%,
-      rgba(255, 255, 255, 0.06) 56%,
-      rgba(255, 255, 255, 0.025) 76%
-    ),
-    linear-gradient(180deg, rgba(15, 23, 44, 0.5), rgba(8, 12, 24, 0.28));
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    inset 0 -1px 0 rgba(98, 230, 255, 0.08),
-    0 55px 140px rgba(0, 0, 0, 0.32);
-  backdrop-filter: blur(40px) saturate(128%);
-  animation: menuPaneGlow 16s ease-in-out infinite;
-}
-
-.menu-backdrop-pane::before,
-.menu-backdrop-pane::after,
-.menu-backdrop-pane-shine {
-  content: "";
   position: absolute;
   inset: 0;
-  border-radius: inherit;
+  overflow: hidden;
   pointer-events: none;
+  z-index: 0;
 }
 
-.menu-backdrop-pane::before {
-  background:
-    radial-gradient(circle at 16% 26%, rgba(255, 255, 255, 0.12), transparent 22%),
-    radial-gradient(circle at 78% 22%, rgba(98, 230, 255, 0.12), transparent 24%),
-    linear-gradient(
-      108deg,
-      rgba(255, 255, 255, 0.18),
-      transparent 16%,
-      transparent 56%,
-      rgba(98, 230, 255, 0.08) 72%,
-      transparent 86%
-    );
-  filter: blur(16px);
+.menu-overlay.in-game .menu-backdrop {
+  display: none;
+}
+
+/* A sun glow in the upper corner keeps the sky from reading flat. */
+.menu-backdrop::before {
+  content: "";
+  position: absolute;
+  right: -12vmax;
+  top: -14vmax;
+  width: 48vmax;
+  height: 48vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 249, 222, 0.9) 0%, rgba(255, 240, 196, 0.35) 30%, transparent 68%);
+}
+
+/* Cotton-ball cloud built from one element and two pseudo-element puffs. */
+.menu-cloud {
+  --cloud-scale: 1;
+  position: absolute;
+  width: 220px;
+  height: 64px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: inset 0 -10px 0 rgba(150, 190, 235, 0.35);
   opacity: 0.92;
+  transform: scale(var(--cloud-scale));
+  animation: menuCloudDrift var(--cloud-duration, 90s) linear var(--cloud-delay, 0s) infinite;
 }
 
-.menu-backdrop-pane::after {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.026) 0 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px);
-  background-size: 54px 54px;
-  opacity: 0.18;
-}
-
-.menu-backdrop-pane-shine {
-  background:
-    linear-gradient(
-      118deg,
-      rgba(255, 255, 255, 0.08),
-      transparent 18%,
-      transparent 58%,
-      rgba(98, 230, 255, 0.06) 70%,
-      transparent 84%
-    ),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 28%);
-  mix-blend-mode: screen;
-  opacity: 0.9;
-}
-
-.menu-backdrop-glows {
-  filter: blur(56px) saturate(136%);
-  mix-blend-mode: screen;
-  opacity: 0.78;
-}
-
-.menu-backdrop-glow {
-  position: absolute;
-  border-radius: 999px;
-}
-
-.menu-backdrop-glow-a {
-  left: -10%;
-  top: 6%;
-  width: 36%;
-  height: 28%;
-  background: radial-gradient(
-    circle at 48% 50%,
-    rgba(98, 230, 255, 0.32),
-    rgba(98, 230, 255, 0.12) 34%,
-    transparent 70%
-  );
-  animation: menuGlowDrift 24s ease-in-out infinite alternate;
-}
-
-.menu-backdrop-glow-b {
-  right: -8%;
-  top: -2%;
-  width: 32%;
-  height: 26%;
-  background: radial-gradient(
-    circle at 50% 50%,
-    rgba(255, 121, 186, 0.28),
-    rgba(255, 121, 186, 0.1) 34%,
-    transparent 72%
-  );
-  animation: menuGlowDrift 28s ease-in-out infinite alternate-reverse;
-}
-
-.menu-backdrop-glow-c {
-  left: 22%;
-  bottom: -8%;
-  width: 42%;
-  height: 30%;
-  background: radial-gradient(
-    circle at 50% 48%,
-    rgba(123, 108, 255, 0.24),
-    rgba(123, 108, 255, 0.1) 34%,
-    transparent 74%
-  );
-  animation: menuGlowDrift 32s ease-in-out infinite alternate;
-}
-
-.menu-backdrop-ribbons {
-  filter: blur(34px) saturate(130%);
-  mix-blend-mode: screen;
-  opacity: 0.78;
-}
-
-.menu-backdrop-ribbon {
-  position: absolute;
-  border-radius: 999px;
-}
-
-.menu-backdrop-ribbon-a {
-  left: -16%;
-  top: 12%;
-  width: 56%;
-  height: 26%;
-  background:
-    radial-gradient(ellipse at 30% 50%, rgba(98, 230, 255, 0.26), transparent 60%),
-    linear-gradient(90deg, transparent, rgba(98, 230, 255, 0.1), rgba(123, 108, 255, 0.08), transparent);
-  animation: menuRibbonDriftA 34s ease-in-out infinite alternate;
-}
-
-.menu-backdrop-ribbon-b {
-  right: -14%;
-  bottom: 8%;
-  width: 58%;
-  height: 28%;
-  background:
-    radial-gradient(ellipse at 55% 48%, rgba(255, 121, 186, 0.22), transparent 60%),
-    linear-gradient(90deg, transparent, rgba(255, 121, 186, 0.08), rgba(98, 230, 255, 0.06), transparent);
-  animation: menuRibbonDriftB 40s ease-in-out infinite alternate;
-}
-
-.menu-backdrop-particles {
-  inset: -6%;
-  z-index: 1;
-  mix-blend-mode: screen;
-}
-
-.menu-backdrop-particle {
+.menu-cloud::before,
+.menu-cloud::after {
+  content: "";
   position: absolute;
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.03) 18%, transparent 62%),
-    radial-gradient(circle at 50% 52%, var(--particle-color), transparent 72%);
-  filter: blur(24px);
-  opacity: 0.28;
-  animation: menuParticleDrift var(--particle-duration, 22s) ease-in-out infinite;
-  animation-delay: var(--particle-delay, 0s);
+  background: inherit;
+  box-shadow: inherit;
 }
 
-.menu-backdrop-contour {
-  inset: -3%;
-  z-index: 2;
-  background:
-    repeating-radial-gradient(circle at 24% 40%, rgba(98, 230, 255, 0.08) 0 2px, transparent 2px 18px),
-    repeating-radial-gradient(circle at 76% 24%, rgba(255, 121, 186, 0.06) 0 2px, transparent 2px 20px),
-    repeating-radial-gradient(circle at 58% 76%, rgba(123, 108, 255, 0.07) 0 2px, transparent 2px 22px);
-  mask-image:
-    radial-gradient(circle at 24% 40%, black 0 24%, transparent 48%),
-    radial-gradient(circle at 76% 24%, black 0 22%, transparent 46%),
-    radial-gradient(circle at 58% 76%, black 0 26%, transparent 50%);
-  mask-composite: add;
-  opacity: 0.24;
-  animation: menuContourShift 18s ease-in-out infinite;
+.menu-cloud::before {
+  width: 96px;
+  height: 96px;
+  left: 34px;
+  top: -52px;
 }
 
-/* ---- Glass card ---- */
+.menu-cloud::after {
+  width: 70px;
+  height: 70px;
+  left: 112px;
+  top: -34px;
+}
+
+@keyframes menuCloudDrift {
+  from {
+    translate: -30vw 0;
+  }
+  to {
+    translate: 110vw 0;
+  }
+}
+
+/* ---- Screens ---- */
 
 .menu-screen {
-  min-width: 360px;
-  max-width: 520px;
-  width: min(520px, calc(100dvw - var(--menu-overlay-padding) * 2));
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  width: min(540px, calc(100dvw - var(--menu-overlay-padding) * 2));
   max-height: calc(100dvh - var(--menu-overlay-padding) * 2);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
-  padding: 32px 36px;
-  border-radius: 22px;
-  background:
-    linear-gradient(
-      135deg,
-      rgba(255, 255, 255, 0.08),
-      rgba(255, 255, 255, 0.02) 26%,
-      rgba(255, 255, 255, 0.05) 54%,
-      rgba(255, 255, 255, 0.02) 78%
-    ),
-    linear-gradient(180deg, rgba(17, 22, 40, 0.8), rgba(10, 13, 24, 0.88));
-  backdrop-filter: blur(18px) saturate(128%);
-  -webkit-backdrop-filter: blur(18px) saturate(128%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow:
-    0 18px 60px rgba(0, 0, 0, 0.42),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    inset 0 -1px 0 rgba(98, 230, 255, 0.05);
-  transform: translateY(20px) scale(0.98);
+  padding: 30px 32px;
+  border-radius: var(--ui-radius-card);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow-card);
   opacity: 0;
   pointer-events: none;
-  position: absolute;
-  z-index: 1;
+  transform: translateY(18px) scale(0.97);
   transition:
-    opacity 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
-    transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.menu-screen::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(
-      108deg,
-      rgba(255, 255, 255, 0.1),
-      transparent 22%,
-      transparent 58%,
-      rgba(98, 230, 255, 0.06) 74%,
-      transparent 82%
-    ),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 24%);
-  pointer-events: none;
+    opacity 0.26s var(--ui-ease-out),
+    transform 0.34s var(--ui-ease-bounce);
 }
 
 .menu-screen.active {
+  position: relative;
   opacity: 1;
   pointer-events: auto;
-  transform: translateY(0) scale(1);
-  position: relative;
+  transform: none;
 }
 
-/* ---- Title ---- */
+/* Hero screens (main, pause) float on the sky without a card. */
+.menu-screen-hero {
+  width: min(460px, calc(100dvw - var(--menu-overlay-padding) * 2));
+  padding: 8px 12px 16px;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+  scrollbar-gutter: auto;
+}
+
+/* ---- Titles ---- */
 
 .menu-title {
-  font-family: var(--font-heading);
-  font-size: 32px;
-  font-weight: 800;
-  margin: 0 0 24px 0;
-  letter-spacing: 4px;
-  position: relative;
-  padding-bottom: 14px;
-  color: #ffffff;
-  text-shadow: 0 0 18px rgba(123, 108, 255, 0.18);
+  margin: 0 0 22px;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0.5px;
   text-align: center;
+  color: var(--ui-ink);
+}
+
+.menu-screen-hero .menu-title {
+  color: #fff;
+  font-size: clamp(40px, 7vw, 56px);
+  -webkit-text-stroke: 8px var(--ui-coral);
+  paint-order: stroke fill;
+  text-shadow:
+    0 4px 0 var(--ui-coral-deep),
+    0 8px 0 var(--ui-coral-deep),
+    0 14px 22px rgba(28, 39, 72, 0.28);
+}
+
+/* The logo is the biggest, most extruded title. */
+.menu-screen-hero .menu-logo {
+  margin-bottom: 30px;
+  font-size: clamp(56px, 11vw, 104px);
+  letter-spacing: 1px;
   text-transform: uppercase;
+  -webkit-text-stroke-width: 12px;
+  text-shadow:
+    0 5px 0 var(--ui-coral-deep),
+    0 10px 0 var(--ui-coral-deep),
+    0 14px 0 #b92c3a,
+    0 0 34px rgba(46, 211, 230, 0.55),
+    0 22px 36px rgba(28, 39, 72, 0.3);
+  animation: menuLogoBob 4.5s ease-in-out infinite;
 }
 
-.menu-title::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 56px;
-  height: 2px;
-  background: linear-gradient(90deg, #ff79ba, #7b6cff, #62e6ff);
-  border-radius: 2px;
-  opacity: 0.82;
+@keyframes menuLogoBob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1.2deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(0.6deg);
+  }
 }
 
-/* ---- Buttons ---- */
+/* ---- Pill buttons ---- */
 
 .menu-button {
-  display: block;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
   width: 100%;
-  margin-top: 12px;
-  padding: 14px 20px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.04), transparent 70%), rgba(255, 255, 255, 0.03);
-  color: rgba(255, 255, 255, 0.82);
-  font-size: 16px;
+  min-height: 56px;
+  margin-top: 14px;
+  padding: 10px 26px;
+  border: none;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow-pill);
+  color: var(--ui-ink);
+  font-family: var(--font-display);
+  font-size: 21px;
   font-weight: 600;
-  font-family: var(--font-body);
+  letter-spacing: 0.2px;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    transform 0.18s var(--ui-ease-bounce),
+    box-shadow 0.18s var(--ui-ease-out),
+    background-color 0.18s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .menu-button:hover {
-  background: linear-gradient(135deg, rgba(123, 108, 255, 0.16), transparent 70%), rgba(255, 255, 255, 0.05);
-  border-color: rgba(123, 108, 255, 0.28);
-  color: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 0 22px rgba(123, 108, 255, 0.12);
-  transform: translateY(-2px);
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: var(--ui-shadow-pill-hover);
 }
 
 .menu-button:active {
-  transform: translateY(1px);
-  box-shadow: 0 2px 10px rgba(123, 108, 255, 0.1);
+  transform: translateY(4px) scale(0.99);
+  box-shadow: var(--ui-shadow-pill-press);
+  transition-duration: 0.06s;
+}
+
+.menu-button-with-icon {
+  justify-content: flex-start;
+  padding-left: 10px;
+}
+
+.menu-button-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 46px;
+  height: 40px;
+  border-radius: var(--ui-radius-tile);
+  background: linear-gradient(180deg, #ff7a73, var(--ui-coral));
+  box-shadow:
+    inset 0 -3px 0 var(--ui-coral-deep),
+    inset 0 2px 0 rgba(255, 255, 255, 0.35);
+  color: #fff;
+  transition: transform 0.22s var(--ui-ease-bounce);
+}
+
+.menu-button-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.menu-button-label {
+  flex: 1;
+  text-align: left;
+  padding-left: 6px;
 }
 
 .menu-button-primary {
-  background: linear-gradient(135deg, rgba(123, 108, 255, 0.34), rgba(255, 121, 186, 0.18)) !important;
-  border-color: rgba(123, 108, 255, 0.42) !important;
-  color: #fff !important;
-  font-size: 15px !important;
-  font-weight: 700 !important;
-  letter-spacing: 1px;
-  box-shadow: 0 0 24px rgba(123, 108, 255, 0.18);
+  min-height: 72px;
+  margin-top: 0;
+  margin-bottom: 6px;
+  font-size: 30px;
+  font-weight: 700;
+  box-shadow:
+    0 0 0 5px rgba(46, 211, 230, 0.85),
+    0 0 26px 6px rgba(46, 211, 230, 0.55),
+    var(--ui-shadow-pill);
+  animation: menuPrimaryPulse 2.4s ease-in-out infinite;
 }
 
 .menu-button-primary:hover {
-  background: linear-gradient(135deg, rgba(123, 108, 255, 0.48), rgba(255, 121, 186, 0.28)) !important;
-  box-shadow: 0 0 30px rgba(123, 108, 255, 0.24);
-  border-color: rgba(123, 108, 255, 0.6) !important;
+  box-shadow:
+    0 0 0 6px rgba(46, 211, 230, 0.95),
+    0 0 34px 8px rgba(46, 211, 230, 0.6),
+    var(--ui-shadow-pill-hover);
 }
 
-/* ---- Version text ---- */
+.menu-button-primary .menu-button-icon {
+  width: 60px;
+  height: 50px;
+  border-radius: 16px;
+}
+
+.menu-button-primary .menu-button-icon svg {
+  width: 30px;
+  height: 30px;
+}
+
+.menu-button:hover .menu-button-icon {
+  transform: rotate(-8deg) scale(1.08);
+}
+
+@keyframes menuPrimaryPulse {
+  0%,
+  100% {
+    filter: none;
+  }
+  50% {
+    filter: brightness(1.04);
+  }
+}
+
+.menu-button-danger {
+  color: var(--ui-coral-deep);
+}
+
+.menu-screen .menu-button-danger:hover {
+  background: #ffe7e8;
+}
+
+/* ---- Footer text ---- */
 
 .menu-version {
+  margin-top: 22px;
   text-align: center;
-  margin-top: 20px;
-  font-family: var(--font-body);
-  font-size: 10px;
-  color: rgba(255, 255, 255, 0.28);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
   letter-spacing: 1px;
+  color: var(--ui-ink-faint);
+}
+
+.menu-screen-hero .menu-version {
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 1px 2px rgba(28, 39, 72, 0.35);
 }
 
 /* ---- Layout helpers ---- */
@@ -483,332 +365,93 @@
   flex: 1;
 }
 
-/* ---- Tabs ---- */
+/* Card screens keep buttons tighter and secondary-looking. */
+.menu-screen:not(.menu-screen-hero) .menu-button {
+  min-height: 50px;
+  font-size: 18px;
+  background: var(--ui-surface-sunken);
+  box-shadow: 0 4px 0 rgba(28, 39, 72, 0.1);
+}
+
+.menu-screen:not(.menu-screen-hero) .menu-button:hover {
+  box-shadow: 0 6px 0 rgba(28, 39, 72, 0.1);
+}
+
+/* ---- Tabs (settings) ---- */
 
 .menu-tabs {
   display: flex;
-  gap: 10px;
-  margin-bottom: 20px;
+  gap: 6px;
+  margin-bottom: 18px;
+  padding: 6px;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-surface-sunken);
 }
 
 .menu-tab {
   flex: 1;
-  padding: 10px 14px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(255, 255, 255, 0.03);
-  color: rgba(255, 255, 255, 0.6);
-  font-family: var(--font-body);
+  min-height: 40px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: var(--ui-radius-pill);
+  background: transparent;
+  color: var(--ui-ink-soft);
+  font-family: var(--font-display);
+  font-size: 15px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.18s var(--ui-ease-bounce);
 }
 
 .menu-tab:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.08);
+  color: var(--ui-ink);
 }
 
 .menu-tab.active {
-  color: #fff;
-  background: linear-gradient(135deg, rgba(123, 108, 255, 0.18), rgba(255, 121, 186, 0.08));
-  border-color: rgba(123, 108, 255, 0.32);
-  box-shadow: inset 0 0 12px rgba(123, 108, 255, 0.08);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  box-shadow: 0 3px 0 rgba(28, 39, 72, 0.1);
 }
 
 /* ---- Sections ---- */
 
 .menu-section {
   display: none;
-  animation: fadeIn 0.3s ease;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(5px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 .menu-section.active {
   display: block;
-  position: relative;
-  max-height: min(55dvh, calc(100dvh - 220px));
+  max-height: min(55dvh, calc(100dvh - 240px));
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  padding-right: 4px;
+  animation: menuSectionIn 0.24s var(--ui-ease-out);
 }
 
-.menu-section::-webkit-scrollbar {
-  width: 4px;
-}
-
-.menu-section::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.03);
-  border-radius: 2px;
-}
-
-.menu-section::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 2px;
-}
-
-.menu-section::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.25);
-}
-
-.menu-section.active::after {
-  content: "";
-  position: sticky;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  display: block;
-  height: 40px;
-  margin-top: -40px;
-  background: linear-gradient(to bottom, transparent, rgba(10, 13, 24, 0.9));
-  pointer-events: none;
-}
-
-/* ---- Form fields ---- */
-
-.menu-field {
-  margin: 16px 0;
-}
-
-.menu-field > label {
-  display: flex;
-  align-items: center;
-  font-size: 14px;
-  font-weight: 500;
-  margin-bottom: 10px;
-  color: rgba(230, 236, 255, 0.95);
-}
-
-.menu-field input[type="checkbox"] {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 20px;
-  height: 20px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.2);
-  cursor: pointer;
-  position: relative;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  margin-right: 12px;
-  flex-shrink: 0;
-}
-
-.menu-field input[type="checkbox"]:hover {
-  border-color: var(--menu-accent);
-  background: rgba(123, 108, 255, 0.1);
-}
-
-.menu-field input[type="checkbox"]:checked {
-  background: var(--menu-accent);
-  border-color: var(--menu-accent);
-  box-shadow: 0 0 12px rgba(123, 108, 255, 0.35);
-}
-
-.menu-field input[type="checkbox"]:checked::after {
-  content: "";
-  position: absolute;
-  left: 6px;
-  top: 2px;
-  width: 5px;
-  height: 10px;
-  border: solid #000;
-  border-width: 0 2.5px 2.5px 0;
-  transform: rotate(45deg);
-}
-
-.menu-field input[type="range"] {
-  width: 100%;
-  appearance: none;
-  -webkit-appearance: none;
-  background: transparent;
-  padding: 8px 0;
-  cursor: pointer;
-}
-
-.menu-field input[type="range"]:focus {
-  outline: none;
-}
-
-.menu-field input[type="range"]:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 4px rgba(123, 108, 255, 0.28);
-  border-color: #fff;
-}
-
-.menu-field input[type="range"]:focus-visible::-moz-range-thumb {
-  box-shadow: 0 0 0 4px rgba(123, 108, 255, 0.28);
-  border-color: #fff;
-}
-
-.menu-field input[type="range"]::-webkit-slider-runnable-track {
-  width: 100%;
-  height: 6px;
-  background: rgba(255, 255, 255, 0.12);
-  border-radius: 3px;
-  border: 1px solid rgba(0, 0, 0, 0.16);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
-}
-
-.menu-field input[type="range"]::-webkit-slider-thumb {
-  height: 18px;
-  width: 18px;
-  border-radius: 50%;
-  background: #fff;
-  border: 3px solid var(--menu-accent);
-  appearance: none;
-  -webkit-appearance: none;
-  margin-top: -7px;
-  box-shadow: 0 0 10px rgba(123, 108, 255, 0.42);
-  transition: transform 0.1s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.menu-field input[type="range"]::-webkit-slider-thumb:hover {
-  transform: scale(1.2);
-}
-
-.menu-select {
-  width: 100%;
-  padding: 10px 14px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(0, 0, 0, 0.35);
-  color: var(--menu-text);
-  font-family: var(--font-body);
-  font-size: 14px;
-  cursor: pointer;
-  appearance: none;
-  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e0e0e0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
-  background-repeat: no-repeat;
-  background-position: right 14px center;
-  background-size: 16px;
-  transition: all 0.2s ease;
-}
-
-.menu-select:hover,
-.menu-select:focus {
-  border-color: rgba(123, 108, 255, 0.5);
-  outline: none;
-  box-shadow: 0 0 0 2px rgba(123, 108, 255, 0.08);
-}
-
-/* ---- Level Select ---- */
-
-.menu-level-list {
-  max-height: 300px;
-  overflow-y: auto;
-  margin: 16px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.menu-level-list::-webkit-scrollbar {
-  width: 6px;
-}
-
-.menu-level-list::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.03);
-  border-radius: 3px;
-}
-
-.menu-level-list::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 3px;
-}
-
-.menu-level-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
-  transition: all 0.2s ease;
-}
-
-.menu-level-card:hover {
-  border-color: rgba(123, 108, 255, 0.28);
-  background: rgba(123, 108, 255, 0.07);
-  box-shadow: 0 0 12px rgba(123, 108, 255, 0.08);
-}
-
-.menu-level-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
-
-.menu-level-name {
-  font-weight: 600;
-  font-size: 14px;
-  color: var(--menu-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.menu-level-details {
-  font-size: 12px;
-  color: rgba(224, 224, 224, 0.5);
-}
-
-.menu-level-actions {
-  display: flex;
-  gap: 6px;
-  flex-shrink: 0;
-  margin-left: 12px;
-}
-
-.menu-button-small {
-  padding: 6px 14px;
-  border-radius: 8px;
-  border: 1px solid rgba(123, 108, 255, 0.2);
-  background: rgba(123, 108, 255, 0.08);
-  color: var(--menu-text);
-  font-size: 12px;
-  font-weight: 500;
-  font-family: var(--font-body);
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.menu-button-small:hover {
-  background: rgba(123, 108, 255, 0.2);
-  border-color: rgba(123, 108, 255, 0.45);
-}
-
-.menu-button-danger {
-  border-color: rgba(255, 80, 80, 0.2);
-  background: rgba(255, 80, 80, 0.08);
-}
-
-.menu-button-danger:hover {
-  background: rgba(255, 80, 80, 0.2);
-  border-color: rgba(255, 80, 80, 0.45);
+@keyframes menuSectionIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .menu-section-header {
-  font-size: 11px;
+  margin: 20px 0 6px;
+  padding-top: 14px;
+  border-top: 2px dashed var(--ui-line);
+  font-family: var(--font-display);
+  font-size: 13px;
   font-weight: 600;
+  letter-spacing: 1.2px;
   text-transform: uppercase;
-  letter-spacing: 0.8px;
-  color: rgba(123, 108, 255, 0.82);
-  margin: 20px 0 8px 0;
-  padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  color: var(--ui-aqua-deep);
 }
 
 .menu-section-header:first-child {
@@ -817,40 +460,244 @@
   border-top: none;
 }
 
-.menu-level-empty {
-  text-align: center;
-  padding: 24px 12px;
-  color: rgba(224, 224, 224, 0.4);
-  font-size: 13px;
-  font-style: italic;
+/* ---- Form fields ---- */
+
+.menu-field {
+  margin: 14px 0;
 }
 
-/* ---- Help Menu ---- */
+.menu-field > label {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ui-ink);
+}
+
+.menu-field input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 46px;
+  height: 28px;
+  margin-right: 12px;
+  border-radius: var(--ui-radius-pill);
+  background: #d5ddeb;
+  box-shadow: inset 0 2px 3px rgba(28, 39, 72, 0.18);
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.menu-field input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 3px rgba(28, 39, 72, 0.25);
+  transition: transform 0.22s var(--ui-ease-bounce);
+}
+
+.menu-field input[type="checkbox"]:checked {
+  background: var(--ui-mint);
+}
+
+.menu-field input[type="checkbox"]:checked::after {
+  transform: translateX(18px);
+}
+
+.menu-field input[type="checkbox"]:focus-visible {
+  outline: none;
+  box-shadow: var(--ui-focus-ring);
+}
+
+.menu-field input[type="range"] {
+  width: 100%;
+  padding: 10px 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.menu-field input[type="range"]:focus {
+  outline: none;
+}
+
+.menu-field input[type="range"]::-webkit-slider-runnable-track {
+  height: 10px;
+  border-radius: var(--ui-radius-pill);
+  background: linear-gradient(90deg, var(--ui-aqua), var(--ui-sky-upper));
+  box-shadow: inset 0 2px 3px rgba(28, 39, 72, 0.18);
+}
+
+.menu-field input[type="range"]::-moz-range-track {
+  height: 10px;
+  border-radius: var(--ui-radius-pill);
+  background: linear-gradient(90deg, var(--ui-aqua), var(--ui-sky-upper));
+}
+
+.menu-field input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 26px;
+  height: 26px;
+  margin-top: -8px;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: var(--ui-coral);
+  box-shadow:
+    0 3px 0 var(--ui-coral-deep),
+    0 4px 10px rgba(28, 39, 72, 0.25);
+  transition: transform 0.15s var(--ui-ease-bounce);
+}
+
+.menu-field input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: var(--ui-coral);
+  box-shadow: 0 3px 0 var(--ui-coral-deep);
+}
+
+.menu-field input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+.menu-field input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow: var(--ui-focus-ring);
+}
+
+.menu-select {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 44px 10px 16px;
+  border: none;
+  border-radius: var(--ui-radius-pill);
+  background-color: var(--ui-surface-sunken);
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231c2748' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+  background-size: 16px;
+  box-shadow: inset 0 -3px 0 rgba(28, 39, 72, 0.08);
+  color: var(--ui-ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 700;
+  appearance: none;
+  cursor: pointer;
+}
+
+/* ---- Level select ---- */
+
+.menu-level-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 300px;
+  margin: 16px 0;
+  overflow-y: auto;
+}
+
+.menu-level-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px 12px 18px;
+  border-radius: 20px;
+  background: var(--ui-surface-sunken);
+  box-shadow: inset 0 -3px 0 rgba(28, 39, 72, 0.07);
+  transition: transform 0.18s var(--ui-ease-bounce);
+}
+
+.menu-level-card:hover {
+  transform: translateX(4px);
+}
+
+.menu-level-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.menu-level-name {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ui-ink);
+}
+
+.menu-level-details {
+  font-size: 13px;
+  color: var(--ui-ink-soft);
+}
+
+.menu-level-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+  margin-left: 12px;
+}
+
+.menu-button-small {
+  min-height: 36px;
+  padding: 6px 16px;
+  border: none;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-aqua);
+  box-shadow: 0 3px 0 var(--ui-aqua-deep);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s var(--ui-ease-bounce);
+}
+
+.menu-button-small:hover {
+  transform: translateY(-2px);
+}
+
+.menu-button-small:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--ui-aqua-deep);
+}
+
+.menu-button-small.menu-button-danger {
+  background: var(--ui-coral);
+  box-shadow: 0 3px 0 var(--ui-coral-deep);
+  color: #fff;
+}
+
+.menu-level-empty {
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--ui-ink-soft);
+}
+
+/* ---- Help ---- */
 
 .help-menu {
-  min-width: 400px;
-  max-width: 560px;
+  width: min(580px, calc(100dvw - var(--menu-overlay-padding) * 2));
 }
 
 .help-content {
   max-height: min(55dvh, calc(100dvh - 240px));
-  overflow-y: auto;
-  padding-right: 6px;
   margin-bottom: 8px;
-}
-
-.help-content::-webkit-scrollbar {
-  width: 6px;
-}
-
-.help-content::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.03);
-  border-radius: 3px;
-}
-
-.help-content::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 3px;
+  padding-right: 6px;
+  overflow-y: auto;
 }
 
 .help-section {
@@ -860,208 +707,202 @@
 .help-bindings-grid {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 6px 16px;
+  gap: 8px 16px;
   align-items: center;
 }
 
 .help-key-cell {
   display: flex;
   align-items: center;
-  gap: 4px;
   justify-content: flex-end;
-  color: rgba(224, 224, 224, 0.5);
+  gap: 4px;
   font-size: 12px;
+  color: var(--ui-ink-faint);
 }
 
 .help-key {
   display: inline-block;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-bottom-width: 2px;
-  color: var(--menu-accent-cyan);
-  font-family: "Courier New", Courier, monospace;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.4;
-  letter-spacing: 0.5px;
-  white-space: nowrap;
+  min-width: 28px;
+  padding: 3px 9px;
+  border-radius: 9px;
+  background: var(--ui-surface);
   box-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    inset 0 0 0 2px var(--ui-line),
+    0 3px 0 rgba(28, 39, 72, 0.14);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--ui-ink);
 }
 
 .help-desc-cell {
-  font-size: 13px;
-  color: rgba(224, 224, 224, 0.85);
+  font-size: 14px;
   line-height: 1.5;
+  color: var(--ui-ink-soft);
+}
+
+/* ---- Scrollbars inside cards ---- */
+
+.menu-screen ::-webkit-scrollbar,
+.menu-screen::-webkit-scrollbar {
+  width: 8px;
+}
+
+.menu-screen ::-webkit-scrollbar-thumb,
+.menu-screen::-webkit-scrollbar-thumb {
+  border-radius: 8px;
+  background: rgba(28, 39, 72, 0.18);
+}
+
+.menu-screen ::-webkit-scrollbar-track,
+.menu-screen::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---- Keyboard / gamepad focus (last so it wins over component styles) ---- */
+
+.menu-overlay .menu-screen .menu-button:focus-visible,
+.menu-overlay .menu-screen .menu-button-small:focus-visible,
+.menu-overlay .menu-screen .menu-tab:focus-visible,
+.menu-overlay .menu-screen .menu-select:focus-visible {
+  outline: none;
+  box-shadow: var(--ui-focus-ring), var(--ui-shadow-pill);
 }
 
 /* ---- Responsive ---- */
 
 @media (max-width: 768px) {
   .menu-screen {
-    min-width: 300px;
-    max-width: 440px;
-    width: min(440px, calc(100dvw - var(--menu-overlay-padding) * 2));
-    padding: 24px 28px;
+    padding: 24px 20px;
   }
 
-  .menu-title {
+  .menu-button {
+    min-height: 52px;
+    font-size: 19px;
+  }
+
+  .menu-button-primary {
+    min-height: 64px;
     font-size: 26px;
-    margin-bottom: 18px;
-  }
-
-  .menu-button {
-    padding: 12px 16px;
-    font-size: 15px;
-  }
-
-  .menu-tab {
-    padding: 8px 10px;
-    font-size: 13px;
   }
 
   .menu-level-list {
-    max-height: 250px;
+    max-height: 220px;
   }
 
-  .menu-backdrop-pane {
-    width: calc(100dvw - var(--menu-overlay-padding) * 2);
-    height: min(72dvh, calc(100dvh - var(--menu-overlay-padding) * 2));
-  }
-}
-
-@media (max-width: 480px) {
-  .menu-screen {
-    min-width: 0;
-    width: calc(100dvw - var(--menu-overlay-padding) * 2);
-    max-width: 100%;
-    padding: 20px 18px;
-    border-radius: 16px;
-  }
-
-  .menu-title {
-    font-size: 22px;
-    margin-bottom: 14px;
-  }
-
-  .menu-button {
-    padding: 11px 14px;
-    font-size: 14px;
-    margin-top: 8px;
-    border-radius: 10px;
-  }
-
-  .menu-tabs {
-    gap: 6px;
-    flex-wrap: wrap;
-    margin-bottom: 14px;
-  }
-
-  .menu-tab {
-    padding: 7px 8px;
-    font-size: 12px;
-    flex: 0 1 auto;
-    min-width: 0;
-  }
-
-  .menu-row {
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .menu-field > label {
-    font-size: 13px;
-  }
-
-  .menu-field input[type="checkbox"] {
-    width: 24px;
-    height: 24px;
-    min-height: 44px;
-    min-width: 44px;
-    padding: 10px;
-    box-sizing: border-box;
-  }
-
-  .menu-field input[type="range"] {
-    min-height: 44px;
-    padding: 13px 0;
-  }
-
-  .menu-select {
-    min-height: 44px;
-    padding: 12px 14px;
-  }
-
-  .menu-level-list {
-    max-height: 200px;
-  }
-
-  .menu-level-card {
-    padding: 10px 12px;
-  }
-
-  .menu-level-actions {
-    margin-left: 8px;
-  }
-
-  .menu-button-small {
-    padding: 5px 10px;
-    font-size: 11px;
+  .help-bindings-grid {
+    gap: 6px 10px;
   }
 }
 
 @media (max-height: 720px) {
-  .menu-screen {
-    max-height: calc(100dvh - var(--menu-overlay-padding) * 2);
-    padding: 24px 28px;
-  }
-
-  .menu-title {
-    font-size: 28px;
+  .menu-screen-hero .menu-logo {
     margin-bottom: 18px;
-    padding-bottom: 10px;
+    font-size: clamp(48px, 9vh, 72px);
   }
 
   .menu-button {
-    margin-top: 8px;
-    padding: 12px 16px;
+    min-height: 48px;
+    margin-top: 10px;
+    font-size: 18px;
+  }
+
+  .menu-button-primary {
+    min-height: 58px;
+    font-size: 24px;
+  }
+
+  .menu-button-icon {
+    width: 40px;
+    height: 34px;
   }
 
   .menu-version {
-    margin-top: 16px;
-  }
-
-  .menu-backdrop-pane {
-    height: min(78dvh, calc(100dvh - var(--menu-overlay-padding) * 2));
+    margin-top: 14px;
   }
 }
 
 @media (orientation: landscape) and (max-height: 500px) {
-  .menu-overlay {
+  .menu-overlay.active {
     align-items: start;
   }
 
   .menu-screen {
-    padding: 18px 22px;
-    border-radius: 18px;
+    padding: 16px 18px;
   }
 
-  .menu-title {
-    font-size: 24px;
-    letter-spacing: 3px;
-    margin-bottom: 14px;
+  .menu-screen-hero .menu-logo {
+    margin-bottom: 10px;
+    font-size: clamp(42px, 7.5vw, 68px);
+    -webkit-text-stroke-width: 9px;
   }
 
   .menu-button {
-    margin-top: 6px;
-    padding: 10px 14px;
-    font-size: 14px;
+    min-height: 44px;
+    margin-top: 8px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    font-size: 16px;
   }
 
-  .menu-version {
-    margin-top: 12px;
+  .menu-button-primary {
+    min-height: 50px;
+    font-size: 20px;
+  }
+
+  .menu-button-icon {
+    width: 38px;
+    height: 32px;
+    border-radius: 11px;
+  }
+
+  .menu-button-primary .menu-button-icon {
+    width: 44px;
+    height: 36px;
+  }
+
+  /* Phones in landscape: logo on the left, buttons on the right, so nothing needs scrolling. */
+  .menu-overlay.active:has(.menu-screen-hero.active) {
+    align-items: center;
+  }
+
+  .menu-screen-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    column-gap: 28px;
+    align-items: center;
+    width: min(780px, calc(100dvw - var(--menu-overlay-padding) * 2));
+  }
+
+  .menu-screen-hero > .menu-title {
+    grid-column: 1;
+    grid-row: 1 / span 5;
+    margin: 0;
+  }
+
+  .menu-screen-hero > .menu-button {
+    grid-column: 2;
+  }
+
+  .menu-screen-hero > .menu-version {
+    grid-column: 1;
+    grid-row: 6;
+    margin-top: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-cloud,
+  .menu-logo,
+  .menu-button-primary {
+    animation: none;
+  }
+
+  .menu-screen,
+  .menu-button,
+  .menu-button-icon {
+    transition: none;
   }
 }

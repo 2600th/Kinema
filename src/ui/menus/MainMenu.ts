@@ -1,3 +1,5 @@
+import { createMenuButton } from "./menuButton";
+
 interface MainMenuOptions {
   onPlay: () => void;
   onLevelSelect: () => void;
@@ -13,20 +15,20 @@ export class MainMenu {
 
   constructor(private options: MainMenuOptions) {
     this.root = document.createElement("div");
-    this.root.className = "menu-screen";
+    this.root.className = "menu-screen menu-screen-hero";
 
     const title = document.createElement("h1");
-    title.className = "menu-title";
+    title.className = "menu-title menu-logo";
     title.textContent = "Kinema";
     this.root.appendChild(title);
 
-    const playBtn = this.createButton("Play", this.options.onPlay);
+    const playBtn = createMenuButton("Play", this.options.onPlay, "play");
     playBtn.classList.add("menu-button-primary");
-    const levelSelectBtn = this.createButton("Level Select", this.options.onLevelSelect);
-    const createLevelBtn = this.createButton("Create Level", this.options.onCreateLevel);
-    const settingsBtn = this.createButton("Settings", this.options.onSettings);
-    const helpBtn = this.createButton("Help", this.options.onHelp);
-    const quitBtn = this.createButton("Quit", this.options.onQuit);
+    const levelSelectBtn = createMenuButton("Levels", this.options.onLevelSelect, "levels");
+    const createLevelBtn = createMenuButton("Create Level", this.options.onCreateLevel, "create");
+    const settingsBtn = createMenuButton("Settings", this.options.onSettings, "settings");
+    const helpBtn = createMenuButton("Help", this.options.onHelp, "help");
+    const quitBtn = createMenuButton("Quit", this.options.onQuit, "quit");
 
     this.root.appendChild(playBtn);
     this.root.appendChild(levelSelectBtn);
@@ -52,13 +54,5 @@ export class MainMenu {
 
   dispose(): void {
     this.root.remove();
-  }
-
-  private createButton(label: string, onClick: () => void): HTMLButtonElement {
-    const btn = document.createElement("button");
-    btn.className = "menu-button";
-    btn.textContent = label;
-    btn.addEventListener("click", onClick);
-    return btn;
   }
 }
