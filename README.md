@@ -177,6 +177,7 @@ Good to know:
 | `npx playwright test` | Run Playwright browser coverage from `tests/` |
 | `node scripts/perf-matrix.mjs` | Measure frame rates under emulated device classes (needs `npm run dev` running) |
 | `node scripts/readme-screenshots.mjs` | Retake the README screenshots from the running game (needs `npm run dev` running) |
+| `node trailer/capture/shots.mjs` | Record the trailer's shots from the running game; see [trailer/README.md](trailer/README.md) for the whole pipeline |
 
 Install the Playwright browser once with:
 
