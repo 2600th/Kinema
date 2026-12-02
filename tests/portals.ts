@@ -98,7 +98,8 @@ test.describe("Warp rings", () => {
     const ceiling = portals[3];
     await page.evaluate((p) => (window as any).__KINEMA__.forcePlayerPosition({ x: p.x, y: p.y + 2.5, z: p.z }), floor.position);
     const looped = await page.evaluate(
-      (c) => (window as any).__KINEMA__.waitFor(`p.y > ${c.y - 2.5}`, 4_000),
+      // Wall-clock budget: the software renderer runs the fall at a fraction of real time.
+      (c) => (window as any).__KINEMA__.waitFor(`p.y > ${c.y - 2.5}`, 20_000),
       ceiling.position,
     );
     expect(looped).toBe(true);

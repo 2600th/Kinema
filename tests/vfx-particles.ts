@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
 async function waitForGameReady(page: Page, station = "vehicles"): Promise<void> {
+  // The dev server serves every module as its own request: more than the 250 entries the
+  // resource-timing buffer keeps by default, so the particle modules would go unrecorded.
+  await page.addInitScript(() => performance.setResourceTimingBufferSize(4000));
   await page.goto(`/?station=${station}`, { waitUntil: "domcontentloaded" });
   await page.locator("canvas").waitFor({ state: "visible", timeout: 60_000 });
   await page.waitForFunction(() => Boolean((window as any).__KINEMA__), undefined, { timeout: 60_000 });
