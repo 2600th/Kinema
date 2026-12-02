@@ -1,0 +1,201 @@
+<template>
+  <style>
+    @font-face {
+      font-family: "Fredoka";
+      src: url("assets/fonts/fredoka-latin-wght-normal.woff2") format("woff2");
+      font-weight: 300 700;
+    }
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+    /* The game's own sky, wiped in as a slanted panel. */
+    #end-ground {
+      position: absolute;
+      left: -480px;
+      top: -108px;
+      width: 2880px;
+      height: 1296px;
+      background: linear-gradient(180deg, #2c7fe6 0%, #5fb2ff 52%, #cfeaff 100%);
+    }
+    .end-stripe {
+      position: absolute;
+      top: 0;
+      width: 96px;
+      height: 100%;
+    }
+    .end-cloud {
+      position: absolute;
+      width: 420px;
+      height: 120px;
+      border-radius: 60px;
+      background: #ffffff;
+      opacity: 0.9;
+    }
+    .end-cloud::before,
+    .end-cloud::after {
+      content: "";
+      position: absolute;
+      border-radius: 50%;
+      background: #ffffff;
+    }
+    .end-cloud::before {
+      left: 60px;
+      top: -70px;
+      width: 170px;
+      height: 170px;
+    }
+    .end-cloud::after {
+      left: 190px;
+      top: -46px;
+      width: 150px;
+      height: 150px;
+    }
+    #end-stack {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 34px;
+      padding-bottom: 20px;
+    }
+    #end-logo {
+      font-family: "Fredoka", sans-serif;
+      font-weight: 700;
+      font-size: 250px;
+      line-height: 1;
+      letter-spacing: 10px;
+      color: #ffffff;
+      -webkit-text-stroke: 20px #ff5a5f;
+      paint-order: stroke fill;
+      text-shadow:
+        0 9px 0 #d93b48,
+        0 18px 0 #d93b48,
+        0 26px 0 #b92c3a,
+        0 46px 46px rgba(28, 39, 72, 0.34);
+    }
+    #end-tagline {
+      display: flex;
+      gap: 15px;
+      margin-top: 10px;
+      font-family: "Nunito", sans-serif;
+      font-weight: 900;
+      font-size: 52px;
+      line-height: 1.1;
+      color: #1c2748;
+    }
+    /* The game's primary button. */
+    #end-button {
+      margin-top: 22px;
+      padding: 22px 60px 26px;
+      border-radius: 999px;
+      background: #ff5a5f;
+      box-shadow:
+        0 10px 0 #b92c3a,
+        0 26px 40px rgba(28, 39, 72, 0.3);
+      font-family: "Fredoka", sans-serif;
+      font-weight: 600;
+      font-size: 62px;
+      line-height: 1;
+      letter-spacing: 1px;
+      color: #ffffff;
+      white-space: nowrap;
+    }
+    #end-command {
+      padding: 16px 38px 18px;
+      border-radius: 22px;
+      background: #1c2748;
+      box-shadow: 0 8px 0 rgba(28, 39, 72, 0.3);
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 700;
+      font-size: 36px;
+      color: #ffffff;
+      white-space: nowrap;
+    }
+    #end-command span {
+      color: #ffc531;
+    }
+  </style>
+  <div id="root" data-composition-id="endcard" data-width="1920" data-height="1080">
+    <div id="end-ground-clip" class="clip" data-start="0" data-duration="7.783" data-track-index="0" data-layout-ignore>
+      <div id="end-ground">
+        <div class="end-stripe" style="right: -96px; background: #ffc531"></div>
+        <div class="end-stripe" style="right: -192px; background: #ff5a5f"></div>
+      </div>
+    </div>
+    <div id="end-card" class="clip" data-start="0.3" data-duration="7.483" data-track-index="1">
+      <div class="end-cloud" id="end-cloud-1" style="left: 90px; top: 210px" data-layout-ignore></div>
+      <div class="end-cloud" id="end-cloud-2" style="left: 1430px; top: 130px" data-layout-ignore></div>
+      <div class="end-cloud" id="end-cloud-3" style="left: 1290px; top: 860px" data-layout-ignore></div>
+      <div id="end-stack">
+        <div id="end-logo-squash"><div id="end-logo">KINEMA</div></div>
+        <div id="end-tagline">
+          <span class="end-word">Open</span>
+          <span class="end-word">source.</span>
+          <span class="end-word">Play</span>
+          <span class="end-word">it,</span>
+          <span class="end-word">remix</span>
+          <span class="end-word">it,</span>
+          <span class="end-word">build</span>
+          <span class="end-word">on</span>
+          <span class="end-word">it.</span>
+        </div>
+        <div id="end-button" data-var-text="repo">github.com/2600th/Kinema</div>
+        <div id="end-command"><span>$</span> npm install &amp;&amp; npm run dev</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // Scene clock: the bar line is at 0.35 s; the film ends at 7.783 s.
+    const BAR = 0.35;
+    const BEAT = 60 / 112;
+
+    tl.fromTo("#end-ground", { x: -2700, skewX: -10 }, { x: 0, skewX: -10, duration: BAR, ease: "power2.in" }, 0);
+
+    // Clouds drift the whole time: the only thing that keeps moving once the card has landed.
+    tl.fromTo("#end-cloud-1", { x: -40 }, { x: 70, duration: 7.48, ease: "none" }, 0.3);
+    tl.fromTo("#end-cloud-2", { x: 60 }, { x: -50, duration: 7.48, ease: "none" }, 0.3);
+    tl.fromTo("#end-cloud-3", { x: -30 }, { x: 60, duration: 7.48, ease: "none" }, 0.3);
+    tl.fromTo(".end-cloud", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)", stagger: 0.08 }, BAR - 0.02);
+
+    // Logo on the bar, as on the title card.
+    tl.fromTo(
+      "#end-logo",
+      { scale: 2.4, opacity: 0, rotation: -2 },
+      { scale: 1, opacity: 1, rotation: -2, duration: 0.14, ease: "power3.in" },
+      BAR - 0.14,
+    );
+    tl.fromTo(
+      "#end-logo-squash",
+      { scaleX: 1.1, scaleY: 0.84, transformOrigin: "50% 100%" },
+      { scaleX: 1, scaleY: 1, duration: 0.7, ease: "elastic.out(1, 0.45)" },
+      BAR,
+    );
+
+    tl.fromTo(
+      ".end-word",
+      { opacity: 0, filter: "blur(8px)" },
+      { opacity: 1, filter: "blur(0px)", duration: 0.14, ease: "power2.out", stagger: 0.07 },
+      BAR + BEAT,
+    );
+
+    // The button lands on the next bar, the command a beat and a half later.
+    tl.fromTo(
+      "#end-button",
+      { scale: 0, opacity: 0 },
+      { scale: 1, opacity: 1, duration: 0.34, ease: "back.out(1.9)" },
+      BAR + BEAT * 4 - 0.1,
+    );
+    tl.fromTo(
+      "#end-command",
+      { y: 30, opacity: 0 },
+      { y: 0, opacity: 1, duration: 0.3, ease: "power3.out" },
+      BAR + BEAT * 5.5,
+    );
+    window.__timelines["endcard"] = tl;
+  </script>
+</template>

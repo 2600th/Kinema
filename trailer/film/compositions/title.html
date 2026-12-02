@@ -1,0 +1,172 @@
+<template>
+  <style>
+    @font-face {
+      font-family: "Fredoka";
+      src: url("assets/fonts/fredoka-latin-wght-normal.woff2") format("woff2");
+      font-weight: 300 700;
+    }
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+    /* The ground is a wide slanted panel: it wipes in from the left and off to the right. */
+    #title-ground {
+      position: absolute;
+      left: -480px;
+      top: -108px;
+      width: 2880px;
+      height: 1296px;
+      background: #ffc531;
+    }
+    .title-stripe {
+      position: absolute;
+      top: 0;
+      width: 96px;
+      height: 100%;
+    }
+    #title-rays {
+      position: absolute;
+      left: -340px;
+      top: -760px;
+      width: 2600px;
+      height: 2600px;
+      border-radius: 50%;
+      background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, 0.26) 0deg 9deg, rgba(255, 255, 255, 0) 9deg 18deg);
+    }
+    #title-rays-fade {
+      position: absolute;
+      inset: 0;
+    }
+    #title-stack {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 40px;
+      padding-bottom: 30px;
+    }
+    #title-logo {
+      font-family: "Fredoka", sans-serif;
+      font-weight: 700;
+      font-size: 300px;
+      line-height: 1;
+      letter-spacing: 12px;
+      color: #ffffff;
+      -webkit-text-stroke: 22px #ff5a5f;
+      paint-order: stroke fill;
+      text-shadow:
+        0 10px 0 #d93b48,
+        0 20px 0 #d93b48,
+        0 30px 0 #b92c3a,
+        0 52px 50px rgba(28, 39, 72, 0.32);
+    }
+    #title-tagline {
+      display: flex;
+      gap: 16px;
+      font-family: "Nunito", sans-serif;
+      font-weight: 900;
+      font-size: 56px;
+      line-height: 1.1;
+      color: #1c2748;
+    }
+    #title-pills {
+      display: flex;
+      gap: 26px;
+      margin-top: 8px;
+    }
+    .title-pill {
+      padding: 14px 34px 16px;
+      border-radius: 999px;
+      background: #ffffff;
+      box-shadow:
+        0 7px 0 rgba(28, 39, 72, 0.16),
+        0 16px 30px rgba(28, 39, 72, 0.18);
+      font-family: "Nunito", sans-serif;
+      font-weight: 900;
+      font-size: 36px;
+      color: #1c2748;
+      white-space: nowrap;
+    }
+  </style>
+  <div id="root" data-composition-id="title" data-width="1920" data-height="1080">
+    <div id="title-ground" class="clip" data-start="0" data-duration="5.017" data-track-index="0" data-layout-ignore>
+      <div class="title-stripe" style="right: -96px; background: #ff5a5f"></div>
+      <div class="title-stripe" style="right: -192px; background: #2ed3e6"></div>
+      <div class="title-stripe" style="left: -96px; background: #ff5a5f"></div>
+      <div class="title-stripe" style="left: -192px; background: #ffffff"></div>
+    </div>
+    <div id="title-card" class="clip" data-start="0.3" data-duration="4.4" data-track-index="1">
+      <div id="title-rays-fade" data-layout-ignore><div id="title-rays"></div></div>
+      <div id="title-stack">
+        <div id="title-logo-squash"><div id="title-logo">KINEMA</div></div>
+        <div id="title-tagline">
+          <span class="title-word">The</span>
+          <span class="title-word">3D</span>
+          <span class="title-word">platformer</span>
+          <span class="title-word">kit</span>
+          <span class="title-word">for</span>
+          <span class="title-word">the</span>
+          <span class="title-word">web</span>
+        </div>
+        <div id="title-pills">
+          <div class="title-pill" id="title-pill-1">Three.js · WebGPU</div>
+          <div class="title-pill" id="title-pill-2">Rapier physics</div>
+          <div class="title-pill" id="title-pill-3">TypeScript</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // Scene clock: the bar line (and the bass hit) is at 0.35 s.
+    const BAR = 0.35;
+    const BEAT = 60 / 112;
+
+    // Ground: covers the frame exactly on the bar, leaves on the next bar but one.
+    tl.fromTo("#title-ground", { x: -2700, skewX: -10 }, { x: 0, skewX: -10, duration: BAR, ease: "power2.in" }, 0);
+    tl.to("#title-ground", { x: 2700, duration: 0.36, ease: "power2.in" }, 4.62);
+
+    tl.fromTo("#title-rays", { rotation: 0 }, { rotation: 22, duration: 4.4, ease: "none" }, 0.3);
+    tl.fromTo("#title-rays-fade", { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, 0.3);
+
+    // The logo lands on the bar from large, squashes, and then does not move again.
+    tl.fromTo(
+      "#title-logo",
+      { scale: 2.6, opacity: 0, rotation: -2 },
+      { scale: 1, opacity: 1, rotation: -2, duration: 0.14, ease: "power3.in" },
+      BAR - 0.14,
+    );
+    tl.fromTo(
+      "#title-logo-squash",
+      { scaleX: 1.1, scaleY: 0.84, transformOrigin: "50% 100%" },
+      { scaleX: 1, scaleY: 1, duration: 0.7, ease: "elastic.out(1, 0.45)" },
+      BAR,
+    );
+
+    // Tagline: word by word from the second beat.
+    tl.fromTo(
+      ".title-word",
+      { opacity: 0, filter: "blur(8px)" },
+      { opacity: 1, filter: "blur(0px)", duration: 0.14, ease: "power2.out", stagger: 0.07 },
+      BAR + BEAT,
+    );
+
+    // Three pills, one a beat, through the second bar.
+    ["#title-pill-1", "#title-pill-2", "#title-pill-3"].forEach((id, i) => {
+      tl.fromTo(
+        id,
+        { scale: 0, opacity: 0 },
+        { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(1.8)" },
+        BAR + BEAT * (4 + i) - 0.08,
+      );
+    });
+
+    // Everything on the card goes in one move just before the ground leaves.
+    tl.to("#title-stack", { scale: 0.9, opacity: 0, duration: 0.14, ease: "power2.in" }, 4.5);
+    tl.to("#title-rays-fade", { opacity: 0, duration: 0.1, ease: "none" }, 4.56);
+    window.__timelines["title"] = tl;
+  </script>
+</template>

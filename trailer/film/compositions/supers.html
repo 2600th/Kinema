@@ -1,0 +1,189 @@
+<template>
+  <style>
+    @font-face {
+      font-family: "Fredoka";
+      src: url("assets/fonts/fredoka-latin-wght-normal.woff2") format("woff2");
+      font-weight: 300 700;
+    }
+    #root {
+      position: absolute;
+      inset: 0;
+    }
+    /* A callout: one chunky verb, and under it a white plaque with the detail. */
+    .super {
+      position: absolute;
+      left: 200px;
+      bottom: 126px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 26px;
+    }
+    /* Over the editor: lower right, clear of the palette along the bottom. */
+    .super-right {
+      left: auto;
+      right: 200px;
+      bottom: 172px;
+      align-items: flex-end;
+    }
+    .super-right .verb {
+      font-size: 140px;
+    }
+    /* Each callout sits where its shot's action is not. */
+    .super-top {
+      bottom: auto;
+      top: 150px;
+    }
+    .super-br {
+      left: auto;
+      right: 200px;
+      align-items: flex-end;
+    }
+    /* The recap words sit in the sky, above the action. */
+    .super-centre {
+      left: 0;
+      right: 0;
+      bottom: auto;
+      top: 120px;
+      align-items: center;
+    }
+    .verb {
+      font-family: "Fredoka", sans-serif;
+      font-weight: 700;
+      font-size: 168px;
+      line-height: 1;
+      letter-spacing: 20px;
+      font-kerning: none;
+      color: #ffffff;
+      -webkit-text-stroke: 14px #1c2748;
+      paint-order: stroke fill;
+      text-shadow:
+        0 10px 0 #1c2748,
+        0 24px 30px rgba(28, 39, 72, 0.35);
+      white-space: nowrap;
+    }
+    .verb-recap {
+      font-size: 220px;
+      -webkit-text-stroke-width: 18px;
+    }
+    .plaque {
+      padding: 16px 34px 18px;
+      border-radius: 30px;
+      background: #ffffff;
+      box-shadow:
+        0 8px 0 rgba(28, 39, 72, 0.16),
+        0 20px 40px rgba(28, 39, 72, 0.22);
+      border-bottom: 8px solid #ff5a5f;
+      font-family: "Nunito", sans-serif;
+      font-weight: 900;
+      font-size: 46px;
+      line-height: 1.15;
+      color: #1c2748;
+      white-space: nowrap;
+    }
+    .plaque b {
+      color: #d93b48;
+      font-weight: 900;
+    }
+  </style>
+  <div id="root" data-composition-id="supers" data-width="1920" data-height="1080">
+    <div id="sup-hook" class="clip super" data-start="0.5" data-duration="3.5" data-track-index="0">
+      <div class="plaque" id="sup-hook-plaque">Real gameplay, running in a <b>browser tab</b></div>
+    </div>
+
+    <div id="sup-run" class="clip super super-top" data-start="4.4" data-duration="3.95" data-track-index="0">
+      <div class="verb" id="sup-run-verb">RUN</div>
+    </div>
+    <div id="sup-swing" class="clip super super-br" data-start="8.67" data-duration="3.95" data-track-index="0">
+      <div class="verb" id="sup-swing-verb">SWING</div>
+    </div>
+    <div id="sup-bounce" class="clip super" data-start="12.97" data-duration="3.95" data-track-index="0">
+      <div class="verb" id="sup-bounce-verb">BOUNCE</div>
+    </div>
+    <div id="sup-stomp" class="clip super super-top" data-start="17.23" data-duration="3.75" data-track-index="0">
+      <div class="verb" id="sup-stomp-verb">STOMP</div>
+    </div>
+
+    <div id="sup-fly" class="clip super" data-start="26.05" data-duration="3.75" data-track-index="0">
+      <div class="verb" id="sup-fly-verb">FLY</div>
+      <div class="plaque" id="sup-fly-plaque"><b>14</b> sandbox stations to explore</div>
+    </div>
+    <div id="sup-drive" class="clip super super-top" data-start="30.1" data-duration="3.8" data-track-index="0">
+      <div class="verb" id="sup-drive-verb">DRIVE</div>
+      <div class="plaque" id="sup-drive-plaque">Hop in the buggy or the drone</div>
+    </div>
+
+    <div id="sup-build" class="clip super super-right" data-start="34.65" data-duration="3.7" data-track-index="0">
+      <div class="verb" id="sup-build-verb">BUILD</div>
+      <div class="plaque" id="sup-build-plaque">A level editor is <b>built in</b></div>
+    </div>
+    <div id="sup-press" class="clip super super-right" data-start="38.6" data-duration="3.8" data-track-index="0">
+      <div class="plaque" id="sup-press-plaque">Place pieces, then press <b>Play</b></div>
+    </div>
+    <div id="sup-play" class="clip super super-right" data-start="43.35" data-duration="3.55" data-track-index="0">
+      <div class="verb" id="sup-play-verb">PLAY IT</div>
+      <div class="plaque" id="sup-play-plaque">No build step. It just runs.</div>
+    </div>
+
+    <div id="sup-recap-1" class="clip super super-centre" data-start="51.434" data-duration="0.5" data-track-index="0">
+      <div class="verb verb-recap" id="sup-recap-1-verb">RUN</div>
+    </div>
+    <div id="sup-recap-2" class="clip super super-centre" data-start="51.967" data-duration="0.5" data-track-index="0">
+      <div class="verb verb-recap" id="sup-recap-2-verb">SWING</div>
+    </div>
+    <div id="sup-recap-3" class="clip super super-centre" data-start="52.5" data-duration="0.5" data-track-index="0">
+      <div class="verb verb-recap" id="sup-recap-3-verb">DRIVE</div>
+    </div>
+    <div id="sup-recap-4" class="clip super super-centre" data-start="53.034" data-duration="0.5" data-track-index="0">
+      <div class="verb verb-recap" id="sup-recap-4-verb">STOMP</div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    /** A verb pops in on a playful spring, sits dead still, and is gone four frames before `end`. */
+    const verb = (id, start, end, tilt = -4) => {
+      tl.fromTo(
+        id,
+        { scale: 0.4, rotation: tilt - 6, opacity: 0, transformOrigin: "20% 80%" },
+        { scale: 1, rotation: tilt, opacity: 1, duration: 0.33, ease: "back.out(2)" },
+        start,
+      );
+      tl.to(id, { scale: 0.82, opacity: 0, duration: 0.13, ease: "power2.in" }, end - 0.15);
+    };
+    /** A plaque slides out from under its verb. */
+    const plaque = (id, start, end, from = -60) => {
+      tl.fromTo(id, { x: from, opacity: 0 }, { x: 0, opacity: 1, duration: 0.3, ease: "power3.out" }, start);
+      tl.to(id, { opacity: 0, duration: 0.13, ease: "power2.in" }, end - 0.15);
+    };
+
+    plaque("#sup-hook-plaque", 0.5, 4.0);
+
+    verb("#sup-run-verb", 4.4, 8.35);
+    verb("#sup-swing-verb", 8.67, 12.62, 3);
+    verb("#sup-bounce-verb", 12.97, 16.92, -5);
+    verb("#sup-stomp-verb", 17.23, 20.98, -3);
+
+    verb("#sup-fly-verb", 26.05, 29.8);
+    plaque("#sup-fly-plaque", 26.3, 29.8);
+    verb("#sup-drive-verb", 30.1, 33.9, -3);
+    plaque("#sup-drive-plaque", 30.35, 33.9);
+
+    verb("#sup-build-verb", 34.65, 38.35, 3);
+    plaque("#sup-build-plaque", 34.9, 38.35, 60);
+    plaque("#sup-press-plaque", 38.6, 42.4, 60);
+    verb("#sup-play-verb", 43.35, 46.9, 3);
+    plaque("#sup-play-plaque", 43.6, 46.9, 60);
+
+    // The recap words are hits: on the beat, no ease in, then a settle.
+    [51.434, 51.967, 52.5, 53.034].forEach((beat, i) => {
+      const id = `#sup-recap-${i + 1}-verb`;
+      tl.fromTo(
+        id,
+        { scale: 1.25, rotation: i % 2 ? 3 : -3, transformOrigin: "50% 60%" },
+        { scale: 1, rotation: i % 2 ? 3 : -3, duration: 0.28, ease: "power3.out" },
+        beat,
+      );
+    });
+    window.__timelines["supers"] = tl;
+  </script>
+</template>

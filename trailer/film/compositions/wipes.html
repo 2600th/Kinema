@@ -1,0 +1,69 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+    /* Into the editor: a slanted aqua panel crosses the frame, covering it on the bar line. */
+    #wipe-sweep {
+      position: absolute;
+      left: -480px;
+      top: -108px;
+      width: 2880px;
+      height: 1296px;
+      background: #2ed3e6;
+    }
+    .wipe-stripe {
+      position: absolute;
+      top: 0;
+      width: 96px;
+      height: 100%;
+    }
+    /* Out of the editor: a coral disc grows from the Play button the cursor has just clicked... */
+    #wipe-iris-disc {
+      position: absolute;
+      inset: 0;
+      background: #ff5a5f;
+    }
+    /* ...and opens from the middle onto the level, now running. */
+    #wipe-iris-hole {
+      position: absolute;
+      inset: 0;
+      background: #ff5a5f;
+      -webkit-mask-image: radial-gradient(circle at 960px 620px, transparent var(--hole), #000 calc(var(--hole) + 3px));
+      mask-image: radial-gradient(circle at 960px 620px, transparent var(--hole), #000 calc(var(--hole) + 3px));
+    }
+  </style>
+  <div id="root" data-composition-id="wipes" data-width="1920" data-height="1080">
+    <div id="wipe-sweep-clip" class="clip" data-start="0.02" data-duration="0.76" data-track-index="0" data-layout-ignore>
+      <div id="wipe-sweep">
+        <div class="wipe-stripe" style="right: -96px; background: #ffc531"></div>
+        <div class="wipe-stripe" style="right: -192px; background: #ff5a5f"></div>
+        <div class="wipe-stripe" style="left: -96px; background: #ffffff"></div>
+        <div class="wipe-stripe" style="left: -192px; background: #ffc531"></div>
+      </div>
+    </div>
+    <div id="wipe-disc-clip" class="clip" data-start="8.7" data-duration="0.267" data-track-index="1" data-layout-ignore>
+      <div id="wipe-iris-disc"></div>
+    </div>
+    <div id="wipe-hole-clip" class="clip" data-start="8.967" data-duration="0.6" data-track-index="1" data-layout-ignore>
+      <div id="wipe-iris-hole"></div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // Scene clock starts at 33.9 s; the editor's bar line is at 0.4 s, Play's at 8.967 s.
+    tl.fromTo("#wipe-sweep", { x: -3000, skewX: -10 }, { x: 3000, skewX: -10, duration: 0.74, ease: "none" }, 0.03);
+
+    // The Play button sits at (1047, 35) in the editor's toolbar.
+    tl.fromTo(
+      "#wipe-iris-disc",
+      { clipPath: "circle(0px at 1047px 35px)" },
+      { clipPath: "circle(2200px at 1047px 35px)", duration: 0.26, ease: "power2.in" },
+      8.7,
+    );
+    tl.fromTo("#wipe-iris-hole", { "--hole": "0px" }, { "--hole": "1300px", duration: 0.5, ease: "power2.out" }, 8.99);
+    window.__timelines["wipes"] = tl;
+  </script>
+</template>

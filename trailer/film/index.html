@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #1c2748;
+      }
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+      }
+      /* Each shot's wrapper is what settles after a cut; the video inside is what is timed. */
+      .shot {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+      }
+      .shot video {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1920px;
+        height: 1080px;
+        object-fit: cover;
+      }
+      #supers {
+        z-index: 5;
+      }
+      #wipes {
+        z-index: 6;
+      }
+      #title {
+        z-index: 7;
+      }
+      #endcard {
+        z-index: 8;
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+      Kinema trailer. 61 s at 30 fps, cut on the bars of the game's own score (112 BPM):
+      bar n starts at frame round((n - 1) * 64.2857). See SPEC.md for the shot list.
+    -->
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="61"
+      data-width="1920"
+      data-height="1080"
+    >
+      <!-- Act 1: play it -->
+      <div class="shot" id="shot-skydive">
+        <video id="v-skydive" class="clip" muted playsinline src="assets/footage/01-skydive.mp4" data-start="0" data-duration="4.3" data-track-index="0"></video>
+      </div>
+      <div class="shot" id="shot-run">
+        <video id="v-run" class="clip" muted playsinline src="assets/footage/02-run.mp4" data-start="4.3" data-duration="4.267" data-track-index="0"></video>
+      </div>
+      <div class="shot" id="shot-rope">
+        <video id="v-rope" class="clip" muted playsinline src="assets/footage/03-rope.mp4" data-start="8.567" data-duration="4.3" data-track-index="0"></video>
+      </div>
+      <div class="shot" id="shot-bounce">
+        <video id="v-bounce" class="clip" muted playsinline src="assets/footage/04-bounce.mp4" data-start="12.867" data-duration="4.267" data-track-index="0"></video>
+      </div>
+      <div class="shot" id="shot-stomp">
+        <video id="v-stomp" class="clip" muted playsinline src="assets/footage/05-stomp.mp4" data-start="17.134" data-duration="4.3" data-track-index="0"></video>
+      </div>
+
+      <!-- Act 2: toy with it -->
+      <div class="shot" id="shot-drone">
+        <video id="v-drone" class="clip" muted playsinline src="assets/footage/07-drone.mp4" data-start="25.7" data-duration="4.3" data-track-index="0"></video>
+      </div>
+      <div class="shot" id="shot-buggy">
+        <video id="v-buggy" class="clip" muted playsinline src="assets/footage/08-buggy.mp4" data-start="30" data-duration="4.3" data-track-index="0"></video>
+      </div>
+
+      <!-- Act 3: build it -->
+      <div class="shot" id="shot-build">
+        <video id="v-build" class="clip" muted playsinline src="assets/footage/09-build.mp4" data-start="34.3" data-duration="8.567" data-track-index="0"></video>
+      </div>
+      <div class="shot" id="shot-play">
+        <video id="v-play" class="clip" muted playsinline src="assets/footage/10-play.mp4" data-start="42.867" data-duration="4.267" data-track-index="0"></video>
+      </div>
+      <div class="shot" id="shot-clear">
+        <video id="v-clear" class="clip" muted playsinline src="assets/footage/11-clear.mp4" data-start="47.134" data-duration="4.3" data-track-index="0"></video>
+      </div>
+      <div class="shot" id="shot-recap">
+        <video id="v-recap" class="clip" muted playsinline src="assets/footage/12-recap.mp4" data-start="51.434" data-duration="2.133" data-track-index="0"></video>
+      </div>
+
+      <!-- Type and transitions -->
+      <div id="supers" data-composition-id="supers" data-composition-src="compositions/supers.html" data-start="0" data-duration="53.6" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="wipes" data-composition-id="wipes" data-composition-src="compositions/wipes.html" data-start="33.9" data-duration="9.6" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="title" data-composition-id="title" data-composition-src="compositions/title.html" data-start="21.083" data-duration="5.017" data-track-index="3" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="endcard" data-composition-id="endcard" data-composition-src="compositions/endcard.html" data-start="53.217" data-duration="7.783" data-track-index="4" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+
+      <!-- Sound: the game's score, and a few effects on things that happen on screen -->
+      <audio id="music" class="clip" src="assets/audio/toybox-stroll.wav" data-start="0" data-duration="61" data-volume="1" data-track-index="5"></audio>
+      <audio id="sfx-title-wipe" class="clip" src=".media/audio/sfx/sfx_001.mp3" data-start="21.1" data-duration="0.6" data-volume="0.55" data-track-index="6"></audio>
+      <audio id="sfx-title-hit" class="clip" src=".media/audio/sfx/sfx_003.mp3" data-start="21.44" data-duration="2.1" data-volume="0.3" data-track-index="7"></audio>
+      <audio id="sfx-title-off" class="clip" src=".media/audio/sfx/sfx_002.mp3" data-start="25.68" data-duration="0.6" data-volume="0.5" data-track-index="6"></audio>
+      <audio id="sfx-build-sweep" class="clip" src=".media/audio/sfx/sfx_001.mp3" data-start="34" data-duration="0.6" data-volume="0.5" data-track-index="6"></audio>
+      <audio id="sfx-play-click" class="clip" src=".media/audio/sfx/sfx_005.mp3" data-start="42.74" data-duration="0.4" data-volume="0.9" data-track-index="7"></audio>
+      <audio id="sfx-play-iris" class="clip" src=".media/audio/sfx/sfx_002.mp3" data-start="42.8" data-duration="0.6" data-volume="0.5" data-track-index="6"></audio>
+      <audio id="sfx-end-wipe" class="clip" src=".media/audio/sfx/sfx_001.mp3" data-start="53.23" data-duration="0.6" data-volume="0.55" data-track-index="6"></audio>
+      <audio id="sfx-end-button" class="clip" src=".media/audio/sfx/sfx_004.mp3" data-start="55.68" data-duration="0.7" data-volume="0.7" data-track-index="7"></audio>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      // A shot that arrives by hard cut comes in a touch large and settles.
+      const settle = (id, at) =>
+        tl.fromTo(id, { scale: 1.06 }, { scale: 1, duration: 0.4, ease: "power3.out" }, at);
+      settle("#shot-rope", 8.567);
+      settle("#shot-bounce", 12.867);
+      settle("#shot-stomp", 17.134);
+      settle("#shot-buggy", 30);
+      settle("#shot-clear", 47.134);
+      // The recap punches once a beat (16 frames at 112 BPM).
+      [51.434, 51.967, 52.5, 53.034].forEach((beat, i) => {
+        tl.fromTo("#shot-recap", { scale: 1.09 }, { scale: 1, duration: 0.3, ease: "power3.out", immediateRender: i === 0 }, beat);
+      });
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
