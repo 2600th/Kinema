@@ -162,7 +162,7 @@ export class HUD implements Disposable {
 
     const icon = document.createElement("div");
     icon.className = "hud-stat-icon hud-collectible-icon";
-    icon.textContent = "\u2726";
+    icon.textContent = "\u2605";
 
     const count = document.createElement("span");
     count.className = "collectible-count";
