@@ -1,9 +1,8 @@
-import { COLLISION_GROUP_WORLD } from "@core/constants";
 import type { EventBus } from "@core/EventBus";
 import type { Disposable, SpawnPointData } from "@core/types";
 import type { GraphicsProfile, ShadowQualityTier } from "@core/UserSettings";
 import RAPIER from "@dimforge/rapier3d";
-import { getBrushById } from "@editor/brushes/index";
+import { isMarkerBrush } from "@editor/brushes/index";
 import type { LevelDataV2, SerializedObjectV2 } from "@editor/LevelSerializer";
 import type { ShowcaseStationKey } from "@level/ShowcaseLayout";
 import type { NavDebugOverlay } from "@navigation/NavDebugOverlay";
@@ -13,6 +12,13 @@ import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import * as THREE from "three";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 import { AssetLoader } from "./AssetLoader";
+import {
+  createObjectPhysics,
+  createSourceObject,
+  isNonPhysicalSource,
+  type ObjectPhysics,
+  type ObjectPhysicsType,
+} from "./customLevelObjects";
 import { LevelValidator } from "./LevelValidator";
 import { LightingSystem } from "./LightingSystem";
 import { MeshParser } from "./MeshParser";
@@ -67,15 +73,34 @@ function disposeAllTextures(material: THREE.Material): void {
   phys.anisotropyMap?.dispose();
 }
 
+/** A Spawn piece stands on the ground; the hero appears this far above it and drops in. */
+const SPAWN_MARKER_DROP = 0.9;
+
 function createDefaultSpawnPoint(): SpawnPointData {
   return { position: new THREE.Vector3(0, DEFAULT_SPAWN_Y, 0) };
 }
 
-type SpawnedJsonObject = {
-  entry: SerializedObjectV2;
-  obj: THREE.Object3D;
-  isEditorGizmo: boolean;
-};
+/** What the level editor needs to know about an object beyond its transform and source. */
+export interface EditorEntryData {
+  locked: boolean;
+  visible: boolean;
+  spawnTag?: string;
+  brushParams?: Record<string, number>;
+  physicsType: ObjectPhysicsType;
+}
+
+/** A gameplay marker placed in the level editor, in world space. */
+export interface LevelMarker {
+  id: string;
+  position: THREE.Vector3;
+  rotationY: number;
+  scale: THREE.Vector3;
+}
+
+/** What a gameplay system needs to find the markers of its piece ("coin", "spikes", ...). */
+export interface LevelMarkerSource {
+  getMarkers(brushId: string): LevelMarker[];
+}
 
 /**
  * Manages level loading, scene traversal, collider creation, and cleanup.
@@ -98,6 +123,13 @@ export class LevelManager implements Disposable {
   private movingPlatforms: MovingPlatformEntry[] = [];
   private floatingPlatforms: FloatingPlatformEntry[] = [];
   private dynamicBodies: DynamicBodyEntry[] = [];
+  /** True while the loaded level came from level-editor data. */
+  private customLevel = false;
+  private customLevelCreated: string | null = null;
+  /** Body and collider of each custom-level object, so the editor edits the ones the level owns. */
+  private objectPhysics = new Map<THREE.Object3D, ObjectPhysics>();
+  /** Where each custom dynamic body starts, to put it back when a play-test ends. */
+  private dynamicHomes = new Map<RAPIER.RigidBody, { position: THREE.Vector3; rotation: THREE.Quaternion }>();
   private ladderZones: THREE.Box3[] = [];
   private simTime = 0;
   private animatedMaterials: AnimatedMaterialEntry[] = [];
@@ -145,11 +177,153 @@ export class LevelManager implements Disposable {
     return this.levelObjects;
   }
 
-  /** Remove a single level object from tracking arrays.
-   *  Physics body/collider should be cleaned up by the caller (EditorDocument). */
+  /**
+   * Stop tracking an object's visual (the editor deleted it). Its body and collider stay owned
+   * by the level, disabled, so an undo can bring the object back and unload still frees them.
+   */
   removeLevelObject(mesh: THREE.Object3D): void {
     this.levelObjects = this.levelObjects.filter((o) => o !== mesh);
-    this.dynamicBodies = this.dynamicBodies.filter((d) => (d as { mesh: THREE.Object3D }).mesh !== mesh);
+    this.dynamicBodies = this.dynamicBodies.filter((d) => d.mesh !== mesh);
+  }
+
+  /* ---- Custom levels (made in the level editor) ---- */
+
+  /** True when the current level came from level-editor data, so the editor can open on it. */
+  isCustomLevel(): boolean {
+    return this.customLevel;
+  }
+
+  /** Name and creation stamp of the custom level, which together identify a saved level. */
+  getLevelMeta(): { name: string; created: string | null } {
+    return { name: this.currentLevelName ?? "", created: this.customLevelCreated };
+  }
+
+  /** The editor saved the level, possibly under a new name. */
+  setLevelMeta(meta: { name: string; created: string }): void {
+    if (!this.customLevel) return;
+    this.currentLevelName = meta.name;
+    this.customLevelCreated = meta.created;
+  }
+
+  /** Create one saved object, add it to the scene (under `parent` when given) and own it. */
+  async spawnEntry(entry: SerializedObjectV2, parent?: THREE.Object3D): Promise<THREE.Object3D | null> {
+    const obj = await this.createEntryObject(entry);
+    if (!obj) return null;
+    (parent ?? this.scene).add(obj);
+    this.adoptEntryObject(obj, entry);
+    return obj;
+  }
+
+  /** Track an object the editor removed and then restored (undo of a delete). */
+  addLevelObject(obj: THREE.Object3D): void {
+    if (!this.levelObjects.includes(obj)) this.levelObjects.push(obj);
+    const physics = this.objectPhysics.get(obj);
+    if (physics?.body.isDynamic()) this.trackDynamicBody(obj, physics.body);
+  }
+
+  getObjectPhysics(obj: THREE.Object3D): ObjectPhysics | undefined {
+    return this.objectPhysics.get(obj);
+  }
+
+  /**
+   * Give an object a new body and collider built from its current pose and scale (the editor
+   * scaled it or changed its physics type), freeing the ones it had.
+   */
+  rebuildObjectPhysics(obj: THREE.Object3D, type: ObjectPhysicsType): ObjectPhysics | null {
+    const previous = this.objectPhysics.get(obj);
+    if (previous) {
+      this.levelBodies = this.levelBodies.filter((body) => body !== previous.body);
+      this.levelColliders = this.levelColliders.filter((collider) => collider !== previous.collider);
+      this.dynamicBodies = this.dynamicBodies.filter((entry) => entry.body !== previous.body);
+      this.dynamicHomes.delete(previous.body);
+      this.physicsWorld.removeBody(previous.body);
+      this.objectPhysics.delete(obj);
+    }
+    const source = (obj.userData as { editorSource?: SerializedObjectV2["source"] }).editorSource;
+    if (!source) return null;
+    const physics = createObjectPhysics(this.physicsWorld.world, obj, source, type);
+    if (physics) this.trackObjectPhysics(obj, physics, type);
+    return physics;
+  }
+
+  /** World-space markers of one gameplay brush ("coin", "checkpoint", ...), in level order. */
+  getMarkers(brushId: string): LevelMarker[] {
+    const markers: LevelMarker[] = [];
+    const euler = new THREE.Euler();
+    for (const obj of this.levelObjects) {
+      const source = (obj.userData as { editorSource?: SerializedObjectV2["source"] }).editorSource;
+      if (source?.type !== "brush" || source.brush !== brushId) continue;
+      obj.updateWorldMatrix(true, false);
+      euler.setFromQuaternion(obj.getWorldQuaternion(new THREE.Quaternion()), "YXZ");
+      markers.push({
+        id: obj.uuid,
+        position: obj.getWorldPosition(new THREE.Vector3()),
+        rotationY: euler.y,
+        scale: obj.getWorldScale(new THREE.Vector3()),
+      });
+    }
+    return markers;
+  }
+
+  /** Markers show in the editor and hide while playing, when the game spawns the real objects. */
+  setMarkersVisible(visible: boolean): void {
+    for (const obj of this.levelObjects) {
+      const data = obj.userData as { editorSource?: SerializedObjectV2["source"]; editorEntry?: EditorEntryData };
+      if (data.editorSource?.type !== "brush" || !isMarkerBrush(data.editorSource.brush)) continue;
+      obj.visible = visible && (data.editorEntry?.visible ?? true);
+    }
+  }
+
+  /** Take the player spawn from the first player Spawn marker, as the saved file would. */
+  refreshSpawnPointFromMarkers(): void {
+    if (!this.customLevel) return;
+    const spawn =
+      this.levelObjects.find((obj) => {
+        const data = obj.userData as { editorSource?: SerializedObjectV2["source"]; editorEntry?: EditorEntryData };
+        return data.editorSource?.brush === "spawn" && (data.editorEntry?.spawnTag ?? "player") === "player";
+      }) ?? null;
+    if (!spawn) {
+      this.spawnPoint = createDefaultSpawnPoint();
+      return;
+    }
+    spawn.updateWorldMatrix(true, false);
+    this.spawnPoint = {
+      position: spawn.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, SPAWN_MARKER_DROP, 0)),
+      rotation: new THREE.Euler().setFromQuaternion(spawn.getWorldQuaternion(new THREE.Quaternion())),
+    };
+  }
+
+  /** Remember where every custom dynamic body is now: the pose a play-test returns to. */
+  captureDynamicHomes(): void {
+    for (const [obj, physics] of this.objectPhysics) {
+      if (!physics.body.isDynamic()) continue;
+      obj.updateWorldMatrix(true, false);
+      this.dynamicHomes.set(physics.body, {
+        position: obj.getWorldPosition(new THREE.Vector3()),
+        rotation: obj.getWorldQuaternion(new THREE.Quaternion()),
+      });
+    }
+  }
+
+  /** Put every custom dynamic body, and its visual, back where it started. */
+  resetDynamicBodies(): void {
+    for (const entry of this.dynamicBodies) {
+      const home = this.dynamicHomes.get(entry.body);
+      if (!home) continue;
+      entry.body.setTranslation(home.position, true);
+      entry.body.setRotation(home.rotation, true);
+      entry.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      entry.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      entry.hasPose = false;
+      const parent = entry.mesh.parent;
+      entry.mesh.position.copy(home.position);
+      entry.mesh.quaternion.copy(home.rotation);
+      if (parent && parent !== this.scene) {
+        parent.updateWorldMatrix(true, false);
+        parent.worldToLocal(entry.mesh.position);
+        entry.mesh.quaternion.premultiply(parent.getWorldQuaternion(new THREE.Quaternion()).invert());
+      }
+    }
   }
 
   /** Navigation patrol system (for game loop wiring). */
@@ -256,7 +430,7 @@ export class LevelManager implements Disposable {
     if (playerSpawn) {
       const [x, y, z] = playerSpawn.position;
       this.spawnPoint = {
-        position: new THREE.Vector3(x, y, z),
+        position: new THREE.Vector3(x, y + SPAWN_MARKER_DROP, z),
         ...(playerSpawn.rotation && {
           rotation: new THREE.Euler(playerSpawn.rotation[0], playerSpawn.rotation[1], playerSpawn.rotation[2]),
         }),
@@ -266,34 +440,30 @@ export class LevelManager implements Disposable {
       this.spawnPoint = { position: new THREE.Vector3(x, y, z) };
     }
 
-    const spawnedObjects = new Map<string, SpawnedJsonObject>();
+    this.customLevel = true;
+    this.customLevelCreated = data.created ?? null;
+    const spawnedObjects = new Map<string, THREE.Object3D>();
 
     // Create each object first so hierarchy can be reconstructed before physics is built.
     for (const entry of data.objects) {
-      const spawned = await this.spawnJSONObject(entry);
-      if (spawned) {
-        spawnedObjects.set(entry.id, spawned);
-      }
+      const obj = await this.createEntryObject(entry);
+      if (obj) spawnedObjects.set(entry.id, obj);
     }
 
     // Rebuild the authored hierarchy using serialized local transforms.
     for (const entry of data.objects) {
-      const spawned = spawnedObjects.get(entry.id);
-      if (!spawned) continue;
-      const parent = entry.parentId ? (spawnedObjects.get(entry.parentId)?.obj ?? null) : null;
-      if (parent) {
-        parent.add(spawned.obj);
-      } else {
-        this.scene.add(spawned.obj);
-      }
+      const obj = spawnedObjects.get(entry.id);
+      if (!obj) continue;
+      const parent = entry.parentId ? (spawnedObjects.get(entry.parentId) ?? null) : null;
+      (parent ?? this.scene).add(obj);
     }
 
-    // Finalize tracking and physics once world transforms are correct.
+    // Track objects and build physics once world transforms are correct.
     for (const entry of data.objects) {
-      const spawned = spawnedObjects.get(entry.id);
-      if (!spawned) continue;
-      this.finalizeSpawnedJSONObject(spawned);
+      const obj = spawnedObjects.get(entry.id);
+      if (obj) this.adoptEntryObject(obj, entry);
     }
+    this.setMarkersVisible(false);
 
     this.eventBus.emit("loading:progress", { progress: 0.5 });
 
@@ -305,20 +475,14 @@ export class LevelManager implements Disposable {
     console.log(`[LevelManager] JSON level "${this.currentLevelName}" loaded (${data.objects.length} objects)`);
   }
 
-  private async spawnJSONObject(entry: SerializedObjectV2): Promise<SpawnedJsonObject | null> {
-    let obj: THREE.Object3D | null = null;
-
-    if (entry.source.type === "primitive" && entry.source.primitive) {
-      obj = this.createPrimitiveMesh(entry.source.primitive);
-    } else if (entry.source.type === "brush" && entry.source.brush) {
-      obj = this.createBrushMesh(entry.source.brush);
-    } else if (entry.source.type === "glb" && entry.source.asset) {
-      obj = await this.loadGLBObject(entry.source.asset);
-    }
-
+  /** Build the scene object for one saved entry: transform, material and editor tags applied. */
+  private async createEntryObject(entry: SerializedObjectV2): Promise<THREE.Object3D | null> {
+    const obj =
+      entry.source.type === "glb" && entry.source.asset
+        ? await this.loadGLBObject(entry.source.asset)
+        : createSourceObject(entry.source);
     if (!obj) return null;
 
-    // Apply transform
     const [px, py, pz] = entry.transform.position;
     const [rx, ry, rz] = entry.transform.rotation;
     const [sx, sy, sz] = entry.transform.scale;
@@ -327,18 +491,19 @@ export class LevelManager implements Disposable {
     obj.scale.set(sx, sy, sz);
 
     // Apply material properties to all standard materials in the hierarchy
-    if (entry.material) {
+    const material = entry.material;
+    if (material) {
       obj.traverse((child) => {
         if (child instanceof THREE.Mesh && child.material instanceof THREE.MeshStandardMaterial) {
           const mat = child.material;
-          mat.color.set(entry.material!.color);
-          mat.roughness = entry.material!.roughness;
-          mat.metalness = entry.material!.metalness;
-          mat.emissive.set(entry.material!.emissive);
-          mat.emissiveIntensity = entry.material!.emissiveIntensity;
-          if (entry.material!.opacity < 1) {
+          mat.color.set(material.color);
+          mat.roughness = material.roughness;
+          mat.metalness = material.metalness;
+          mat.emissive.set(material.emissive);
+          mat.emissiveIntensity = material.emissiveIntensity;
+          if (material.opacity < 1) {
             mat.transparent = true;
-            mat.opacity = entry.material!.opacity;
+            mat.opacity = material.opacity;
           }
         }
       });
@@ -351,130 +516,56 @@ export class LevelManager implements Disposable {
       }
     });
     obj.name = entry.name;
-
-    // Editor-only gizmos (spawn, trigger) — hide in play mode, skip physics
-    const isEditorGizmo =
-      entry.source.type === "brush" && (entry.source.brush === "spawn" || entry.source.brush === "trigger");
-    return { entry, obj, isEditorGizmo };
+    obj.visible = entry.visible ?? true;
+    obj.userData.editorSource = entry.source;
+    obj.userData.editorEntry = {
+      locked: entry.locked ?? false,
+      visible: entry.visible ?? true,
+      spawnTag: entry.spawnTag,
+      brushParams: entry.brushParams,
+      physicsType: entry.physics?.type ?? "static",
+    } satisfies EditorEntryData;
+    return obj;
   }
 
-  private finalizeSpawnedJSONObject({ entry, obj, isEditorGizmo }: SpawnedJsonObject): void {
+  /** Own an entry object that is already in the scene: track it and build its physics. */
+  private adoptEntryObject(obj: THREE.Object3D, entry: SerializedObjectV2): void {
     this.levelObjects.push(obj);
-    if (isEditorGizmo) {
-      obj.visible = false;
-      return;
-    }
+    if (isNonPhysicalSource(entry.source)) return;
+    const type = entry.physics?.type ?? "static";
+    const physics = createObjectPhysics(this.physicsWorld.world, obj, entry.source, type);
+    if (physics) this.trackObjectPhysics(obj, physics, type);
+  }
 
-    // Create physics body
-    const physType = entry.physics?.type ?? "static";
-    let bodyDesc: RAPIER.RigidBodyDesc;
-    if (physType === "dynamic") {
-      bodyDesc = RAPIER.RigidBodyDesc.dynamic();
-    } else if (physType === "kinematic") {
-      bodyDesc = RAPIER.RigidBodyDesc.kinematicPositionBased();
-    } else {
-      bodyDesc = RAPIER.RigidBodyDesc.fixed();
-    }
-    obj.updateWorldMatrix(true, false);
-    const worldPos = obj.getWorldPosition(new THREE.Vector3());
-    const worldQuat = obj.getWorldQuaternion(new THREE.Quaternion());
-    bodyDesc.setTranslation(worldPos.x, worldPos.y, worldPos.z);
-    bodyDesc.setRotation({ x: worldQuat.x, y: worldQuat.y, z: worldQuat.z, w: worldQuat.w });
-    const body = this.physicsWorld.world.createRigidBody(bodyDesc);
-
-    const { center, halfExtents } = this.computeColliderBounds(obj);
-    const colliderDesc = RAPIER.ColliderDesc.cuboid(
-      Math.max(halfExtents.x, 0.01),
-      Math.max(halfExtents.y, 0.01),
-      Math.max(halfExtents.z, 0.01),
-    ).setCollisionGroups(COLLISION_GROUP_WORLD);
-    colliderDesc.setTranslation(center.x, center.y, center.z);
-    const collider = this.physicsWorld.world.createCollider(colliderDesc, body);
-
-    this.levelBodies.push(body);
-    this.levelColliders.push(collider);
-
-    // Track dynamic bodies for interpolation
-    if (physType === "dynamic") {
-      this.dynamicBodies.push({
-        mesh: obj,
-        body,
-        prevPos: worldPos.clone(),
-        currPos: worldPos.clone(),
-        prevQuat: worldQuat.clone(),
-        currQuat: worldQuat.clone(),
-        hasPose: false,
+  private trackObjectPhysics(obj: THREE.Object3D, physics: ObjectPhysics, type: ObjectPhysicsType): void {
+    this.objectPhysics.set(obj, physics);
+    this.levelBodies.push(physics.body);
+    this.levelColliders.push(physics.collider);
+    if (type === "dynamic") {
+      this.trackDynamicBody(obj, physics.body);
+      const position = physics.body.translation();
+      const rotation = physics.body.rotation();
+      this.dynamicHomes.set(physics.body, {
+        position: new THREE.Vector3(position.x, position.y, position.z),
+        rotation: new THREE.Quaternion(rotation.x, rotation.y, rotation.z, rotation.w),
       });
     }
   }
 
-  private computeColliderBounds(obj: THREE.Object3D): {
-    center: THREE.Vector3;
-    halfExtents: THREE.Vector3;
-  } {
-    const localBounds = new THREE.Box3();
-    const childBounds = new THREE.Box3();
-    const inverseRoot = obj.matrixWorld.clone().invert();
-    const childLocalMatrix = new THREE.Matrix4();
-    const scaledCenter = new THREE.Vector3();
-    const scaledSize = new THREE.Vector3();
-
-    obj.traverse((child) => {
-      if (!(child instanceof THREE.Mesh) || !child.geometry) return;
-      child.geometry.computeBoundingBox();
-      const boundingBox = child.geometry.boundingBox;
-      if (!boundingBox) return;
-      childBounds.copy(boundingBox);
-      childLocalMatrix.multiplyMatrices(inverseRoot, child.matrixWorld);
-      childBounds.applyMatrix4(childLocalMatrix);
-      localBounds.union(childBounds);
+  /** Dynamic bodies drive their visual each frame (interpolated between physics steps). */
+  private trackDynamicBody(obj: THREE.Object3D, body: RAPIER.RigidBody): void {
+    if (this.dynamicBodies.some((entry) => entry.body === body)) return;
+    const position = obj.getWorldPosition(new THREE.Vector3());
+    const rotation = obj.getWorldQuaternion(new THREE.Quaternion());
+    this.dynamicBodies.push({
+      mesh: obj,
+      body,
+      prevPos: position.clone(),
+      currPos: position.clone(),
+      prevQuat: rotation.clone(),
+      currQuat: rotation.clone(),
+      hasPose: false,
     });
-
-    if (localBounds.isEmpty()) {
-      localBounds.set(new THREE.Vector3(-0.5, -0.5, -0.5), new THREE.Vector3(0.5, 0.5, 0.5));
-    }
-
-    localBounds.getCenter(scaledCenter);
-    localBounds.getSize(scaledSize);
-    scaledCenter.set(scaledCenter.x * obj.scale.x, scaledCenter.y * obj.scale.y, scaledCenter.z * obj.scale.z);
-    scaledSize.set(
-      scaledSize.x * Math.abs(obj.scale.x),
-      scaledSize.y * Math.abs(obj.scale.y),
-      scaledSize.z * Math.abs(obj.scale.z),
-    );
-
-    return {
-      center: scaledCenter,
-      halfExtents: scaledSize.multiplyScalar(0.5),
-    };
-  }
-
-  private createPrimitiveMesh(primitive: string): THREE.Object3D {
-    if (primitive === "group") {
-      return new THREE.Group();
-    }
-    let geometry: THREE.BufferGeometry;
-    if (primitive === "sphere") geometry = new THREE.SphereGeometry(0.5, 16, 16);
-    else if (primitive === "cylinder") geometry = new THREE.CylinderGeometry(0.5, 0.5, 1, 16);
-    else if (primitive === "capsule") geometry = new THREE.CapsuleGeometry(0.4, 0.6, 6, 12);
-    else if (primitive === "plane") geometry = new THREE.PlaneGeometry(1, 1);
-    else geometry = new THREE.BoxGeometry(1, 1, 1);
-    return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0xb0c4de, roughness: 0.6 }));
-  }
-
-  private createBrushMesh(brushId: string): THREE.Mesh | null {
-    const brush = getBrushById(brushId);
-    if (!brush) return null;
-    const bp = brush.defaultParams;
-    const defaultParams = {
-      anchor: bp?.anchor?.clone() ?? new THREE.Vector3(0, 0, 0),
-      current: bp?.current?.clone() ?? new THREE.Vector3(1, 0, 1),
-      normal: bp?.normal?.clone() ?? new THREE.Vector3(0, 1, 0),
-      height: bp?.height ?? 1,
-    };
-    const geometry = brush.buildPreviewGeometry(defaultParams);
-    const material = brush.getDefaultMaterial();
-    return new THREE.Mesh(geometry, material);
   }
 
   private async loadGLBObject(assetPath: string): Promise<THREE.Object3D | null> {
@@ -565,6 +656,10 @@ export class LevelManager implements Disposable {
     this.movingPlatforms = [];
     this.floatingPlatforms = [];
     this.dynamicBodies = [];
+    this.customLevel = false;
+    this.customLevelCreated = null;
+    this.objectPhysics.clear();
+    this.dynamicHomes.clear();
     this.ladderZones = [];
     this.simTime = 0;
     this.animatedMaterials = [];
