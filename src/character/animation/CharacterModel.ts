@@ -1,14 +1,24 @@
 import type { Disposable } from "@core/types";
+import { volumePreservingScale } from "@juice/SquashStretch";
 import type { AssetLoader } from "@level/AssetLoader";
 import * as THREE from "three";
 import type { AnimationProfile } from "./AnimationProfile";
 import { applyRobotSkin } from "./robotSkin";
+
+/**
+ * Model feet height relative to the body centre. The floating spring holds the body centre at
+ * floatingDistance (capsuleRadius + floatHeight = 0.6) above the ground.
+ */
+const FEET_OFFSET_Y = -0.6;
 
 export class CharacterModel implements Disposable {
   readonly root: THREE.Object3D;
   readonly clips: Map<string, THREE.AnimationClip>;
   readonly handBone: THREE.Object3D | null;
   private readonly baseRootY: number;
+  private readonly baseScale: number;
+  private visualLift = 0;
+  private squashLift = 0;
   private readonly baseMaterialState = new Map<
     THREE.MeshStandardMaterial,
     { color: THREE.Color; emissive: THREE.Color; emissiveIntensity: number }
@@ -25,6 +35,7 @@ export class CharacterModel implements Disposable {
     this.clips = clips;
     this.handBone = handBone;
     this.baseRootY = baseRootY;
+    this.baseScale = root.scale.y;
     this.captureBaseMaterialState();
   }
 
@@ -59,12 +70,8 @@ export class CharacterModel implements Disposable {
 
     // 4. Offset model so feet align with capsule bottom
     const scaledBox = new THREE.Box3().setFromObject(root);
-    // The floating spring maintains body center at floatingDistance above ground.
-    // floatingDistance = capsuleRadius + floatHeight = 0.3 + 0.3 = 0.6
-    // Mesh group is positioned at body center. Model feet should be at ground level.
-    // So offset = -floatingDistance = -0.6
-    const capsuleBottom = -0.6;
-    root.position.y = capsuleBottom - scaledBox.min.y;
+    // Mesh group is positioned at body center; model feet should be at ground level.
+    root.position.y = FEET_OFFSET_Y - scaledBox.min.y;
 
     // 5. Attach to parent, hide capsule
     parent.add(root);
@@ -165,7 +172,20 @@ export class CharacterModel implements Disposable {
 
   /** Raise/lower the rendered character without moving the physics body. */
   setVisualLift(offsetY: number): void {
-    this.root.position.y = this.baseRootY + offsetY;
+    this.visualLift = offsetY;
+    this.root.position.y = this.baseRootY + this.visualLift + this.squashLift;
+  }
+
+  /**
+   * Volume-preserving squash (negative) or stretch (positive), pivoting on the feet so they
+   * stay planted. 0 restores the loaded proportions.
+   */
+  setSquashStretch(amount: number): void {
+    const { xz, y } = volumePreservingScale(amount);
+    this.root.scale.set(this.baseScale * xz, this.baseScale * y, this.baseScale * xz);
+    // Feet sit at (FEET_OFFSET_Y - baseRootY) below the root origin; keep them there.
+    this.squashLift = (FEET_OFFSET_Y - this.baseRootY) * (1 - y);
+    this.root.position.y = this.baseRootY + this.visualLift + this.squashLift;
   }
 
   setDamagePulse(weight: number): void {

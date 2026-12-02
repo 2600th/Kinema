@@ -10,6 +10,7 @@ import {
   type Updatable,
 } from "@core/types";
 import RAPIER from "@dimforge/rapier3d-compat";
+import { SquashStretch } from "@juice/SquashStretch";
 import type { AssetLoader } from "@level/AssetLoader";
 import { ColliderFactory } from "@physics/ColliderFactory";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
@@ -152,6 +153,7 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
   private colliderFactory: ColliderFactory;
   private characterModel: CharacterModel | null = null;
   private animator: AnimationController | null = null;
+  private readonly squashStretch = new SquashStretch();
   private readonly capsuleMesh: THREE.Mesh;
   private pendingThrow = false;
   private damagePulse = 0;
@@ -229,6 +231,12 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
         this.applyDamageVisual(this.damagePulse);
       }
     });
+    this.eventBus.on("player:jumped", ({ airJump }) => {
+      this.squashStretch.impulse(airJump ? 2.4 : 3.2);
+    });
+    this.eventBus.on("player:landed", ({ impactSpeed }) => {
+      if (impactSpeed > 1) this.squashStretch.impulse(-Math.min(impactSpeed * 0.75, 5.5));
+    });
     this.eventBus.on("player:respawned", () => {
       this.damagePulse = 0;
       this.damageBlinkActive = false;
@@ -299,6 +307,8 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     this.crouchVisual = 0;
     this.mesh.scale.set(1, 1, 1);
     this.characterModel?.setVisualLift(0);
+    this.squashStretch.reset();
+    this.characterModel?.setSquashStretch(0);
     this.applyDamageVisual(0);
     this.currentCapsuleHalfHeight = this.standingCapsuleHalfHeight;
     this.collider.setHalfHeight(this.standingCapsuleHalfHeight);
@@ -646,6 +656,10 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     this.mesh.scale.set(1, 1, 1);
     const crouchVisualLift = (this.standingCapsuleHalfHeight - this.currentCapsuleHalfHeight) * this.crouchVisual;
     this.characterModel?.setVisualLift(crouchVisualLift);
+    // Squash & stretch: impulses come from jump/land events; a fast fall also stretches a little.
+    const fallSpeed = this.isGrounded ? 0 : -this.verticalVelocity;
+    this.squashStretch.setTarget(Math.min(0.07, Math.max(0, (fallSpeed - 3) * 0.012)));
+    this.characterModel?.setSquashStretch(this.squashStretch.update(_dt));
     this.damagePulse += (0 - this.damagePulse) * (1 - Math.exp(-18 * _dt));
     if (this.damageBlinkActive) {
       this.damageBlinkTime += _dt;
