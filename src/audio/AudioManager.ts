@@ -62,6 +62,7 @@ export class AudioManager implements AudioController {
   private vehicleType: "car" | "drone" | null = null;
   private vehicleSpeedNorm = 0;
   private vehicleDriftAmount = 0;
+  private vehicleTyreScrub = 0;
   private vehicleHandbrake = false;
   private holdLastThreshold = -1;
   private slopeSlideActive = false;
@@ -220,7 +221,8 @@ export class AudioManager implements AudioController {
   }
 
   private updateVehicleHandlingFeel(state: VehicleHandlingFeelState | null): void {
-    this.vehicleDriftAmount = state?.driftAmount ?? 0;
+    // Tyres locked under braking screech like tyres sliding sideways.
+    this.vehicleDriftAmount = Math.max(state?.driftAmount ?? 0, this.vehicleTyreScrub * 0.8);
     this.vehicleHandbrake = state?.handbrake ?? false;
     if (!this.toneStarted || this.vehicleType === "drone") return;
     this.sfxEngine.updateEngine(this.vehicleSpeedNorm, this.vehicleDriftAmount, this.vehicleHandbrake);
@@ -524,6 +526,11 @@ export class AudioManager implements AudioController {
     this.unsubscribers.push(this.eventBus.on("vehicle:speedUpdate", ({ speedNorm }) => this.updateEngine(speedNorm)));
     this.unsubscribers.push(
       this.eventBus.on("vehicle:handlingUpdate", (state) => this.updateVehicleHandlingFeel(state)),
+      this.eventBus.on("vehicle:tyreMarks", ({ marks, count }) => {
+        let scrub = 0;
+        for (let i = 0; i < count; i++) scrub = Math.max(scrub, marks[i].intensity);
+        this.vehicleTyreScrub = scrub;
+      }),
     );
 
     // ── Menu / UI ──────────────────────────────────────

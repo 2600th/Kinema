@@ -9,6 +9,7 @@ import type {
 } from "@core/types";
 import type RAPIER from "@dimforge/rapier3d";
 import type * as THREE from "three";
+import type { TyreMark } from "./tyreMarks";
 
 export type VehicleDriftState = "none" | "light" | "drift" | "slide";
 
@@ -57,6 +58,6 @@ export interface VehicleController extends FixedUpdatable, PostPhysicsUpdatable,
   getSteeringDebugTrace?(): unknown;
   dumpSteeringDebugTrace?(): unknown;
   getHandlingFeelState?(): VehicleHandlingFeelState | null;
-  /** Optional: write the world contact points of wheels that can skid into `out`; returns the count. */
-  getSkidPoints?(out: THREE.Vector3[]): number;
+  /** Optional: write the tyres that are scrubbing the ground this tick into `out`; returns the count. */
+  getTyreMarks?(out: TyreMark[]): number;
 }

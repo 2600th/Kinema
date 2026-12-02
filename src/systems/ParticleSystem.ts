@@ -2,6 +2,7 @@ import type { PlayerController } from "@character/PlayerController";
 import type { EventBus } from "@core/EventBus";
 import type { RuntimeSystem } from "@core/RuntimeSystem";
 import type { GameParticles } from "@juice/GameParticles";
+import type { TyreMarks } from "@juice/TyreMarks";
 import type { RendererManager } from "@renderer/RendererManager";
 import type { VehicleManager } from "@vehicle/VehicleManager";
 import type * as THREE from "three";
@@ -10,6 +11,7 @@ export class ParticleSystem implements RuntimeSystem {
   readonly id = "particles";
 
   private gameParticles: GameParticles | null = null;
+  private tyreMarks: TyreMarks | null = null;
   private unsubs: (() => void)[] = [];
   private beaconChargeState: { position: THREE.Vector3; progress: number } | null = null;
   private beaconChargeTimer = 0;
@@ -23,6 +25,7 @@ export class ParticleSystem implements RuntimeSystem {
     this.unsubs.push(
       this.eventBus.on("level:loaded", () => {
         void this.ensureGameParticles();
+        this.tyreMarks?.clear();
       }),
     );
     this.unsubs.push(
@@ -58,6 +61,9 @@ export class ParticleSystem implements RuntimeSystem {
       }),
       this.eventBus.on("vehicle:skid", ({ position, intensity }) => {
         this.gameParticles?.skidSmoke(position, intensity);
+      }),
+      this.eventBus.on("vehicle:tyreMarks", ({ marks, count }) => {
+        this.tyreMarks?.lay(marks, count);
       }),
       this.eventBus.on("interaction:grabScrape", ({ position, halfWidth, speed }) => {
         this.gameParticles?.scrapeDust(position, halfWidth, speed);
@@ -205,12 +211,20 @@ export class ParticleSystem implements RuntimeSystem {
       }
     }
     this.gameParticles?.update(dt, this.renderer.camera);
+    this.tyreMarks?.update(dt);
   }
 
   private async ensureGameParticles(): Promise<GameParticles> {
     if (!this.gameParticles) {
-      const { GameParticles } = await import("@juice/GameParticles");
-      this.gameParticles = new GameParticles(this.renderer.scene);
+      const [{ GameParticles }, { TyreMarks }] = await Promise.all([
+        import("@juice/GameParticles"),
+        import("@juice/TyreMarks"),
+      ]);
+      // Two callers can be waiting on the import at once: only the first builds.
+      if (!this.gameParticles) {
+        this.gameParticles = new GameParticles(this.renderer.scene);
+        this.tyreMarks = new TyreMarks(this.renderer.scene);
+      }
     }
     return this.gameParticles;
   }
@@ -219,5 +233,6 @@ export class ParticleSystem implements RuntimeSystem {
     for (const unsub of this.unsubs) unsub();
     this.unsubs.length = 0;
     this.gameParticles?.dispose();
+    this.tyreMarks?.dispose();
   }
 }

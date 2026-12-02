@@ -4,6 +4,7 @@ import RAPIER from "@dimforge/rapier3d";
 import { toRapierQuat } from "@physics/PhysicsHelpers";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import * as THREE from "three";
+import { isServiceBraking, resolveTyreMarkIntensity, type TyreMark } from "./tyreMarks";
 import type { VehicleController, VehicleDriftState, VehicleHandlingFeelState } from "./VehicleController";
 import { createCarModel, createCarWheel } from "./vehicleModels";
 
@@ -1052,14 +1053,28 @@ export class CarController implements VehicleController {
     this.physicsWorld.removeBody(this.body);
   }
 
-  getSkidPoints(out: THREE.Vector3[]): number {
+  getTyreMarks(out: TyreMark[]): number {
+    const serviceBraking = isServiceBraking(this.input?.moveY ?? 0, this.speed);
+    const handbrake = this.input?.crouch ?? false;
+    const planarSpeed = Math.hypot(this.forwardSpeed, this.lateralSpeed);
     let count = 0;
-    // Rear wheels (2, 3) are the ones that step out in a drift.
-    for (let i = 2; i < 4 && count < out.length; i++) {
+    for (let i = 0; i < 4 && count < out.length; i++) {
       if (!this.wheelInContact[i]) continue;
+      // Rear wheels (2, 3) are the ones that step out in a drift.
+      const intensity = resolveTyreMarkIntensity(
+        i >= 2,
+        this.handlingDriftAmount,
+        serviceBraking,
+        handbrake,
+        planarSpeed,
+      );
+      if (intensity <= 0) continue;
       const point = this.vehicleController.wheelContactPoint(i, _rv3A);
       if (!point) continue;
-      out[count++].set(point.x, point.y, point.z);
+      const mark = out[count++];
+      mark.wheel = i;
+      mark.position.set(point.x, point.y, point.z);
+      mark.intensity = intensity;
     }
     return count;
   }

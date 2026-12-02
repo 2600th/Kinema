@@ -1,5 +1,6 @@
 import type * as RAPIER from "@dimforge/rapier3d";
 import type { ThrowableObject } from "@interaction/interactables/ThrowableObject";
+import type { TyreMark } from "@vehicle/tyreMarks";
 import type { VehicleController, VehicleHandlingFeelState } from "@vehicle/VehicleController";
 import type * as THREE from "three";
 
@@ -243,8 +244,13 @@ export interface EventMap {
   "vehicle:handlingUpdate": VehicleHandlingFeelState | null;
   /** The driven vehicle hit something or landed hard (impactSpeed: m/s lost in one step). */
   "vehicle:impact": { position: THREE.Vector3; impactSpeed: number; landing: boolean };
-  /** A drifting wheel is scrubbing the ground (intensity 0..1; position is reused, copy to keep). */
+  /** A puff of smoke from a scrubbing tyre (intensity 0..1; position is reused, copy to keep). */
   "vehicle:skid": { position: THREE.Vector3; intensity: number };
+  /**
+   * Every tick the driven vehicle's tyres scrub the ground (braking, handbrake, drift), plus one
+   * last time with count 0 when they stop. The first `count` marks are valid; all are reused.
+   */
+  "vehicle:tyreMarks": { marks: readonly TyreMark[]; count: number };
   "menu:toggle": undefined;
   "menu:opened": { screen: string };
   "menu:closed": undefined;

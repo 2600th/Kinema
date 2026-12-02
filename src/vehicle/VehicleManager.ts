@@ -12,13 +12,12 @@ import type {
 import { NULL_INPUT } from "@core/types";
 import type { InteractionManager } from "@interaction/InteractionManager";
 import * as THREE from "three";
+import type { TyreMark } from "./tyreMarks";
 import type { VehicleController } from "./VehicleController";
 import { detectVehicleImpact, VehicleLandingTracker } from "./vehicleImpact";
 
 /** Seconds between impact events, so one crash's rebounds read as a single hit. */
 const IMPACT_COOLDOWN = 0.25;
-/** Drift amount above which the rear wheels smoke. */
-const SKID_DRIFT_THRESHOLD = 0.3;
 /** Seconds between skid puffs per wheel. */
 const SKID_INTERVAL = 1 / 20;
 
@@ -36,7 +35,13 @@ export class VehicleManager implements FixedUpdatable, PostPhysicsUpdatable, Upd
   private impactCooldown = 0;
   private readonly landingTracker = new VehicleLandingTracker();
   private skidTimer = 0;
-  private readonly skidPoints = [new THREE.Vector3(), new THREE.Vector3()];
+  private readonly tyreMarks: TyreMark[] = Array.from({ length: 4 }, () => ({
+    wheel: 0,
+    position: new THREE.Vector3(),
+    intensity: 0,
+  }));
+  private readonly tyreMarkEvent = { marks: this.tyreMarks, count: 0 };
+  private layingRubber = false;
 
   constructor(
     private eventBus: EventBus,
@@ -111,7 +116,7 @@ export class VehicleManager implements FixedUpdatable, PostPhysicsUpdatable, Upd
         const landingSpeed = this.landingTracker.update(handlingFeel.grounded, lv.y, dt);
         if (landingSpeed !== null) this.emitImpactEvent(this.active, landingSpeed, true);
       }
-      this.emitSkids(this.active, handlingFeel?.grounded ? handlingFeel.driftAmount : 0, dt);
+      this.emitTyreMarks(this.active, dt);
       return;
     }
     // Keep parked vehicles simulating (e.g., drone auto-landing).
@@ -185,18 +190,25 @@ export class VehicleManager implements FixedUpdatable, PostPhysicsUpdatable, Upd
     this.eventBus.emit("vehicle:impact", { position: new THREE.Vector3(p.x, p.y, p.z), impactSpeed, landing });
   }
 
-  private emitSkids(vehicle: VehicleController, driftAmount: number, dt: number): void {
-    if (driftAmount < SKID_DRIFT_THRESHOLD || !vehicle.getSkidPoints) {
+  /** Scrubbing tyres leave rubber on the ground every tick and a puff of smoke every so often. */
+  private emitTyreMarks(vehicle: VehicleController | null, dt: number): void {
+    const count = vehicle?.getTyreMarks?.(this.tyreMarks) ?? 0;
+    // One empty report after the last mark lets listeners finish their ribbons.
+    if (count > 0 || this.layingRubber) {
+      this.tyreMarkEvent.count = count;
+      this.eventBus.emit("vehicle:tyreMarks", this.tyreMarkEvent);
+    }
+    this.layingRubber = count > 0;
+    if (count === 0) {
       this.skidTimer = 0;
       return;
     }
     this.skidTimer -= dt;
     if (this.skidTimer > 0) return;
     this.skidTimer = SKID_INTERVAL;
-    const intensity = Math.min(1, (driftAmount - SKID_DRIFT_THRESHOLD) / (1 - SKID_DRIFT_THRESHOLD) + 0.25);
-    const count = vehicle.getSkidPoints(this.skidPoints);
     for (let i = 0; i < count; i++) {
-      this.eventBus.emit("vehicle:skid", { position: this.skidPoints[i], intensity });
+      const mark = this.tyreMarks[i];
+      this.eventBus.emit("vehicle:skid", { position: mark.position, intensity: Math.min(1, mark.intensity + 0.25) });
     }
   }
 
@@ -228,6 +240,7 @@ export class VehicleManager implements FixedUpdatable, PostPhysicsUpdatable, Upd
   private exitVehicle(vehicle: VehicleController): void {
     const spawn = vehicle.exit();
     this.active = null;
+    this.emitTyreMarks(null, 0);
     // Spawn player BEFORE snapping camera so it targets the exit point,
     // not the pre-spawn (stale) player position.
     this.player.setEnabled(true);
