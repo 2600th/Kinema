@@ -14,6 +14,7 @@ import {
   STATION_SPAWN_OVERRIDES,
 } from "@level/ShowcaseLayout";
 import { SparkleParticles } from "@level/SparkleParticles";
+import { createToyboxClouds } from "@level/style/ToyboxClouds";
 import { applyBoxProjectedUVs, createToyMaterial, TOY_PALETTE } from "@level/style/toyStyle";
 import { NavDebugOverlay } from "@navigation/NavDebugOverlay";
 import { NavMeshManager } from "@navigation/NavMeshManager";
@@ -1384,6 +1385,20 @@ export class ProceduralBuilder {
       this.addFloorCenterline(hallLength, showcaseCenterZ);
       this.addDustMotes(hallWidth, hallLength, showcaseCenterZ);
     } // end buildAll visual polish
+
+    // Cotton-ball cloud sea + sky puffs so the walkway reads as a floating toy island.
+    const cloudCenterZ = buildAll ? showcaseCenterZ : getShowcaseStationZ(this.stationFilterKey!);
+    const cloudHalf = buildAll ? new THREE.Vector2(hallWidth / 2, hallLength / 2) : new THREE.Vector2(30, 15);
+    const clouds = createToyboxClouds({
+      bounds: new THREE.Box2(
+        new THREE.Vector2(-cloudHalf.x, cloudCenterZ - cloudHalf.y),
+        new THREE.Vector2(cloudHalf.x, cloudCenterZ + cloudHalf.y),
+      ),
+      seaY: -14,
+      density: (buildAll ? 1 : 0.35) * (this.supportsAdvancedGpuEffects ? 1 : 0.5),
+    });
+    this.scene.add(clouds);
+    this.meshes.push(clouds);
 
     // spawnPoint is set to the showcase corridor near the top of this method.
   }
