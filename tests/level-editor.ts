@@ -27,8 +27,12 @@ async function clickWorld(page: Page, x: number, y: number, z: number, shift = f
   if (shift) await page.keyboard.up("Shift");
 }
 
+/** Open the palette tab a piece lives in, then pick the piece. */
 async function pickPiece(page: Page, brush: string): Promise<void> {
-  await page.locator(`.ke-brush-item[data-brush="${brush}"]`).click();
+  const piece = page.locator(`.ke-brush-item[data-brush="${brush}"]`);
+  const category = await piece.evaluate((el) => (el.closest("[data-category]") as HTMLElement).dataset.category);
+  await page.locator(`.ke-brush-tab[data-category="${category}"]`).click();
+  await piece.click();
 }
 
 async function openNewLevel(page: Page): Promise<void> {
@@ -39,6 +43,46 @@ async function openNewLevel(page: Page): Promise<void> {
 }
 
 test.describe("Level editor", () => {
+  test("a new level opens on a starter scene that already plays", async ({ page }) => {
+    test.setTimeout(300_000);
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+    await page.addInitScript(() => localStorage.setItem("kinema_editor_help_seen", "1"));
+
+    await openNewLevel(page);
+    const pieces = await names(page);
+    expect(pieces.length).toBeGreaterThan(20);
+    for (const name of ["Ground", "Spawn 1", "Goal 1", "Checkpoint 1", "Crate 1", "Chomper 1", "Tree 1"]) {
+      expect(pieces).toContain(name);
+    }
+    expect((await editorState(page))?.dirty).toBe(false);
+    // One tab per kind of piece.
+    await expect(page.locator(".ke-brush-tab")).toHaveText(["Build", "Play", "Nature", "Props", "Creatures"]);
+
+    await page.keyboard.press("F1");
+    await expect.poll(async () => (await editorState(page))?.playing).toBe(true);
+    expect(await page.evaluate(() => (window as any).__KINEMA__.waitFor("p.isGrounded === true", 60_000))).toBe(true);
+    const play = await page.evaluate(() => {
+      const api = (window as any).__KINEMA__;
+      return {
+        coins: api.listCollectibles().length,
+        hazards: api.listHazards().length,
+        creatures: api.listCreatures().map((entry: { species: string }) => entry.species).sort(),
+        interactables: api.listInteractables().map((entry: { id: string }) => entry.id),
+      };
+    });
+    expect(play.coins).toBe(6);
+    expect(play.hazards).toBe(1);
+    expect(play.creatures).toEqual(["chomper", "critter", "critter"]);
+    expect(play.interactables).toEqual(expect.arrayContaining(["beacon1", "grab-0"]));
+
+    await page.keyboard.press("F1");
+    await expect(page.locator(".ke-toolbar-main")).toBeVisible();
+    await expect.poll(() => names(page)).toEqual(pieces);
+    expect(await page.evaluate(() => (window as any).__KINEMA__.listCreatures().length)).toBe(0);
+    expect(pageErrors).toEqual([]);
+  });
+
   test("builds, edits, plays and saves a level", async ({ page }) => {
     test.setTimeout(300_000);
     const pageErrors: string[] = [];
@@ -54,11 +98,13 @@ test.describe("Level editor", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator(".ke-dialog-help")).toHaveCount(0);
 
-    // A new level is ready to play: ground and somewhere for the hero to start.
-    expect(await names(page)).toEqual(["Spawn 1", "Ground"]);
+    // Start over on bare ground: just the ground and somewhere for the hero to start.
+    await page.keyboard.press("Control+o");
+    await page.locator('.ke-level-new-card[data-new="empty"]').click();
+    await expect.poll(() => names(page)).toEqual(["Ground", "Spawn 1"]);
     await expect(page.locator(".hud-crosshair")).toBeHidden();
 
-    // Number key picks a build piece; a click stands it on the ground under the cursor.
+    // A number key picks from the open tab; a click stands the piece on the ground under the cursor.
     await page.keyboard.press("Digit1");
     await expect(page.locator('.ke-brush-item[data-brush="block"]')).toHaveClass(/ke-brush-active/);
     await expect(page.locator(".ke-hint")).toContainText("Click to place");
@@ -94,10 +140,24 @@ test.describe("Level editor", () => {
     await clickWorld(page, -6, 0, -5);
     await expect.poll(() => names(page)).toContain("Spikes 1");
 
+    // Scenery, a prop and a creature from their own tabs.
+    await pickPiece(page, "tree");
+    await clickWorld(page, 8, 0, -6);
+    await pickPiece(page, "crate");
+    await clickWorld(page, 7, 0, 3);
+    await pickPiece(page, "chomper");
+    await clickWorld(page, -8, 0, -7);
+    await pickPiece(page, "spikes");
+    await clickWorld(page, 8, 0, -1);
+    await expect.poll(() => names(page)).toContain("Spikes 2");
+    expect((await piece(page, "Tree 1"))?.physics).toBe("static");
+    expect((await piece(page, "Crate 1"))?.physics).toBe("dynamic");
+    expect((await piece(page, "Chomper 1"))?.physics).toBeNull();
+
     // Undo and redo, with the selection following what exists.
     const beforeUndo = await names(page);
     await page.keyboard.press("Control+z");
-    await expect.poll(() => names(page)).not.toContain("Spikes 1");
+    await expect.poll(() => names(page)).not.toContain("Spikes 2");
     expect((await editorState(page))?.selected).toBeNull();
     await page.keyboard.press("Control+y");
     await expect.poll(() => names(page)).toEqual(beforeUndo);
@@ -133,12 +193,14 @@ test.describe("Level editor", () => {
       return {
         coins: api.listCollectibles().length,
         hazards: api.listHazards().length,
+        creatures: api.listCreatures().map((entry: { species: string }) => entry.species),
         interactables: api.listInteractables().map((entry: { id: string }) => entry.id),
       };
     });
     expect(play.coins).toBe(2);
-    expect(play.hazards).toBe(1);
-    expect(play.interactables).toContain("beacon1");
+    expect(play.hazards).toBe(2);
+    expect(play.creatures).toEqual(["chomper"]);
+    expect(play.interactables).toEqual(expect.arrayContaining(["beacon1", "grab-0"]));
     await expect(page.locator(".hud-objective-card")).toContainText("Reach the beacon");
     expect(await page.evaluate(() => (window as any).__KINEMA__.waitFor("p.isGrounded === true", 60_000))).toBe(true);
     await page.evaluate(() => (window as any).__KINEMA__.teleportToCollectible());
@@ -163,7 +225,7 @@ test.describe("Level editor", () => {
 
     // The saved level is offered by the Open dialog.
     await page.keyboard.press("Control+o");
-    await expect(page.locator(".ke-level-row-name")).toHaveText(["Garden Hop"]);
+    await expect(page.locator(".ke-level-row .ke-level-row-name")).toHaveText(["Garden Hop"]);
     await page.keyboard.press("Escape");
 
     expect(pageErrors).toEqual([]);
