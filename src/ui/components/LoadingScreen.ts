@@ -9,6 +9,9 @@ const LOADING_TIPS = [
   "Sprint into a jump to leap higher.",
 ];
 
+/** The share of the bar a level's build fills; compiling its shaders fills the rest. */
+const BUILD_SHARE = 0.6;
+
 /**
  * Loading screen shown while a level builds. Styles live in loading.css; all motion is
  * transform/opacity so it stays smooth while the main thread is busy.
@@ -88,6 +91,16 @@ export class LoadingScreen implements Disposable {
         resolve();
       }, 400);
     });
+  }
+
+  /** How far the level's build is, 0 to 1: the first part of the bar. */
+  setBuildProgress(value: number): void {
+    this.setProgress(value * BUILD_SHARE);
+  }
+
+  /** How far the shader compile that follows the build is, 0 to 1: the rest of the bar. */
+  setCompileProgress(value: number): void {
+    this.setProgress(BUILD_SHARE + (1 - BUILD_SHARE) * value);
   }
 
   setProgress(value: number): void {

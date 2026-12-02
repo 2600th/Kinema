@@ -253,6 +253,10 @@ async function bootstrap(): Promise<void> {
   };
 
   const finishSceneLoad = async (): Promise<void> => {
+    // Compile the level's shaders while the loading screen still hides the wait, and let the
+    // frame that ends it reach the screen before the fade starts.
+    await renderer.precompileScene((done) => uiManager.loadingScreen.setCompileProgress(done));
+    await yieldToRenderer();
     gameLoop.setSimulationEnabled(true);
     await uiManager.loadingScreen.hide();
     levelLoaded = true;

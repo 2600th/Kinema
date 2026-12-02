@@ -38,6 +38,7 @@ export interface BuildRendererPipelineArgs {
 export interface BuildRendererPipelineResult {
   postProcessing: RenderPipeline;
   postFXUniforms: RendererPostFxUniforms;
+  scenePassNode: TSLPassNode;
   prePassNode: (TSLPassNode & { updateBeforeType?: string; dispose?: () => void }) | null;
   aoDenoisePass: DenoiseNodeLike | null;
   gtaoPass: GTAONodeLike | null;
@@ -375,6 +376,7 @@ export function buildRendererPipeline(args: BuildRendererPipelineArgs): BuildRen
   return {
     postProcessing,
     postFXUniforms,
+    scenePassNode: scenePass,
     prePassNode,
     aoDenoisePass,
     gtaoPass,

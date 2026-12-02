@@ -41,7 +41,7 @@ vi.mock("./components/DebugPanel", () => ({
 
 vi.mock("./components/LoadingScreen", () => ({
   LoadingScreen: class {
-    setProgress = vi.fn();
+    setBuildProgress = vi.fn();
     show = vi.fn();
     hide = vi.fn(() => Promise.resolve());
     dispose = vi.fn();

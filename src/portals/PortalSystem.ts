@@ -44,6 +44,7 @@ export interface PortalRenderHost {
   supportsAdvancedGpuEffects(): boolean;
   getGraphicsProfile(): GraphicsProfile;
   onBeforeRender(callback: () => void): () => void;
+  addSceneViews(provider: () => Iterable<{ target: THREE.RenderTarget; camera: THREE.Camera }>): () => void;
 }
 
 interface Portal {
@@ -366,7 +367,19 @@ export class PortalSystem implements RuntimeSystem {
 
   private ensureRenderHook(): void {
     if (this.unsubscribeRender) return;
-    this.unsubscribeRender = this.host.onBeforeRender(() => this.renderViews());
+    const stopRendering = this.host.onBeforeRender(() => this.renderViews());
+    const stopPrecompiling = this.host.addSceneViews(() => this.liveViews());
+    this.unsubscribeRender = () => {
+      stopRendering();
+      stopPrecompiling();
+    };
+  }
+
+  /** Every ring's view, whether or not the hero can see it yet. */
+  private *liveViews(): Generator<{ target: THREE.RenderTarget; camera: THREE.Camera }> {
+    for (const portal of this.portals) {
+      if (portal.target && portal.partner) yield { target: portal.target, camera: portal.camera };
+    }
   }
 
   private collectShadowLights(): void {

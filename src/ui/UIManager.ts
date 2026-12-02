@@ -156,7 +156,7 @@ export class UIManager implements Disposable {
 
     this.unsubscribers.push(
       this.eventBus.on("loading:progress", ({ progress }) => {
-        this.loadingScreen.setProgress(progress);
+        this.loadingScreen.setBuildProgress(progress);
       }),
     );
 

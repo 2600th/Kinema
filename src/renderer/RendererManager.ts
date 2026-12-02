@@ -64,6 +64,12 @@ export type AntiAliasingMode = "smaa" | "fxaa" | "none";
 const CAMERA_CLIP_NEAR = 0.1;
 const CAMERA_CLIP_FAR = 1000;
 
+/** A view of the scene that is drawn into a render target of its own. */
+export interface SceneView {
+  target: THREE.RenderTarget;
+  camera: THREE.Camera;
+}
+
 /**
  * Wraps the renderer, scene, camera, and TSL post-processing chain.
  * Uses WebGPURenderer (WebGPU with WebGL2 fallback) and a TSL post-processing graph.
@@ -104,6 +110,7 @@ export class RendererManager implements Disposable {
   private resolutionScale = 1;
   private readonly adaptiveResolution = new AdaptiveResolution();
   private readonly beforeRenderCallbacks = new Set<() => void>();
+  private readonly sceneViewProviders = new Set<() => Iterable<SceneView>>();
   private dynamicResolutionEnabled = true;
   private lastRenderTime = 0;
   private envRotationDegrees = 0;
@@ -111,6 +118,8 @@ export class RendererManager implements Disposable {
   private gtaoPass: GTAONodeLike | null = null;
   private aoDenoisePass: DenoiseNodeLike | null = null;
   private prePassNode: (TSLPassNode & { updateBeforeType?: string; dispose?: () => void }) | null = null;
+  private scenePassNode: TSLPassNode | null = null;
+  private precompiling = false;
 
   private gtaoEnabled = true;
   private bloomStrength = 0.1;
@@ -275,18 +284,80 @@ export class RendererManager implements Disposable {
   }
 
   /** Render one frame. */
+  /**
+   * Build every pipeline and upload every texture the scene can draw, whichever way the camera
+   * faces, in slices that leave the main thread free. Without it all of that happens inside the
+   * first frames the player sees, and the game freezes for seconds as a level opens: call it
+   * while the loading screen still covers the canvas. Nothing is drawn while it works, and it
+   * ends by drawing one frame of the whole scene. `onProgress` gets the share done, 0 to 1.
+   */
+  async precompileScene(onProgress?: (done: number) => void): Promise<void> {
+    if (this.precompiling) return;
+    // Frames paced by a level being built say nothing about how fast that level draws.
+    const loadingScale = this.getDynamicResolutionScale();
+    this.adaptiveResolution.reset();
+    if (loadingScale !== 1) this.handleResize();
+    // The precompile walks the scene like a frame does, so it would skip whatever is off screen.
+    const culled: THREE.Object3D[] = [];
+    this.scene.traverseVisible((object) => {
+      if (!object.frustumCulled) return;
+      object.frustumCulled = false;
+      culled.push(object);
+    });
+    const usePasses = this.postProcessingEnabled && this.isWebGPUPipeline && this.postProcessing !== null;
+    const passes = usePasses ? [this.prePassNode, this.scenePassNode].filter((pass) => pass !== null) : [];
+    // Compiling a material also runs what it updates before a draw, ambient occlusion among
+    // them, and that reads these passes: left alone they would draw the whole scene for real,
+    // compiling it in one blocking frame after all.
+    for (const pass of passes) pass.updateBefore = () => {};
+    // Only the node renderer draws such views (see PortalSystem.wantsLiveViews).
+    const viewRenderer = this.renderer instanceof WebGPURenderer ? this.renderer : null;
+    // Nor is there a frame yet for a see-through material to copy what lies behind it from:
+    // the copy would read the canvas instead, in the wrong format, and log an error.
+    const frameCopier = viewRenderer as { copyFramebufferToTexture?: () => void } | null;
+    if (frameCopier) frameCopier.copyFramebufferToTexture = () => {};
+    const views = viewRenderer ? [...this.sceneViewProviders].flatMap((provider) => [...provider()]) : [];
+    const steps = Math.max(passes.length, 1) + views.length;
+    let step = 0;
+    const stepDone = (): void => onProgress?.(++step / steps);
+    this.sanitizeSceneForCompatibility();
+    this.precompiling = true;
+    try {
+      // Each pass draws the scene into its own targets, which makes its pipelines its own.
+      for (const pass of passes) {
+        await pass.compileAsync(this.renderer);
+        stepDone();
+      }
+      if (!usePasses) {
+        await this.renderer.compileAsync(this.scene, this.camera);
+        stepDone();
+      }
+      for (const view of views) {
+        viewRenderer?.setRenderTarget(view.target);
+        await viewRenderer?.compileAsync(this.scene, view.camera);
+        stepDone();
+      }
+    } catch (error) {
+      // The level still plays: whatever is left compiles the first time it is drawn.
+      console.warn("[RendererManager] Scene precompile failed:", error);
+    } finally {
+      this.precompiling = false;
+      this.renderer.setRenderTarget(null);
+      for (const pass of passes) delete pass.updateBefore;
+      if (frameCopier) delete frameCopier.copyFramebufferToTexture;
+      // Drawing all of it once makes the GPU's own first-use work happen here as well.
+      this.render();
+      this.lastRenderTime = 0;
+      for (const object of culled) object.frustumCulled = true;
+    }
+  }
+
   render(): void {
+    // A frame drawn mid-precompile would build the same pipelines at once, on the main thread.
+    if (this.precompiling) return;
     this.updateDynamicResolution();
     for (const callback of this.beforeRenderCallbacks) callback();
-    if (!this.isWebGPUPipeline && this.scene.children.length !== this.lastCompatibilitySceneChildCount) {
-      const sanitization = sanitizeSceneForCompatibility(this.scene);
-      this.lastCompatibilitySceneChildCount = this.scene.children.length;
-      if (sanitization.replaced > 0) {
-        console.warn(
-          `[RendererManager] Replaced ${sanitization.replaced} incompatible material(s) for WebGL compatibility: ${sanitization.replacedTypes.join(", ")}`,
-        );
-      }
-    }
+    this.sanitizeSceneForCompatibility();
 
     if (this.postProcessingEnabled && this.isWebGPUPipeline && this.postProcessing) {
       this.postProcessing.render();
@@ -300,6 +371,18 @@ export class RendererManager implements Disposable {
       this.lastRenderStats.triangles = info.render.triangles ?? 0;
       this.lastRenderStats.lines = info.render.lines ?? 0;
       this.lastRenderStats.points = info.render.points ?? 0;
+    }
+  }
+
+  /** On the plain WebGL renderer, swap out the materials it cannot draw whenever the scene grew. */
+  private sanitizeSceneForCompatibility(): void {
+    if (this.isWebGPUPipeline || this.scene.children.length === this.lastCompatibilitySceneChildCount) return;
+    const sanitization = sanitizeSceneForCompatibility(this.scene);
+    this.lastCompatibilitySceneChildCount = this.scene.children.length;
+    if (sanitization.replaced > 0) {
+      console.warn(
+        `[RendererManager] Replaced ${sanitization.replaced} incompatible material(s) for WebGL compatibility: ${sanitization.replacedTypes.join(", ")}`,
+      );
     }
   }
 
@@ -353,6 +436,7 @@ export class RendererManager implements Disposable {
     if (typeof this.aoDenoisePass?.dispose === "function") this.aoDenoisePass.dispose();
     if (typeof this.gtaoPass?.dispose === "function") this.gtaoPass.dispose();
     this.prePassNode = null;
+    this.scenePassNode = null;
     this.aoDenoisePass = null;
     this.gtaoPass = null;
     this.bloomNodes = [];
@@ -395,6 +479,7 @@ export class RendererManager implements Disposable {
     this.postProcessing = result.postProcessing;
     this.postFXUniforms = result.postFXUniforms;
     this.prePassNode = result.prePassNode;
+    this.scenePassNode = result.scenePassNode;
     this.aoDenoisePass = result.aoDenoisePass;
     this.gtaoPass = result.gtaoPass;
     this.bloomNodes = result.bloomNodes;
@@ -511,6 +596,16 @@ export class RendererManager implements Disposable {
   onBeforeRender(callback: () => void): () => void {
     this.beforeRenderCallbacks.add(callback);
     return () => this.beforeRenderCallbacks.delete(callback);
+  }
+
+  /**
+   * Name the views a system draws of the scene into targets of its own (e.g. portal views), so
+   * a level's precompile covers them: each target is one more set of pipelines for everything
+   * seen through it. Returns an unsubscribe.
+   */
+  addSceneViews(provider: () => Iterable<SceneView>): () => void {
+    this.sceneViewProviders.add(provider);
+    return () => this.sceneViewProviders.delete(provider);
   }
 
   /** Let the renderer lower and restore its render scale to hold 60 fps. */

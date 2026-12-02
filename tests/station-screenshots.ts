@@ -50,9 +50,10 @@ for (const station of ALL_STATIONS) {
     const kinemaAvailable = await page.evaluate(() => !!(window as any).__KINEMA__);
     expect(kinemaAvailable).toBe(true);
 
-    // Wait for player to be grounded (max 5s after initial wait)
+    // Wait for player to be grounded. A station that compiles extra views up front (portals)
+    // takes seconds longer to open on the software renderer with another worker running.
     const grounded = await page.evaluate(async () => {
-      const deadline = Date.now() + 5000;
+      const deadline = Date.now() + 20_000;
       while (Date.now() < deadline) {
         const k = (window as any).__KINEMA__;
         if (k?.player?.isGrounded) return true;

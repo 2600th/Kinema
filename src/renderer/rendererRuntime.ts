@@ -4,6 +4,9 @@ export type TSLPassNode = {
   setMRT(mrt: unknown): void;
   getTextureNode(name: string): unknown;
   getTexture(name: string): THREE.Texture;
+  compileAsync(renderer: unknown): Promise<void>;
+  /** Draws the pass. Set on an instance it shadows the node's own; delete it to restore that. */
+  updateBefore?: (frame: unknown) => void;
 };
 
 export type TSLNode = unknown;
