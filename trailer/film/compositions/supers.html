@@ -113,28 +113,33 @@
       <div class="plaque" id="sup-drive-plaque">Hop in the buggy or the drone</div>
     </div>
 
-    <div id="sup-build" class="clip super super-right" data-start="34.65" data-duration="3.7" data-track-index="0">
+    <div id="sup-throw" class="clip super super-top" data-start="34.4" data-duration="3.95" data-track-index="0">
+      <div class="verb" id="sup-throw-verb">THROW</div>
+      <div class="plaque" id="sup-throw-plaque">Pick things up. <b>Knock things over.</b></div>
+    </div>
+
+    <div id="sup-build" class="clip super super-right" data-start="38.917" data-duration="3.7" data-track-index="0">
       <div class="verb" id="sup-build-verb">BUILD</div>
       <div class="plaque" id="sup-build-plaque">A level editor is <b>built in</b></div>
     </div>
-    <div id="sup-press" class="clip super super-right" data-start="38.6" data-duration="3.8" data-track-index="0">
+    <div id="sup-press" class="clip super super-right" data-start="42.867" data-duration="3.8" data-track-index="0">
       <div class="plaque" id="sup-press-plaque">Place pieces, then press <b>Play</b></div>
     </div>
-    <div id="sup-play" class="clip super super-right" data-start="43.35" data-duration="3.55" data-track-index="0">
+    <div id="sup-play" class="clip super super-right" data-start="47.617" data-duration="3.55" data-track-index="0">
       <div class="verb" id="sup-play-verb">PLAY IT</div>
       <div class="plaque" id="sup-play-plaque">No build step. It just runs.</div>
     </div>
 
-    <div id="sup-recap-1" class="clip super super-centre" data-start="51.434" data-duration="0.5" data-track-index="0">
+    <div id="sup-recap-1" class="clip super super-centre" data-start="55.7" data-duration="0.5" data-track-index="0">
       <div class="verb verb-recap" id="sup-recap-1-verb">RUN</div>
     </div>
-    <div id="sup-recap-2" class="clip super super-centre" data-start="51.967" data-duration="0.5" data-track-index="0">
+    <div id="sup-recap-2" class="clip super super-centre" data-start="56.233" data-duration="0.5" data-track-index="0">
       <div class="verb verb-recap" id="sup-recap-2-verb">SWING</div>
     </div>
-    <div id="sup-recap-3" class="clip super super-centre" data-start="52.5" data-duration="0.5" data-track-index="0">
+    <div id="sup-recap-3" class="clip super super-centre" data-start="56.767" data-duration="0.5" data-track-index="0">
       <div class="verb verb-recap" id="sup-recap-3-verb">DRIVE</div>
     </div>
-    <div id="sup-recap-4" class="clip super super-centre" data-start="53.034" data-duration="0.5" data-track-index="0">
+    <div id="sup-recap-4" class="clip super super-centre" data-start="57.3" data-duration="0.5" data-track-index="0">
       <div class="verb verb-recap" id="sup-recap-4-verb">STOMP</div>
     </div>
   </div>
@@ -156,7 +161,7 @@
       tl.to(id, { opacity: 0, duration: 0.13, ease: "power2.in" }, end - 0.15);
     };
 
-    plaque("#sup-hook-plaque", 0.5, 4.0);
+    plaque("#sup-hook-plaque", 0.5, 4);
 
     verb("#sup-run-verb", 4.4, 8.35);
     verb("#sup-swing-verb", 8.67, 12.62, 3);
@@ -168,14 +173,17 @@
     verb("#sup-drive-verb", 30.1, 33.9, -3);
     plaque("#sup-drive-plaque", 30.35, 33.9);
 
-    verb("#sup-build-verb", 34.65, 38.35, 3);
-    plaque("#sup-build-plaque", 34.9, 38.35, 60);
-    plaque("#sup-press-plaque", 38.6, 42.4, 60);
-    verb("#sup-play-verb", 43.35, 46.9, 3);
-    plaque("#sup-play-plaque", 43.6, 46.9, 60);
+    verb("#sup-throw-verb", 34.4, 38.35, 3);
+    plaque("#sup-throw-plaque", 34.65, 38.35);
+
+    verb("#sup-build-verb", 38.917, 42.617, 3);
+    plaque("#sup-build-plaque", 39.167, 42.617, 60);
+    plaque("#sup-press-plaque", 42.867, 46.667, 60);
+    verb("#sup-play-verb", 47.617, 51.167, 3);
+    plaque("#sup-play-plaque", 47.867, 51.167, 60);
 
     // The recap words are hits: on the beat, no ease in, then a settle.
-    [51.434, 51.967, 52.5, 53.034].forEach((beat, i) => {
+    [55.7, 56.233, 56.767, 57.3].forEach((beat, i) => {
       const id = `#sup-recap-${i + 1}-verb`;
       tl.fromTo(
         id,

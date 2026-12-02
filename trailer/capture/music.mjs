@@ -11,17 +11,17 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
 
-/** The trailer is 28 bars; the score fades under the end card from the middle of the last one. */
-const BARS = 29;
-const FADE_FROM_BAR = 28.5;
+/** The trailer is 30 bars; the score fades under the end card from the middle of the last one. */
+const BARS = 31;
+const FADE_FROM_BAR = 30.5;
 /** [bar (1-based), intensity]: pad and tune to open, drums from bar 3, a breath before each act. */
 const INTENSITY = [
   [1, 0.36],
   [3, 1],
   [10.5, 0.3],
   [11, 1],
-  [20.5, 0.3],
-  [21, 1],
+  [22.5, 0.3],
+  [23, 1],
 ];
 
 const browser = await chromium.launch({ headless: true });

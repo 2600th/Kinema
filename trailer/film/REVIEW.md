@@ -17,11 +17,11 @@
 ## Measured
 
 - `hyperframes check`: ok. Lint, runtime, layout, motion, contrast, craft and audio all pass.
-- Rendered file: 1920x1080, 30 fps, 61.000 s, H.264 + AAC.
-- Loudness of the rendered file: -16.6 LUFS integrated, true peak -1.0 dBTP. Music is present from
-  0 s to the fade at 58.9 s (mean level sampled at eight points). The title's bass hit sits about
-  5 dB over the music; the whooshes about 1-2 dB over.
-- Frames decoded from the rendered file at 26 instants, including each seam, were looked at.
+- Rendered file: 1920x1080, 30 fps, 65.300 s, H.264 + AAC.
+- Loudness of the rendered file: -16.5 LUFS integrated, true peak -1.0 dBTP. Music is present from
+  0 s to the fade at 63.2 s (mean level between -15.3 and -18.4 dB at twelve points; the only
+  silence is the last half second).
+- Frames decoded from the rendered file at 24 instants, including each seam, were looked at.
 
 ## Not checked
 
@@ -33,14 +33,16 @@
 
 ## Weakest shots
 
-- The buggy (30.0-34.3 s): the chase camera keeps the car small and the corridor is flat, so it
-  reads as a car on a plain. A ramp jump or a drift round an obstacle would be a better four
-  seconds.
+- The buggy (30.0-34.3 s): now a handbrake drift and a hard stop that leave rubber, but the
+  corridor is still flat; a ramp jump would be a better four seconds.
+- The throw (34.3-38.6 s): the callout sits just above the can pyramid, and the crate is small in
+  frame; the hit reads, but a closer camera would sell it better.
 - The drone (25.7-30.0 s): a steady climb from behind. It shows the corridor, not the flying.
-- The chomper stomp flashes the hero pink twice (the game's own hit feedback on the bounce); it
-  can read as the hero being hurt.
-- Dropped: warp rings (the follow camera loses the hero in the floor-to-ceiling loop) and
-  pick-up-and-throw.
+- The chomper stomp (17.1-21.4 s): the first stomp lands between a hedge and a wall, and the
+  bounce to the second chomper carries the hero high enough that the meadow leaves the frame for
+  a second. The take is whichever one the creatures gave; `shots.mjs` only guarantees a stomp with
+  no hit taken.
+- Dropped: warp rings (the follow camera loses the hero in the floor-to-ceiling loop).
 
 ## Warnings kept
 

@@ -20,18 +20,19 @@ const CLIPS = {
   "02-run": [["open", 162, 327, 128]],
   "03-rope": [["rope", 150, 278]],
   "04-bounce": [["bounce", 0, 127]],
-  "05-stomp": [["chase", 34, 162]],
+  "05-stomp": [["chase", 20, 148]],
   "07-drone": [["drone", 60, 188]],
-  "08-buggy": [["buggy", 0, 128]],
+  "08-buggy": [["buggy", 12, 140]],
+  "08b-throw": [["throw", 6, 133]],
   "09-build": [["build", 20, 323, 257]],
-  "10-play": [["build", 326, 453]],
-  "11-clear": [["build", 552, 680]],
+  "10-play": [["build", 326, 454]],
+  "11-clear": [["build", 520, 647]],
   // One beat each: hop, swing, drive, stomp.
   "12-recap": [
     ["open", 262, 277],
     ["rope", 232, 247],
-    ["buggy", 96, 111],
-    ["chase", 90, 105],
+    ["buggy", 84, 99],
+    ["chase", 52, 67],
   ],
 };
 

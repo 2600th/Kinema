@@ -1,6 +1,6 @@
 # Trailer
 
-A one-minute trailer made from the game itself: every shot is the real game steered frame by
+A 65-second trailer made from the game itself: every shot is the real game steered frame by
 frame, the music is the game's own score rendered offline, and the edit is a
 [HyperFrames](https://hyperframes.heygen.com) project (HTML and GSAP rendered to video).
 
@@ -25,9 +25,10 @@ npx hyperframes preview              # scrub and edit in the Studio
 npx hyperframes render --quality delivery --output ../kinema-trailer.mp4
 ```
 
-`shots.mjs` takes shot names (`open`, `rope`, `bounce`, `chase`, `buggy`, `drone`, `build`) to
-record just those. Creatures decide for themselves, so the `chase` shot can differ between takes:
-look at `footage/chase.mp4` before cutting.
+`shots.mjs` takes shot names (`open`, `rope`, `bounce`, `chase`, `buggy`, `drone`, `throw`, `build`)
+to record just those. Creatures decide for themselves, so the `chase` shot rolls takes until one
+has a clean stomp, and where the stomp falls differs between runs: look at `footage/chase.mp4`
+and set the frames in `cut.mjs` before cutting.
 
 ## How the footage is captured
 
