@@ -111,6 +111,20 @@ export class GrabCarryController {
     return this.grabbedBody;
   }
 
+  /**
+   * Where the held box scrapes the floor: writes its base centre into `out` and returns its
+   * planar speed and footprint half-width, or null when nothing is held or it has no box shape.
+   */
+  getGrabScrape(out: THREE.Vector3): { speed: number; halfWidth: number } | null {
+    const body = this.grabbedBody;
+    const he = (body?.collider(0) as CuboidColliderLike | undefined)?.halfExtents?.();
+    if (!body || !he) return null;
+    const p = body.translation();
+    const v = body.linvel();
+    out.set(p.x, p.y - he.y, p.z);
+    return { speed: Math.hypot(v.x, v.z), halfWidth: Math.max(he.x, he.z) };
+  }
+
   // ── Grab ────────────────────────────────────────────────────────────
 
   /**

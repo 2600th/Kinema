@@ -387,6 +387,21 @@ export class GameParticles {
     });
   }
 
+  /** Dust scuffed up along the base of a box being pushed or pulled. */
+  scrapeDust(position: THREE.Vector3, halfWidth: number, speed: number): void {
+    const intensity = Math.min(speed / 3, 1);
+    _emitPos.copy(position);
+    _emitPos.y += 0.04;
+    _dustVelMin.set(-0.45, 0.1, -0.45);
+    _dustVelMax.set(0.45, 0.3 + intensity * 0.35, 0.45);
+    this.dustPool.emit(_emitPos, Math.ceil(2 + intensity * 3), {
+      velocityMin: _dustVelMin,
+      velocityMax: _dustVelMax,
+      lifetime: 0.4 + intensity * 0.2,
+      spread: halfWidth * 2,
+    });
+  }
+
   /** Tyre smoke puff at a skidding wheel's contact point (intensity 0..1). */
   skidSmoke(position: THREE.Vector3, intensity: number): void {
     _emitPos.copy(position);

@@ -208,6 +208,8 @@ export interface EventMap {
   "interaction:blocked": { id: string; reason: string };
   "interaction:grabStart": { body: RAPIER.RigidBody; offset: THREE.Vector3; grabWeight?: number };
   "interaction:grabEnd": undefined;
+  /** A pushed or pulled box is sliding: position is the middle of its base. */
+  "interaction:grabScrape": { position: THREE.Vector3; speed: number; halfWidth: number };
   "interaction:pickUp": { object: ThrowableObject };
   "interaction:throw": { direction: THREE.Vector3; force: number };
   "interaction:drop": undefined;

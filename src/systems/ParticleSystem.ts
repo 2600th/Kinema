@@ -59,6 +59,9 @@ export class ParticleSystem implements RuntimeSystem {
       this.eventBus.on("vehicle:skid", ({ position, intensity }) => {
         this.gameParticles?.skidSmoke(position, intensity);
       }),
+      this.eventBus.on("interaction:grabScrape", ({ position, halfWidth, speed }) => {
+        this.gameParticles?.scrapeDust(position, halfWidth, speed);
+      }),
     );
     this.unsubs.push(
       this.eventBus.on("player:respawned", () => {

@@ -50,6 +50,7 @@ const _ropeJumpPos = new THREE.Vector3();
 /** How long a rope launch keeps its momentum against air braking (s). */
 const ROPE_LAUNCH_CARRY_TIME = 1.4;
 const _armReachTarget = new THREE.Vector3();
+const _grabScrapePos = new THREE.Vector3();
 const _carryHandPos = new THREE.Vector3();
 const _worldUp = new THREE.Vector3(0, 1, 0);
 const _ladderProbePoint = new THREE.Vector3();
@@ -173,6 +174,7 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
   private turnRate = 0;
   private turnRateBaseYaw = 0;
   private runLean = 0;
+  private grabScrapeTimer = 0;
   private readonly dropShadow = new DropShadow();
   private readonly shadowRayOrigin = new THREE.Vector3();
   private readonly shadowHitPoint = new THREE.Vector3();
@@ -610,6 +612,7 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
       const step = this.grabCarry.updateGrab(_currentPos, _grabPlayerVel.set(v.x, v.y, v.z), dt);
       // The box dropped off a ledge or got left behind: let go (GrabState.exit ends the grab).
       if (step.release) this.fsm.requestState(STATE.idle);
+      this.emitGrabScrape(dt);
     }
     if (this.grabCarry.isCarrying) {
       if (this.hasCarrySocket) {
@@ -845,6 +848,20 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
   attachToRope(): void {
     this.ropeAttached = true;
     this.switchMode("rope");
+  }
+
+  /** Puff dust along a sliding box's base a few times a second so pushing reads as weight. */
+  private emitGrabScrape(dt: number): void {
+    this.grabScrapeTimer -= dt;
+    if (this.grabScrapeTimer > 0) return;
+    const scrape = this.grabCarry.getGrabScrape(_grabScrapePos);
+    if (!scrape || scrape.speed < 0.4) return;
+    this.grabScrapeTimer = 0.09;
+    this.eventBus.emit("interaction:grabScrape", {
+      position: _grabScrapePos.clone(),
+      speed: scrape.speed,
+      halfWidth: scrape.halfWidth,
+    });
   }
 
   /** Leave the rope (RopeMode then hands over to air). A jump-off plays as a jump. */
