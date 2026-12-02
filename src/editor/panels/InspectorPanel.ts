@@ -1,3 +1,4 @@
+import { getBrushById } from "../brushes/index";
 import type { EditorObject } from "../EditorObject";
 import { EditorPanel } from "./EditorPanel";
 
@@ -50,6 +51,10 @@ export class InspectorPanel extends EditorPanel {
 
   /* --- Section DOM refs --- */
   private placeholder!: HTMLDivElement;
+  private about!: HTMLDivElement;
+  private aboutName!: HTMLDivElement;
+  private aboutHint!: HTMLDivElement;
+  private physicsRow!: HTMLDivElement;
   private transformSection!: HTMLDivElement;
   private transformBody!: HTMLDivElement;
   private materialSection!: HTMLDivElement;
@@ -126,8 +131,18 @@ export class InspectorPanel extends EditorPanel {
       color: "var(--ke-text-dim)",
       fontSize: "var(--ke-font-size)",
     });
-    this.placeholder.textContent = "No selection";
+    this.placeholder.textContent = "Click a piece to edit it";
     body.appendChild(this.placeholder);
+
+    /* What is selected, and what it does */
+    this.about = document.createElement("div");
+    this.about.className = "ke-inspector-about";
+    this.aboutName = document.createElement("div");
+    this.aboutName.className = "ke-inspector-about-name";
+    this.aboutHint = document.createElement("div");
+    this.aboutHint.className = "ke-inspector-about-hint";
+    this.about.append(this.aboutName, this.aboutHint);
+    body.appendChild(this.about);
 
     /* ---------- Transform section ---------- */
     this.transformSection = document.createElement("div");
@@ -174,7 +189,9 @@ export class InspectorPanel extends EditorPanel {
     });
     physicsValueWrap.appendChild(this.physicsSelect);
     physicsRow.appendChild(physicsValueWrap);
+    physicsRow.title = "Static stays put. Dynamic falls and can be pushed. Kinematic is moved only by code.";
     this.transformBody.appendChild(physicsRow);
+    this.physicsRow = physicsRow;
 
     /* Wire up transform input callbacks */
     const fireTransform = (): void => {
@@ -272,6 +289,7 @@ export class InspectorPanel extends EditorPanel {
     el.appendChild(body);
 
     /* Initial state: hide sections */
+    this.about.style.display = "none";
     this.transformSection.style.display = "none";
     this.materialSection.style.display = "none";
   }
@@ -289,14 +307,20 @@ export class InspectorPanel extends EditorPanel {
 
     if (!obj) {
       this.placeholder.style.display = "";
+      this.about.style.display = "none";
       this.transformSection.style.display = "none";
       this.materialSection.style.display = "none";
       return;
     }
 
     this.placeholder.style.display = "none";
+    this.about.style.display = "";
+    this.aboutName.textContent = obj.name;
+    this.aboutHint.textContent = getBrushById(obj.source.brush ?? "")?.hint ?? "";
     this.transformSection.style.display = "";
-    this.materialSection.style.display = "";
+    // Pieces made of several parts keep their own colours; markers have no body to configure.
+    this.materialSection.style.display = obj.material ? "" : "none";
+    this.physicsRow.style.display = obj.body ? "" : "none";
 
     /* Suppress callbacks while writing values into DOM inputs */
     this.updating = true;

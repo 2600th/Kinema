@@ -7,6 +7,8 @@ export class SnapGrid {
   private readonly majorGrid: THREE.GridHelper;
 
   enabled = true;
+  /** Height of the floor the grid lies on: where a piece lands when the cursor is over nothing. */
+  height = 0;
   positionSnap = 0.5;
   rotationSnap = THREE.MathUtils.degToRad(15);
   scaleSnap = 0.1;
@@ -62,6 +64,7 @@ export class SnapGrid {
 
   /** Update both grids' Y position (called by EditorManager.updateGridHeight) */
   setHeight(y: number): void {
+    this.height = y;
     this.grid.position.y = y + 0.01;
     this.majorGrid.position.y = y + 0.015;
   }

@@ -678,7 +678,8 @@
   border-radius: var(--ke-radius);
   box-shadow: var(--ke-shadow);
   padding: 4px 0;
-  z-index: 2000;
+  /* Above the panels: the menu opens over the scene list it belongs to. */
+  z-index: 10003;
   font-family: var(--ke-font);
   font-size: var(--ke-font-size);
 }
@@ -804,4 +805,410 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ----- Placement of the fixed bars ----- */
+.ke-toolbar-main,
+.ke-playtest-bar {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10000;
+  max-width: calc(100vw - 24px);
+}
+
+/* While playing, the way back sits at the bottom, clear of the game's objective card. */
+.ke-playtest-bar {
+  top: auto;
+  bottom: 16px;
+  z-index: 10001;
+}
+
+.ke-brush-bar {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10000;
+  max-width: calc(100vw - 24px);
+  gap: 14px;
+  overflow-x: auto;
+}
+
+/* ----- Piece palette groups ----- */
+.ke-brush-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ke-brush-group + .ke-brush-group {
+  padding-left: 14px;
+  border-left: 1px solid var(--ke-border);
+}
+
+.ke-brush-group-label {
+  font-family: var(--ke-font);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ke-text-dim);
+  padding-left: 4px;
+}
+
+.ke-brush-row {
+  display: flex;
+  gap: 4px;
+}
+
+.ke-brush-item {
+  font: inherit;
+  color: inherit;
+  width: auto;
+  min-width: 58px;
+  padding: 8px 7px 6px;
+}
+
+.ke-brush-item:focus-visible,
+.ke-btn:focus-visible,
+.ke-level-row:focus-visible {
+  outline: 2px solid var(--ke-accent);
+  outline-offset: 1px;
+}
+
+/* ----- Level name in the toolbar ----- */
+.ke-level-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  margin-right: 4px;
+  border: 1px solid transparent;
+  border-radius: var(--ke-radius-sm);
+  background: var(--ke-input-bg);
+  transition: border-color var(--ke-transition);
+}
+
+.ke-level-name:hover,
+.ke-level-name:focus-within {
+  border-color: var(--ke-border-hover);
+}
+
+.ke-level-name-input {
+  width: 120px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--ke-text-bright);
+  font-family: var(--ke-font);
+  font-size: var(--ke-font-size);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.ke-unsaved-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ke-warning);
+  opacity: 0;
+  transition: opacity var(--ke-transition);
+}
+
+.ke-unsaved-dot.is-on {
+  opacity: 1;
+}
+
+.ke-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+  pointer-events: none;
+}
+
+.ke-btn-play span,
+.ke-btn-stop span {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ke-btn-wide {
+  width: 100%;
+  justify-content: center;
+  padding: 8px 12px;
+}
+
+.ke-kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid var(--ke-border-hover);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ke-text-bright);
+  font-family: var(--ke-font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+/* ----- Hint line and notices ----- */
+.ke-overlay {
+  position: fixed;
+  inset: 0;
+  /* Above the bars and panels, so a dialog is never cut off by them. */
+  z-index: 10002;
+  pointer-events: none;
+  font-family: var(--ke-font);
+  color: var(--ke-text);
+}
+
+.ke-hint {
+  position: absolute;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(720px, calc(100vw - 560px));
+  padding: 5px 14px;
+  border-radius: var(--ke-radius-pill);
+  background: rgba(12, 17, 32, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--ke-text);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.ke-hint:empty {
+  display: none;
+}
+
+.ke-notices {
+  position: absolute;
+  bottom: 118px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: min(560px, calc(100vw - 32px));
+}
+
+.ke-notice {
+  padding: 8px 16px;
+  border: 1px solid var(--ke-border);
+  border-left: 3px solid var(--ke-accent);
+  border-radius: var(--ke-radius-sm);
+  background: var(--ke-bg-solid);
+  box-shadow: var(--ke-shadow);
+  color: var(--ke-text-bright);
+  font-size: 13px;
+  line-height: 1.4;
+  animation: ke-notice-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  transition:
+    opacity 240ms ease,
+    transform 240ms ease;
+}
+
+.ke-notice-success {
+  border-left-color: var(--ke-success);
+}
+
+.ke-notice-warning {
+  border-left-color: var(--ke-warning);
+}
+
+.ke-notice.is-leaving {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+@keyframes ke-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ----- Dialogs: controls sheet and level browser ----- */
+.ke-dialog-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(8, 11, 22, 0.5);
+  pointer-events: auto;
+  z-index: 10002;
+}
+
+.ke-dialog {
+  width: min(680px, 100%);
+  max-height: calc(100vh - 32px);
+  padding: 16px 20px 18px;
+  overflow-y: auto;
+  animation: ke-notice-in 200ms cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+
+.ke-dialog-levels {
+  width: min(440px, 100%);
+}
+
+.ke-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.ke-dialog-header h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ke-text-bright);
+}
+
+.ke-dialog-note {
+  margin: 12px 0 0;
+  color: var(--ke-text-dim);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ke-dialog-warning {
+  margin: 0 0 10px;
+  color: var(--ke-warning);
+}
+
+.ke-help-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 6px 24px;
+}
+
+.ke-help-section h3 {
+  margin: 8px 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ke-accent);
+}
+
+.ke-help-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  font-size: 13px;
+}
+
+.ke-help-row span {
+  color: var(--ke-text);
+  text-align: right;
+}
+
+.ke-level-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.ke-level-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border: 1px solid var(--ke-border);
+  border-radius: var(--ke-radius-sm);
+  background: var(--ke-input-bg);
+  color: var(--ke-text-bright);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: all var(--ke-transition);
+}
+
+.ke-level-row:hover {
+  background: var(--ke-accent-dim);
+  border-color: var(--ke-accent);
+}
+
+.ke-level-row-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ke-level-row-details {
+  flex-shrink: 0;
+  color: var(--ke-text-dim);
+  font-size: 12px;
+}
+
+/* On a narrow window the side panels take the hint's room. */
+@media (max-width: 900px) {
+  .ke-hint {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ke-notice,
+  .ke-dialog,
+  .ke-playtest-bar {
+    animation: none;
+  }
+}
+
+/* ----- Inspector: what is selected ----- */
+.ke-inspector-about {
+  padding: 2px 4px 10px;
+}
+
+.ke-inspector-about-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ke-text-bright);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ke-inspector-about-hint {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ke-text-dim);
+}
+
+.ke-inspector-about-hint:empty {
+  display: none;
+}
+
+/* Spin buttons eat the width the digits need. */
+.ke-input-number {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.ke-input-number::-webkit-inner-spin-button,
+.ke-input-number::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }

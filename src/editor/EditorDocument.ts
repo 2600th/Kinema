@@ -1,21 +1,16 @@
-import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import * as THREE from "three";
 import type { EditorObject } from "./EditorObject";
 
 /**
- * EditorDocument owns the editor object list and all object-mutation
- * operations (add / remove / duplicate / rename / visibility / lock /
- * reparent / group / ungroup).  It is a pure data-model layer with no
- * UI or input concerns.
+ * EditorDocument holds the editor's object list and the operations that only rearrange it
+ * (rename / visibility / lock / reparent / group / ungroup). It has no UI or input concerns.
+ * Objects enter and leave the level through EditorManager, which keeps LevelManager in step.
  */
 export class EditorDocument {
   objects: EditorObject[] = [];
   selected: EditorObject | null = null;
 
-  constructor(
-    private scene: THREE.Scene,
-    private physicsWorld: PhysicsWorld,
-  ) {}
+  constructor(private scene: THREE.Scene) {}
 
   /* ================================================================
    *  Lookup
@@ -25,79 +20,14 @@ export class EditorDocument {
     return this.objects.find((o) => o.id === id);
   }
 
-  /* ================================================================
-   *  Add / Remove
-   * ================================================================ */
-
-  addObject(obj: EditorObject, parent?: THREE.Object3D): void {
-    const targetParent = parent ?? this.scene;
-    if (!obj.mesh.parent) {
-      targetParent.add(obj.mesh);
+  /** An object followed by everything under it, parents before children. */
+  subtree(root: EditorObject): EditorObject[] {
+    const result = [root];
+    for (const childId of root.children ?? []) {
+      const child = this.findById(childId);
+      if (child) result.push(...this.subtree(child));
     }
-    if (!this.objects.includes(obj)) {
-      this.objects.push(obj);
-    }
-    obj.body?.setEnabled(true);
-    obj.collider?.setEnabled(true);
-  }
-
-  removeObject(obj: EditorObject): void {
-    const parent = obj.mesh.parent;
-    if (parent) {
-      parent.remove(obj.mesh);
-    }
-    // Disable (not remove) physics so undo can re-enable them
-    obj.body?.setEnabled(false);
-    obj.collider?.setEnabled(false);
-    this.objects = this.objects.filter((entry) => entry !== obj);
-    if (this.selected === obj) {
-      this.selected = null;
-    }
-  }
-
-  /* ================================================================
-   *  Delete (with full physics + mesh cleanup)
-   * ================================================================ */
-
-  deleteById(id: string): EditorObject | null {
-    const obj = this.findById(id);
-    if (!obj) return null;
-    this.removeObject(obj);
-    return obj;
-  }
-
-  /* ================================================================
-   *  Duplicate
-   * ================================================================ */
-
-  duplicateById(id: string): EditorObject | null {
-    const obj = this.findById(id);
-    if (!obj) return null;
-
-    const clone = obj.mesh.clone(true);
-    clone.position.addScalar(0.5); // Offset slightly
-    const newObj: EditorObject = {
-      ...structuredClone({
-        id: "",
-        name: `${obj.name}_copy`,
-        source: obj.source,
-        transform: {
-          position: [clone.position.x, clone.position.y, clone.position.z] as [number, number, number],
-          rotation: [clone.rotation.x, clone.rotation.y, clone.rotation.z] as [number, number, number],
-          scale: [clone.scale.x, clone.scale.y, clone.scale.z] as [number, number, number],
-        },
-        parentId: obj.parentId ?? null,
-        children: [],
-        visible: obj.visible ?? true,
-        locked: false,
-        material: obj.material,
-        brushParams: obj.brushParams,
-        physicsType: obj.physicsType ?? "static",
-      }),
-      id: clone.uuid,
-      mesh: clone,
-    };
-    return newObj;
+    return result;
   }
 
   /* ================================================================
@@ -285,34 +215,5 @@ export class EditorDocument {
       this.selected = null;
     }
     return true;
-  }
-
-  /* ================================================================
-   *  Bulk cleanup (used by play-test restore and level load)
-   * ================================================================ */
-
-  removeEditorSpawnedObjects(): void {
-    for (const obj of this.objects) {
-      if (obj.mesh.userData.editorSource) {
-        this.scene.remove(obj.mesh);
-        obj.mesh.traverse((child) => {
-          if (child instanceof THREE.Mesh) {
-            child.geometry?.dispose();
-            const mat = child.material;
-            if (Array.isArray(mat)) {
-              mat.forEach((m) => void m.dispose());
-            } else if (mat) {
-              (mat as THREE.Material).dispose();
-            }
-          }
-        });
-        if (obj.body) {
-          this.physicsWorld.removeBody(obj.body);
-        } else if (obj.collider) {
-          this.physicsWorld.removeCollider(obj.collider);
-        }
-      }
-    }
-    this.objects = this.objects.filter((obj) => !obj.mesh.userData.editorSource);
   }
 }

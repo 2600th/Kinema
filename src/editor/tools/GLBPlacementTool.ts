@@ -1,25 +1,22 @@
-import RAPIER from "@dimforge/rapier3d";
 import type { LevelManager } from "@level/LevelManager";
 import * as THREE from "three";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import type { EditorObject } from "../EditorObject";
 import type { EditorTool, EditorToolContext } from "./EditorTool";
-
-type PlacementPhase = "idle" | "position";
-
-let glbNameCounter = 0;
+import { disposePreview, makePreview, resolvePlacementPoint } from "./placement";
 
 /**
- * GLB import + placement tool: loads a GLB file, shows a transparent
- * preview that follows the pointer, and finalises placement on click.
+ * GLB import + placement tool: loads a model file, shows a see-through preview that follows
+ * the pointer over the level, and places it on a click.
  */
 export class GLBPlacementTool implements EditorTool {
   readonly id = "glb-placement";
 
-  private glbPreview: THREE.Object3D | null = null;
-  private pendingGLBAsset: string | null = null;
-  private placementPhase: PlacementPhase = "idle";
-  private placementPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  private preview: THREE.Object3D | null = null;
+  private assetPath: string | null = null;
+  private assetName = "Model";
+  private bottomOffset = 0;
+  private halfFootprint = 0.5;
+  private readonly point = new THREE.Vector3();
 
   private readonly levelManager: LevelManager;
   private readonly onFinished: () => void;
@@ -32,13 +29,13 @@ export class GLBPlacementTool implements EditorTool {
   /* ---- Lifecycle ---- */
 
   deactivate(ctx: EditorToolContext): void {
-    this.cancelPlacement(ctx);
+    this.clearPreview(ctx);
   }
 
   /* ---- Public helpers called by EditorManager ---- */
 
   isPlacing(): boolean {
-    return this.placementPhase === "position";
+    return this.preview !== null;
   }
 
   /** Open a file picker and start placement of the selected GLB. */
@@ -49,7 +46,9 @@ export class GLBPlacementTool implements EditorTool {
     input.addEventListener("change", () => {
       const file = input.files?.[0];
       if (file) void this.importFile(ctx, file);
+      else this.onFinished();
     });
+    input.addEventListener("cancel", () => this.onFinished());
     input.click();
   }
 
@@ -58,41 +57,42 @@ export class GLBPlacementTool implements EditorTool {
     const objectUrl = URL.createObjectURL(file);
     try {
       const gltf = await this.levelManager.getAssetLoader().load(objectUrl);
+      // Saved levels refer to the model by this path; registering the loaded model under it
+      // lets the level use it for the rest of the session.
       const assetPath = `/assets/models/${file.name}`;
-
-      // Register the loaded GLTF under the canonical asset path so it survives
-      // play-test restore (spawnSerializedObject calls load(assetPath)).
       this.levelManager.getAssetLoader().put(assetPath, gltf);
 
-      // Use SkeletonUtils.clone to preserve SkinnedMesh skeleton bindings
-      const clone = skeletonClone(gltf.scene);
-      // Store animation clips on the cloned scene for later use
-      if (gltf.animations?.length) {
-        clone.userData.animations = gltf.animations;
-      }
-      this.startPlacement(ctx, clone, assetPath);
+      this.clearPreview(ctx);
+      const preview = skeletonClone(gltf.scene);
+      makePreview(preview);
+      const bounds = new THREE.Box3().setFromObject(preview);
+      const size = bounds.getSize(new THREE.Vector3());
+      this.bottomOffset = -bounds.min.y;
+      this.halfFootprint = Math.max(size.x, size.z) / 2;
+      preview.visible = false;
+      ctx.scene.add(preview);
+      this.preview = preview;
+      this.assetPath = assetPath;
+      this.assetName = file.name.replace(/\.(glb|gltf)$/i, "");
+      ctx.notify(
+        `${file.name} is loaded for this session. Copy it to public/assets/models/ so a saved level can find it again.`,
+      );
     } catch (err) {
       console.error("[Editor] Failed to import GLB:", err);
+      ctx.notify(`${file.name} could not be read as a model.`);
+      this.onFinished();
     } finally {
-      // Revoke the blob URL (the GLTF data is now cached under assetPath via put())
-      // Don't call evict() — that would dispose the shared scene/materials.
       URL.revokeObjectURL(objectUrl);
     }
-    console.warn(
-      `[Editor] Imported "${file.name}" for this session. ` +
-        `Copy the file to public/assets/models/ for it to persist across reloads.`,
-    );
   }
 
   /* ---- Tool interface ---- */
 
   onPointerDown(ctx: EditorToolContext, e: MouseEvent): boolean {
-    if (e.button !== 0) return false;
-    if (this.placementPhase === "position" && this.glbPreview) {
-      this.confirmPlacement(ctx);
-      return true;
-    }
-    return false;
+    if (e.button !== 0 || !this.preview) return false;
+    this.updatePreview(ctx);
+    if (this.preview.visible) void this.place(ctx);
+    return true;
   }
 
   update(ctx: EditorToolContext, _dt: number): void {
@@ -100,142 +100,47 @@ export class GLBPlacementTool implements EditorTool {
   }
 
   onKeyDown(ctx: EditorToolContext, e: KeyboardEvent): boolean {
-    if (e.code === "Escape") {
-      this.cancelPlacement(ctx);
-      this.onFinished();
-      return true;
-    }
-    return false;
+    if (e.code !== "Escape" || !this.preview) return false;
+    this.clearPreview(ctx);
+    this.onFinished();
+    return true;
   }
 
   /* ---- Internals ---- */
 
-  private startPlacement(ctx: EditorToolContext, scene: THREE.Object3D, assetPath: string): void {
-    this.cancelPlacement(ctx);
-    this.pendingGLBAsset = assetPath;
-    this.glbPreview = scene;
-    // Make preview transparent
-    this.glbPreview.traverse((child) => {
-      if (child instanceof THREE.Mesh && child.material) {
-        const mat = (child.material as THREE.Material).clone();
-        (mat as THREE.MeshStandardMaterial).transparent = true;
-        (mat as THREE.MeshStandardMaterial).opacity = 0.4;
-        (mat as THREE.MeshStandardMaterial).depthWrite = false;
-        child.material = mat;
-      }
-    });
-    ctx.scene.add(this.glbPreview);
-    this.placementPhase = "position";
-  }
-
   private updatePreview(ctx: EditorToolContext): void {
-    if (this.placementPhase !== "position" || !this.glbPreview) return;
-    ctx.raycaster.setFromCamera(ctx.mouse, ctx.camera);
-    const point = new THREE.Vector3();
-    ctx.raycaster.ray.intersectPlane(this.placementPlane, point);
-    if (ctx.snapGrid.enabled) {
-      const snap = ctx.snapGrid.positionSnap;
-      point.x = Math.round(point.x / snap) * snap;
-      point.y = Math.round(point.y / snap) * snap;
-      point.z = Math.round(point.z / snap) * snap;
-    }
-    this.glbPreview.position.copy(point);
+    if (!this.preview) return;
+    const found = resolvePlacementPoint(ctx, this.halfFootprint, this.point);
+    this.preview.visible = found;
+    if (!found) return;
+    this.point.y += this.bottomOffset;
+    this.preview.position.copy(this.point);
   }
 
-  private confirmPlacement(ctx: EditorToolContext): void {
-    if (!this.glbPreview || !this.pendingGLBAsset) return;
-    const position = this.glbPreview.position.clone();
-    const assetPath = this.pendingGLBAsset;
-
-    // Remove the transparent preview
-    ctx.scene.remove(this.glbPreview);
-
-    // Create final opaque clone (SkeletonUtils preserves skinned mesh bindings)
-    const finalObj = skeletonClone(this.glbPreview);
-    finalObj.traverse((child) => {
-      if (child instanceof THREE.Mesh && child.material) {
-        const mat = (child.material as THREE.Material).clone();
-        (mat as THREE.MeshStandardMaterial).transparent = false;
-        (mat as THREE.MeshStandardMaterial).opacity = 1;
-        (mat as THREE.MeshStandardMaterial).depthWrite = true;
-        child.material = mat;
-        child.castShadow = true;
-        child.receiveShadow = true;
-      }
-    });
-    finalObj.position.copy(position);
-
-    const editorObj: EditorObject = {
-      id: finalObj.uuid,
-      name: `GLB_${++glbNameCounter}`,
-      mesh: finalObj,
-      source: { type: "glb", asset: assetPath },
-      transform: {
-        position: [position.x, position.y, position.z],
-        rotation: [0, 0, 0],
-        scale: [1, 1, 1],
-      },
-      parentId: null,
-      children: [],
+  private async place(ctx: EditorToolContext): Promise<void> {
+    if (!this.preview || !this.assetPath) return;
+    const position = this.preview.position.clone();
+    const asset = this.assetPath;
+    const name = this.assetName;
+    this.clearPreview(ctx);
+    await ctx.placeObject({
+      name,
+      source: { type: "glb", asset },
+      transform: { position: [position.x, position.y, position.z], rotation: [0, 0, 0], scale: [1, 1, 1] },
+      physics: { type: "static" },
       visible: true,
       locked: false,
-      physicsType: "static",
-    };
-
-    finalObj.userData.editorSource = editorObj.source;
-
-    // Create static physics body with approximate bounding box
-    const box = new THREE.Box3().setFromObject(finalObj);
-    const size = box.getSize(new THREE.Vector3());
-    const center = box.getCenter(new THREE.Vector3());
-    const bodyDesc = RAPIER.RigidBodyDesc.fixed().setTranslation(center.x, center.y, center.z);
-    const body = ctx.physicsWorld.world.createRigidBody(bodyDesc);
-    const colliderDesc = RAPIER.ColliderDesc.cuboid(
-      Math.max(size.x / 2, 0.01),
-      Math.max(size.y / 2, 0.01),
-      Math.max(size.z / 2, 0.01),
-    );
-    const collider = ctx.physicsWorld.world.createCollider(colliderDesc, body);
-    editorObj.body = body;
-    editorObj.collider = collider;
-
-    ctx.history.push({
-      execute: () => {
-        ctx.addEditorObject(editorObj, ctx.scene);
-        ctx.syncHierarchy();
-        ctx.eventBus.emit("editor:objectAdded", { id: editorObj.id });
-      },
-      undo: () => {
-        ctx.removeEditorObject(editorObj.id);
-        ctx.syncHierarchy();
-        ctx.eventBus.emit("editor:objectRemoved", { id: editorObj.id });
-      },
     });
-
-    ctx.setSelection(editorObj);
-    this.glbPreview = null;
-    this.pendingGLBAsset = null;
-    this.placementPhase = "idle";
     this.onFinished();
   }
 
-  cancelPlacement(ctx: EditorToolContext): void {
-    if (this.glbPreview) {
-      ctx.scene.remove(this.glbPreview);
-      this.glbPreview.traverse((child) => {
-        if (child instanceof THREE.Mesh) {
-          child.geometry?.dispose();
-          const mat = child.material;
-          if (Array.isArray(mat)) {
-            mat.forEach((m) => void m.dispose());
-          } else if (mat) {
-            (mat as THREE.Material).dispose();
-          }
-        }
-      });
+  private clearPreview(ctx: EditorToolContext): void {
+    if (this.preview) {
+      ctx.scene.remove(this.preview);
+      // The preview shares its geometry with the cached model, so only its materials go.
+      disposePreview(this.preview, false);
     }
-    this.glbPreview = null;
-    this.pendingGLBAsset = null;
-    this.placementPhase = "idle";
+    this.preview = null;
+    this.assetPath = null;
   }
 }

@@ -18,11 +18,14 @@ export class FreeCamera {
 
   private readonly moveSpeed = 6;
   private readonly fastMult = 3;
-  private readonly slowMult = 0.35;
   private readonly lookSpeed = 0.004;
   private readonly panSpeed = 0.004;
 
   private onKeyDown = (e: KeyboardEvent): void => {
+    // Ctrl/Cmd shortcuts (save, duplicate, undo) are not camera moves.
+    if (e.ctrlKey || e.metaKey) return;
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
     this.keys.add(e.code);
   };
 
@@ -83,12 +86,22 @@ export class FreeCamera {
     private domElement: HTMLElement,
   ) {}
 
-  enable(): void {
-    if (this.enabled) return;
-    this.enabled = true;
+  /** True while the right mouse button is held: the letter keys fly the camera. */
+  isLooking(): boolean {
+    return this.lookActive;
+  }
+
+  /** Pick up a camera pose set from outside (focus, framing the level). */
+  syncFromCamera(): void {
     const euler = _fcEnableEuler.setFromQuaternion(this.camera.quaternion, "YXZ");
     this.pitch = euler.x;
     this.yaw = euler.y;
+  }
+
+  enable(): void {
+    if (this.enabled) return;
+    this.enabled = true;
+    this.syncFromCamera();
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
     this.domElement.addEventListener("mousedown", this.onMouseDown);
@@ -121,14 +134,17 @@ export class FreeCamera {
     const right = _fcRight;
     const up = _fcUp;
 
-    const speedMult = this.keys.has("ShiftLeft") ? this.fastMult : this.keys.has("ControlLeft") ? this.slowMult : 1;
+    const speedMult = this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") ? this.fastMult : 1;
     const speed = this.moveSpeed * speedMult * dt;
+    // Arrow keys always move; the letters only while looking, so W/E/R stay free for the gizmo.
+    const fly = (letter: string, arrow?: string): boolean =>
+      (this.lookActive && this.keys.has(letter)) || (arrow !== undefined && this.keys.has(arrow));
 
-    if (this.keys.has("KeyW")) this.camera.position.addScaledVector(forward, speed);
-    if (this.keys.has("KeyS")) this.camera.position.addScaledVector(forward, -speed);
-    if (this.keys.has("KeyA")) this.camera.position.addScaledVector(right, -speed);
-    if (this.keys.has("KeyD")) this.camera.position.addScaledVector(right, speed);
-    if (this.keys.has("KeyQ")) this.camera.position.addScaledVector(up, speed);
-    if (this.keys.has("KeyE")) this.camera.position.addScaledVector(up, -speed);
+    if (fly("KeyW", "ArrowUp")) this.camera.position.addScaledVector(forward, speed);
+    if (fly("KeyS", "ArrowDown")) this.camera.position.addScaledVector(forward, -speed);
+    if (fly("KeyA", "ArrowLeft")) this.camera.position.addScaledVector(right, -speed);
+    if (fly("KeyD", "ArrowRight")) this.camera.position.addScaledVector(right, speed);
+    if (fly("KeyE", "PageUp")) this.camera.position.addScaledVector(up, speed);
+    if (fly("KeyQ", "PageDown")) this.camera.position.addScaledVector(up, -speed);
   }
 }

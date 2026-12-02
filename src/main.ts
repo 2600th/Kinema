@@ -150,6 +150,11 @@ async function bootstrap(): Promise<void> {
   gameLoop.setHitstop(game.hitstop);
   let editorManager: import("@editor/EditorManager").EditorManager | null = null;
   const unsubEditorBootstrap = eventBus.on("editor:toggle", () => {
+    // The editor edits custom levels only; on a built-in level there is nothing to load it for.
+    if (!levelManager.isCustomLevel()) {
+      eventBus.emit("editor:unavailable", undefined);
+      return;
+    }
     // First toggle: lazy-load the editor module, then let EditorManager own future toggles.
     void (async () => {
       if (editorManager) return;
@@ -163,6 +168,16 @@ async function bootstrap(): Promise<void> {
         levelManager,
         playerController,
         interactionManager,
+        {
+          beginPlay: () => {
+            game.teardownLevel();
+            playerController.spawn(levelManager.getSpawnPoint());
+            // Warm the Rapier query pipeline so first-tick raycasts are valid.
+            physicsWorld.step();
+            game.setupCustomLevel();
+          },
+          endPlay: () => game.teardownLevel(),
+        },
       );
       game.setEditorManager(editorManager);
       editorManager.toggle();
@@ -226,7 +241,7 @@ async function bootstrap(): Promise<void> {
   };
 
   const prepareSceneLoad = async (): Promise<void> => {
-    if (editorManager?.isActive()) editorManager.toggle();
+    editorManager?.close();
     await uiManager.loadingScreen.show();
     // Start render loop with simulation DISABLED so the loading screen CSS
     // animations stay alive. Physics/game logic is skipped — only the renderer
@@ -262,7 +277,7 @@ async function bootstrap(): Promise<void> {
 
   const returnToMainMenu = async (): Promise<void> => {
     if (!levelLoaded) return;
-    if (editorManager?.isActive()) editorManager.toggle();
+    editorManager?.close();
     gameLoop.stop();
     game.teardownLevel();
     levelManager.unload();
@@ -287,19 +302,36 @@ async function bootstrap(): Promise<void> {
     await finishSceneLoad();
   };
 
+  /** Load a saved level and open it in the editor, ready to change. */
+  const startSavedLevelInEditor = async (key: string): Promise<void> => {
+    await startSavedLevel(key);
+    if (levelManager.isCustomLevel()) eventBus.emit("editor:toggle", undefined);
+  };
+
   const startBlankLevelForEditor = async (): Promise<void> => {
+    editorManager?.close();
     unloadCurrentRun();
-    // Minimal blank level: a floor platform so the player can stand
+    // A starter level: ground to build on and a Spawn piece, so Play works straight away.
     const blankLevel: import("@editor/LevelSerializer").LevelDataV2 = {
       version: 2,
       name: "Untitled",
       created: new Date().toISOString(),
       modified: new Date().toISOString(),
-      spawnPoint: { position: [0, 2, 0] },
+      spawnPoint: { position: [0, 0.4, 6] },
+      spawnPoints: [{ tag: "player", position: [0, 0.4, 6] }],
       objects: [
         {
+          id: "spawn-0",
+          name: "Spawn 1",
+          parentId: null,
+          spawnTag: "player",
+          source: { type: "brush", brush: "spawn" },
+          transform: { position: [0, 0.4, 6], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          physics: { type: "static" },
+        },
+        {
           id: "floor-0",
-          name: "Floor",
+          name: "Ground",
           parentId: null,
           source: { type: "primitive", primitive: "cube" },
           transform: {
@@ -309,8 +341,8 @@ async function bootstrap(): Promise<void> {
           },
           physics: { type: "static" },
           material: {
-            color: "#4a5568",
-            roughness: 0.8,
+            color: "#8bd448",
+            roughness: 0.6,
             metalness: 0,
             emissive: "#000000",
             emissiveIntensity: 0,
@@ -340,6 +372,11 @@ async function bootstrap(): Promise<void> {
   };
 
   const restartCurrentRun = async (): Promise<void> => {
+    // A level being built is restarted in place: reloading it would lose unsaved work.
+    if (editorManager?.isPlayingFromEditor()) {
+      editorManager.restartPlay();
+      return;
+    }
     if (restartInFlight || !currentRun) return;
     restartInFlight = true;
     try {
@@ -710,6 +747,19 @@ async function bootstrap(): Promise<void> {
       getPortals() {
         return game.getPortalDebugState();
       },
+      /** Level editor state for automation: null until the editor has been opened once. */
+      getEditorState() {
+        return editorManager?.getDebugState() ?? null;
+      },
+      /** Client coordinates of a world point, so automation can click on a piece. */
+      worldToScreen(point: { x: number; y: number; z: number }) {
+        const projected = new THREE.Vector3(point.x, point.y, point.z).project(renderer.camera);
+        const rect = renderer.canvas.getBoundingClientRect();
+        return {
+          x: rect.left + ((projected.x + 1) / 2) * rect.width,
+          y: rect.top + ((1 - projected.y) / 2) * rect.height,
+        };
+      },
       /** World-space pose of the gameplay camera (position and look direction). */
       getCameraPose() {
         const cam = renderer.camera;
@@ -811,6 +861,7 @@ async function bootstrap(): Promise<void> {
       startStation,
       returnToMainMenu,
       startBlankLevelForEditor,
+      startSavedLevelInEditor,
     );
     menuManager.showMainMenu();
     registerUnload(menuManager);
