@@ -648,6 +648,8 @@
 }
 
 .menu-station-blurb {
+  font-family: var(--font-body);
+  font-weight: 600;
   font-size: 12px;
   line-height: 1.3;
   color: var(--ui-ink-soft);
