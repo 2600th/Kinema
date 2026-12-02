@@ -86,6 +86,20 @@
   display: none;
 }
 
+/* The side panels run down the window's edges; where the window is too narrow for them to
+   pass beside the piece palette, they stop above it. */
+.ke-panel-hierarchy,
+.ke-panel-inspector {
+  max-height: calc(100vh - 92px);
+}
+
+@media (max-width: 1240px) {
+  .ke-panel-hierarchy,
+  .ke-panel-inspector {
+    max-height: calc(100vh - 252px);
+  }
+}
+
 /* ----- Toolbar ----- */
 .ke-toolbar {
   display: flex;
@@ -382,12 +396,20 @@
 
 .ke-brush-row {
   display: flex;
-  justify-content: center;
   gap: 4px;
   /* Every tab is as wide as the fullest one, so the bar does not jump when tabs change. */
   min-width: min(600px, calc(100vw - 56px));
   max-width: 100%;
   overflow-x: auto;
+}
+
+/* Centred while the pieces fit; on a narrow window the row scrolls from its first piece. */
+.ke-brush-row > :first-child {
+  margin-left: auto;
+}
+
+.ke-brush-row > :last-child {
+  margin-right: auto;
 }
 
 .ke-brush-row[hidden] {

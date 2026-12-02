@@ -92,7 +92,6 @@ export class HierarchyPanel extends EditorPanel {
       top: "72px",
       left: "12px",
       width: "240px",
-      maxHeight: "calc(100vh - 92px)",
       zIndex: "10000",
       overflowY: "auto",
     });

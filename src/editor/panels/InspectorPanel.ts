@@ -105,7 +105,6 @@ export class InspectorPanel extends EditorPanel {
       top: "72px",
       right: "12px",
       width: "280px",
-      maxHeight: "calc(100vh - 92px)",
       zIndex: "10000",
       overflowY: "auto",
     });
