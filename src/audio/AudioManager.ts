@@ -5,6 +5,7 @@ import type { UserSettingsStore } from "@core/UserSettings";
 import type { InputManager } from "@input/InputManager";
 import type { VehicleHandlingFeelState } from "@vehicle/VehicleController";
 import * as Tone from "tone";
+import { advanceCoinChain, type CoinChainState, coinChainPitchRatio } from "./coinChain";
 import { createSafeDynamicsStage } from "./createSafeDynamicsStage";
 import { MusicEngine } from "./MusicEngine";
 import { SFXEngine } from "./SFXEngine";
@@ -51,6 +52,7 @@ export class AudioManager implements AudioController {
   private toneStarted = false;
   private pendingMusicFadeIn: number | null = null;
   private lastLandedImpact = 0;
+  private coinChain: CoinChainState = { step: 0, lastTime: Number.NEGATIVE_INFINITY };
   private lastLandedFrame = -1;
   private frameCounter = 0;
 
@@ -417,7 +419,8 @@ export class AudioManager implements AudioController {
 
     this.unsubscribers.push(
       this.eventBus.on("collectible:collected", () => {
-        this.sfxEngine.coinCollect();
+        this.coinChain = advanceCoinChain(this.coinChain, performance.now());
+        this.sfxEngine.coinCollect(coinChainPitchRatio(this.coinChain.step));
       }),
     );
 

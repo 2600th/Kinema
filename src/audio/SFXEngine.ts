@@ -313,11 +313,12 @@ export class SFXEngine {
     }, 1500);
   }
 
-  coinCollect(): void {
+  /** @param pitchRatio multiplies the base pitch (coin chains climb). */
+  coinCollect(pitchRatio = 1): void {
     if (Tone.getContext().state !== "running") return;
     const now = this.safeToneTime();
     const sparkleNow = this.safeSparkleSynthTime();
-    const baseFreq = randRange(540, 20);
+    const baseFreq = randRange(540, 20) * pitchRatio;
     const sweepTarget = baseFreq * 1.35;
 
     this.delay.wet.value = 0.15;
