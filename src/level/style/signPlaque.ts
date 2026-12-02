@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { cameraProjectionMatrix, positionView, smoothstep, vec4 } from "three/tsl";
+import { SpriteNodeMaterial } from "three/webgpu";
 
 /**
  * World signs: a white toy plaque on a coral ledge with a title and up to a few lines under
@@ -7,6 +9,11 @@ import * as THREE from "three";
  * The plaque is painted at the proportions it has in the world, so letters are never
  * stretched to fit, and the texture carries mipmaps so a sign read from across the level is
  * as clean as one read up close.
+ *
+ * A plaque that turns to the camera swings its ends through whatever stands beside it (a
+ * gate it hangs in, the rope it points at), so it is depth-tested as if it stood a little
+ * nearer the camera: things within its own footprint cannot cut it, while a wall or an
+ * island in front still hides it. It also fades out before the camera can pass through it.
  */
 
 const SIGN_FONT_DISPLAY = '"Fredoka Variable", "Arial Rounded MT Bold", "Segoe UI", sans-serif';
@@ -24,6 +31,11 @@ const MARGIN = 44;
 const MARGIN_BOTTOM = LEDGE + 62;
 /** Texture pixels per layout pixel, and the widest texture a sign may use. */
 const RESOLUTION = 1.25;
+/** Depth pull as a share of the plaque's width, and its cap in metres. */
+const DEPTH_PULL = 0.3;
+const DEPTH_PULL_MAX = 2.2;
+/** A plaque starts to fade at this many widths from the camera and is gone at half of it. */
+const NEAR_FADE = 0.9;
 const MAX_TEXTURE_WIDTH = 2048;
 /** Layout height of a title with one line under it; `height` is the plaque height for that case. */
 const TWO_LINE_HEIGHT = PAD_Y * 2 + TITLE_LINE + BODY_LINE;
@@ -121,6 +133,19 @@ function paintPlaque(lines: string[], panelW: number, panelH: number): THREE.Dat
   return texture;
 }
 
+function createSignMaterial(width: number): SpriteNodeMaterial {
+  const material = new SpriteNodeMaterial({ depthTest: true, depthWrite: false, transparent: true });
+  const viewZ = positionView.z;
+  // Same place on screen, but the depth of a point `pull` metres nearer (never past halfway
+  // to the camera, so a close plaque stays in front of the near plane).
+  const pull = Math.min(width * DEPTH_PULL, DEPTH_PULL_MAX);
+  const clip = cameraProjectionMatrix.mul(vec4(positionView, 1));
+  const nearer = cameraProjectionMatrix.mul(vec4(positionView.xy, viewZ.add(pull).min(viewZ.mul(0.5)), 1));
+  material.vertexNode = vec4(clip.xy, nearer.z.div(nearer.w).mul(clip.w), clip.w);
+  material.opacityNode = smoothstep(width * NEAR_FADE * 0.5, width * NEAR_FADE, viewZ.negate());
+  return material;
+}
+
 /**
  * Build a sign. `width` and `height` are the plaque's size in metres for a title with one
  * line under it; more lines make the plaque taller instead of the letters smaller. The
@@ -142,7 +167,7 @@ export function createSignPlaque(text: string, width: number, height: number, ma
     if (template) textures.set(key, template);
   }
 
-  const material = new THREE.SpriteMaterial({ depthTest: true, depthWrite: false, transparent: true });
+  const material = createSignMaterial(width);
   if (template) {
     const texture = template.clone();
     texture.anisotropy = maxAnisotropy;
