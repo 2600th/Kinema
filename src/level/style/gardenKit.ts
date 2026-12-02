@@ -188,17 +188,18 @@ export function createFlowerPatch(radius: number, count: number, seed: number): 
     const x = Math.cos(angle) * distance;
     const z = Math.sin(angle) * distance;
     if (i % 3 === 0) {
-      // Grass tuft: three blades fanned out.
-      const tall = 0.22 + random() * 0.16;
-      for (let blade = 0; blade < 3; blade++) {
+      // Leafy tuft: four flat leaves leaning out from the middle.
+      const tall = 0.24 + random() * 0.14;
+      for (let blade = 0; blade < 4; blade++) {
         parts.push(
           tint(
-            new THREE.ConeGeometry(0.035, tall, 4)
+            new THREE.ConeGeometry(0.06, tall, 5)
+              .scale(1, 1, 0.35)
               .translate(0, tall / 2, 0)
-              .rotateZ((blade - 1) * 0.38)
-              .rotateY(angle)
+              .rotateZ(0.3 + random() * 0.25)
+              .rotateY(angle + blade * (Math.PI / 2))
               .translate(x, 0, z),
-            0x49b96c,
+            blade % 2 === 0 ? 0x7fd66a : 0x9be07a,
           ),
         );
       }

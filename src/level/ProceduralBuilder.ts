@@ -18,7 +18,6 @@ import {
   adventureToWorld,
   type CourseVec,
 } from "@level/AdventureLayout";
-import { GrassEffect } from "@level/GrassEffect";
 import { createBush, createFlower, createRock, createTree, scatterProps } from "@level/ProceduralProps";
 import {
   getShowcaseBayTopY,
@@ -42,6 +41,7 @@ import {
   createPineTree,
   createRoundTree,
 } from "@level/style/gardenKit";
+import { createGrassPatch } from "@level/style/grass";
 import { createToyboxClouds } from "@level/style/ToyboxClouds";
 import { createToyboxIslands } from "@level/style/ToyboxIslands";
 import { applyBoxProjectedUVs, createToyMaterial, TOY_PALETTE } from "@level/style/toyStyle";
@@ -224,15 +224,6 @@ export class ProceduralBuilder {
     const obstacleMat = createToyMaterial(TOY_PALETTE.coral, { roughness: 0.36 });
     const kinematicPlatformMat = createToyMaterial(TOY_PALETTE.sunny, { roughness: 0.34 });
     const floatingPlatformMat = createToyMaterial(TOY_PALETTE.teal, { roughness: 0.36 });
-    const fallbackGrassMat = this.supportsAdvancedGpuEffects
-      ? null
-      : new THREE.MeshStandardMaterial({
-          color: 0x3f9651,
-          roughness: 0.92,
-          metalness: 0.0,
-          emissive: 0x112411,
-          emissiveIntensity: 0.1,
-        });
 
     // Station filter: when set, only build the target station + a minimal floor.
     const buildAll = this.stationFilterKey === null;
@@ -436,36 +427,20 @@ export class ProceduralBuilder {
       // Props are placed on the OUTER EDGES of the pedestal to avoid overlapping
       // station obstacles (steps, slopes, etc.) which occupy the center.
       if (buildAll && (stationColorIdx === 1 || stationColorIdx === 10 || stationColorIdx === 12)) {
-        // Grass only on outer edges — two side strips, not full center.
+        // Lawn along the two outer edges only, clear of the station's set pieces. The
+        // creature garden lays its own lawn over its whole floor.
         const edgeDepth = 3;
-        for (const side of [-1, 1]) {
-          const stripPosition = new THREE.Vector3(0, bayTopY + 0.01, z + side * (bayLength / 2 - edgeDepth / 2 - 0.5));
-          if (this.supportsAdvancedGpuEffects) {
-            const grass = new GrassEffect({
-              width: bayWidth - 6,
-              depth: edgeDepth,
-              bladeCount: 400,
-              bladeHeight: 0.35,
-              bladeWidth: 0.06,
-              position: stripPosition,
-              windSpeed: 1.2,
-              windStrength: 0.2,
-            });
-            this.scene.add(grass.mesh);
-            this.meshes.push(grass.mesh);
-          } else {
-            const grassStrip = new THREE.Mesh(
-              new THREE.BoxGeometry(bayWidth - 6, 0.08, edgeDepth),
-              fallbackGrassMat ?? undefined,
-            );
-            grassStrip.position.copy(stripPosition);
-            grassStrip.position.y = bayTopY + 0.04;
-            grassStrip.castShadow = false;
-            grassStrip.receiveShadow = true;
-            grassStrip.name = side < 0 ? "ShowcaseGrassStrip_Back" : "ShowcaseGrassStrip_Front";
-            this.scene.add(grassStrip);
-            this.meshes.push(grassStrip);
-          }
+        for (const side of stationColorIdx === 12 ? [] : [-1, 1]) {
+          const lawn = createGrassPatch({
+            width: bayWidth - 6,
+            depth: edgeDepth,
+            color: stationColor,
+            seed: 40 + i * 2 + side,
+            coverage: 0.85,
+          });
+          lawn.position.set(0, bayTopY, z + side * (bayLength / 2 - edgeDepth / 2 - 0.5));
+          this.scene.add(lawn);
+          this.meshes.push(lawn);
         }
 
         // Bushes along the LEFT and RIGHT edges only (high |X|), avoiding center obstacles.
@@ -1545,6 +1520,20 @@ export class ProceduralBuilder {
       if (platform.dressing === "plain") return;
       // A soft rim and a rock underneath turn the slab into a floating island.
       dress(createIslandRim(size.x, size.z, TOY_PALETTE[platform.color]), top);
+      // Green islands grow a lawn; the garden's comes with the creature bay laid on top of it.
+      if ((platform.color === "lime" || platform.color === "mint") && platform.name !== "Garden") {
+        const lawn = createGrassPatch({
+          width: size.x - 0.7,
+          depth: size.z - 0.7,
+          color: TOY_PALETTE[platform.color],
+          seed: 60 + index,
+          keepClear: ADVENTURE_TRAMPOLINES.filter(
+            (spot) =>
+              Math.abs(spot[0] - platform.top[0]) < size.x / 2 && Math.abs(spot[2] - platform.top[2]) < size.z / 2,
+          ).map((spot) => ({ x: spot[0] - platform.top[0], z: spot[2] - platform.top[2], radius: 1.15 })),
+        });
+        dress(lawn, top);
+      }
       dress(createIslandUnderside(size.x, size.z, 31 + index * 7), new THREE.Vector3(top.x, top.y - size.y, top.z));
     });
     await this.yieldProgress(0.8);
@@ -2585,7 +2574,12 @@ export class ProceduralBuilder {
     const platformY = bayTopY + 0.01; // sits just above the bay pedestal
     const surfaceY = platformY + platformThickness / 2;
 
-    const platformMat = createToyMaterial(0x7fd37a, { tiled: true, maxAnisotropy: this.maxAnisotropy, roughness: 0.6 });
+    const gardenColor = 0x7fd37a;
+    const platformMat = createToyMaterial(gardenColor, {
+      tiled: true,
+      maxAnisotropy: this.maxAnisotropy,
+      roughness: 0.6,
+    });
     const navPlatform = new THREE.Mesh(
       applyBoxProjectedUVs(new THREE.BoxGeometry(platformWidth, platformThickness, platformDepth), 1),
       platformMat,
@@ -2595,6 +2589,18 @@ export class ProceduralBuilder {
     navPlatform.name = "NavPlatform";
     this.scene.add(navPlatform);
     this.meshes.push(navPlatform);
+
+    // Meadows across the garden for the creatures to wander through.
+    const lawn = createGrassPatch({
+      width: platformWidth - 1,
+      depth: platformDepth - 1,
+      color: gardenColor,
+      seed: 23,
+      coverage: 0.62,
+    });
+    lawn.position.set(0, surfaceY, zStation);
+    this.scene.add(lawn);
+    this.meshes.push(lawn);
 
     // --- Obstacles (carved out of the navmesh): hedges, toy-block walls and mushrooms ---
     const hedgeMat = createToyMaterial(0x2fb36b, { roughness: 0.7 });

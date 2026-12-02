@@ -30,6 +30,7 @@ import {
   type MovingPlatformEntry,
   ProceduralBuilder,
 } from "./ProceduralBuilder";
+import { setGrassProfile } from "./style/grass";
 
 const _platformNextPos = new THREE.Vector3();
 const _platformEuler = new THREE.Euler();
@@ -363,6 +364,7 @@ export class LevelManager implements Disposable {
   /** Allows runtime quality changes to update shadow map budgets. */
   setGraphicsProfile(profile: GraphicsProfile): void {
     this.lighting.setGraphicsProfile(profile);
+    setGrassProfile(profile);
   }
 
   setShadowQualityTier(tier: ShadowQualityTier): void {

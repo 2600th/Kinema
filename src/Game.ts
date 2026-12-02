@@ -22,6 +22,7 @@ import { FOVPunch } from "@juice/FOVPunch";
 import { Hitstop } from "@juice/Hitstop";
 import type { LevelManager } from "@level/LevelManager";
 import type { ShowcaseStationKey } from "@level/ShowcaseLayout";
+import { setGrassPusher } from "@level/style/grass";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import { PortalSystem } from "@portals/PortalSystem";
 import type { RendererManager } from "@renderer/RendererManager";
@@ -560,6 +561,7 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
     }
     const lightingPos = this.playerController.renderPosition;
     this.levelManager.updateLighting(lightingPos);
+    setGrassPusher(lightingPos.x, this.playerController.groundPosition.y, lightingPos.z);
     this.levelManager.update(dt, alpha);
     // Always update vehicles (active + parked) so parked drone/vehicles visually follow physics.
     this.vehicleManager.update(dt, alpha);
