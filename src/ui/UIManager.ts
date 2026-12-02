@@ -82,6 +82,14 @@ export class UIManager implements Disposable {
     );
 
     this.unsubscribers.push(
+      this.eventBus.on("interaction:pickUp", () => this.hud.setAiming(true)),
+      this.eventBus.on("interaction:throw", () => this.hud.setAiming(false)),
+      this.eventBus.on("interaction:drop", () => this.hud.setAiming(false)),
+      this.eventBus.on("player:respawned", () => this.hud.setAiming(false)),
+      this.eventBus.on("level:unloaded", () => this.hud.setAiming(false)),
+    );
+
+    this.unsubscribers.push(
       this.eventBus.on("interaction:holdProgress", (payload) => {
         if (!payload) {
           this.hud.setHoldProgress(null);

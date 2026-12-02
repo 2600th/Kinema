@@ -92,6 +92,11 @@ export class HUD implements Disposable {
     this.prompt.classList.remove("is-visible");
   }
 
+  /** The crosshair is a throwing aid: it shows only while the hero carries something. */
+  setAiming(aiming: boolean): void {
+    this.crosshair.classList.toggle("is-visible", aiming);
+  }
+
   setHoldProgress(progress: number | null): void {
     if (progress === null) {
       if (this.holdWrap.classList.contains("is-complete")) {
