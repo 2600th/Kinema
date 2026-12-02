@@ -1,9 +1,11 @@
 import { COLLISION_GROUP_VEHICLE, DEFAULT_PLAYER_CONFIG, VEHICLE_DOMINANCE_GROUP } from "@core/constants";
 import type { InputState, SpawnPointData } from "@core/types";
 import RAPIER from "@dimforge/rapier3d";
+import { createToyMaterial, TOY_PALETTE } from "@level/style/toyStyle";
 import { toRapierQuat } from "@physics/PhysicsHelpers";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { VehicleController, VehicleDriftState, VehicleHandlingFeelState } from "./VehicleController";
 
 const _quat = new THREE.Quaternion();
@@ -1757,45 +1759,61 @@ export class CarController implements VehicleController {
   }
 
   private createCarMesh(): THREE.Object3D {
+    // Toy go-kart look: rounded coral body, white cabin with a dark glass band, round lamps.
     const group = new THREE.Group();
+    const bodyY = this.rideGeometry.bodyVisualCenterY;
 
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x5a6878, metalness: 0.5, roughness: 0.35 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.4, 4.0), bodyMat);
-    body.position.y = this.rideGeometry.bodyVisualCenterY;
+    const bodyMat = createToyMaterial(TOY_PALETTE.coral, { roughness: 0.3 });
+    const trimMat = createToyMaterial(TOY_PALETTE.white, { roughness: 0.38 });
+    const body = new THREE.Mesh(new RoundedBoxGeometry(2.2, 0.5, 4.0, 4, 0.2), bodyMat);
+    body.position.y = bodyY;
     body.castShadow = true;
     body.receiveShadow = true;
     group.add(body);
 
+    // Chunky bumpers front and back.
+    const bumperGeometry = new RoundedBoxGeometry(2.3, 0.22, 0.28, 3, 0.1);
+    for (const end of [-1, 1]) {
+      const bumper = new THREE.Mesh(bumperGeometry, trimMat);
+      bumper.position.set(0, bodyY - 0.12, end * 2.02);
+      bumper.castShadow = true;
+      group.add(bumper);
+    }
+
     const cabin = new THREE.Group();
-    const cabinMat = new THREE.MeshStandardMaterial({ color: 0x4a5568, metalness: 0.35, roughness: 0.45 });
-    const cabinBox = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.5, 2.0), cabinMat);
+    const cabinBox = new THREE.Mesh(new RoundedBoxGeometry(1.76, 0.56, 1.9, 4, 0.22), trimMat);
     cabinBox.position.set(0, this.rideGeometry.cabinVisualCenterY, 0.2);
     cabinBox.castShadow = true;
     cabin.add(cabinBox);
+    const glassMat = createToyMaterial(0x2b5a7a, { roughness: 0.06, emissive: 0x3aa8d8, emissiveIntensity: 0.18 });
+    const glassBand = new THREE.Mesh(new RoundedBoxGeometry(1.8, 0.28, 1.72, 3, 0.12), glassMat);
+    glassBand.position.set(0, this.rideGeometry.cabinVisualCenterY + 0.04, 0.2);
+    cabin.add(glassBand);
     group.add(cabin);
     this.cabinMesh = cabin;
 
+    const lampGeometry = new THREE.CylinderGeometry(0.16, 0.16, 0.08, 20).rotateX(Math.PI / 2);
     const headlightMat = new THREE.MeshStandardMaterial({
       color: 0xfff5e8,
-      emissive: 0xffe8cc,
-      emissiveIntensity: 3.0,
+      emissive: 0xffe8a8,
+      emissiveIntensity: 2.4,
       roughness: 0.2,
     });
-    for (const side of [-0.7, 0.7]) {
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.15, 0.08), headlightMat);
-      hl.position.set(side, this.rideGeometry.bodyVisualCenterY + 0.05, -2.04);
+    for (const side of [-0.68, 0.68]) {
+      const hl = new THREE.Mesh(lampGeometry, headlightMat);
+      hl.position.set(side, bodyY + 0.06, -2.02);
       group.add(hl);
     }
 
     const taillightMat = new THREE.MeshStandardMaterial({
-      color: 0xcc2222,
-      emissive: 0xcc2222,
+      color: 0xff3b4a,
+      emissive: 0xff3b4a,
       emissiveIntensity: 1.5,
       roughness: 0.2,
     });
-    for (const side of [-0.7, 0.7]) {
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.15, 0.08), taillightMat);
-      tl.position.set(side, this.rideGeometry.bodyVisualCenterY + 0.05, 2.04);
+    for (const side of [-0.68, 0.68]) {
+      const tl = new THREE.Mesh(lampGeometry, taillightMat);
+      tl.position.set(side, bodyY + 0.06, 2.02);
       group.add(tl);
       this.taillightMeshes.push(tl);
     }
@@ -1810,8 +1828,8 @@ export class CarController implements VehicleController {
     );
     rimGeom.rotateZ(Math.PI / 2);
 
-    const tireMat = new THREE.MeshStandardMaterial({ color: 0x111111, metalness: 0.2, roughness: 0.9 });
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.8, roughness: 0.15 });
+    const tireMat = createToyMaterial(TOY_PALETTE.charcoal, { roughness: 0.7 });
+    const rimMat = createToyMaterial(TOY_PALETTE.sunny, { roughness: 0.28 });
 
     this.wheelVisualBaseCenters.forEach((baseCenter, i) => {
       const spinGroup = new THREE.Group();

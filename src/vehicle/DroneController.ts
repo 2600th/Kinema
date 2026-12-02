@@ -1,6 +1,7 @@
 import { COLLISION_GROUP_VEHICLE, VEHICLE_DOMINANCE_GROUP } from "@core/constants";
 import type { InputState, SpawnPointData } from "@core/types";
 import RAPIER from "@dimforge/rapier3d";
+import { createToyMaterial, TOY_PALETTE } from "@level/style/toyStyle";
 import { toRapierQuat } from "@physics/PhysicsHelpers";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import * as THREE from "three";
@@ -364,27 +365,29 @@ export class DroneController implements VehicleController {
   private createDroneMesh(): THREE.Object3D {
     const group = new THREE.Group();
 
-    // Main chassis (sleek sci-fi look)
-    const chassisMat = new THREE.MeshStandardMaterial({ color: 0x2a3040, metalness: 0.8, roughness: 0.2 });
-    const chassis = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.55, 0.24, 6), chassisMat);
+    // Toy quadcopter: white shell, coral arms, sunny motor caps, frosted aqua rotor discs.
+    const chassisMat = createToyMaterial(TOY_PALETTE.white, { roughness: 0.32 });
+    const motorMat = createToyMaterial(TOY_PALETTE.sunny, { roughness: 0.3 });
+    const chassis = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.56, 0.26, 24), chassisMat);
     chassis.castShadow = true;
     chassis.receiveShadow = true;
     group.add(chassis);
 
     // Glowing core
-    const coreMat = new THREE.MeshStandardMaterial({ color: 0x00ffff, emissive: 0x00ffff, emissiveIntensity: 3.0 });
+    const coreMat = new THREE.MeshStandardMaterial({ color: 0x9ff3ff, emissive: 0x2ed3e6, emissiveIntensity: 1.6 });
     const core = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 16), coreMat);
     core.position.y = 0.1;
     group.add(core);
 
     // Arms and rotors
-    const armMat = new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.7, roughness: 0.4 });
+    const armMat = createToyMaterial(TOY_PALETTE.coral, { roughness: 0.34 });
     const rotorMat = new THREE.MeshStandardMaterial({
-      color: 0x777777,
-      metalness: 0.5,
-      roughness: 0.3,
+      color: 0xbff4ff,
+      metalness: 0,
+      roughness: 0.25,
       transparent: true,
-      opacity: 0.7,
+      opacity: 0.55,
+      depthWrite: false,
     });
 
     const armOffsets = [
@@ -396,23 +399,22 @@ export class DroneController implements VehicleController {
 
     armOffsets.forEach((pos) => {
       // connecting arm
-      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, pos.length(), 6), armMat);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, pos.length(), 10), armMat);
       arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pos.clone().normalize());
       arm.position.copy(pos).multiplyScalar(0.5);
       arm.castShadow = true;
       group.add(arm);
 
       // motor housing
-      const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.18, 8), chassisMat);
+      const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.18, 16), motorMat);
       motor.position.copy(pos);
       motor.castShadow = true;
       group.add(motor);
 
       // rotor blades (thin cylinder, spun in update)
-      const rotor = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.02, 12), rotorMat);
+      const rotor = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.02, 24), rotorMat);
       rotor.position.copy(pos);
       rotor.position.y += 0.1;
-      rotor.castShadow = true;
       group.add(rotor);
       this.rotorMeshes.push(rotor);
     });
