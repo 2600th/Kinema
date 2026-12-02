@@ -2,8 +2,35 @@
   "name": "kinema",
   "version": "0.1.0",
   "private": true,
+  "description": "Browser-native third-person platformer framework: Three.js WebGPU, Rapier physics, navmesh creatures, live portals, game-feel juice and an in-browser level editor.",
+  "keywords": [
+    "threejs",
+    "webgpu",
+    "rapier",
+    "game",
+    "platformer",
+    "third-person",
+    "character-controller",
+    "navmesh",
+    "portals",
+    "level-editor",
+    "typescript",
+    "vite"
+  ],
+  "homepage": "https://github.com/2600th/Kinema#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/2600th/Kinema.git"
+  },
+  "bugs": {
+    "url": "https://github.com/2600th/Kinema/issues"
+  },
   "license": "MIT",
+  "author": "Pranshul Chandhok",
   "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",

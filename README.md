@@ -1,63 +1,69 @@
 # Kinema
 
-Kinema is a browser-native third-person gameplay lab built with TypeScript, Three.js, Rapier, Tone.js, and Vite. It combines a WebGPU-first runtime, a compatibility WebGL path, and an in-browser level editor so developers can prototype mechanics, iterate on content, and validate rendering behavior in one codebase.
+Kinema is a browser-native third-person platformer framework built with TypeScript, Three.js (WebGPU), Rapier, navcat, Tone.js, and Vite. It ships a toy-box sandbox that shows every system working together: creatures that path-find and can be stomped, warp rings with live portal views, bounce pads, vehicles, and physics toys. An in-browser level editor is included. Play it first, then take the pieces you need for your own game.
 
 **Why this repo is worth opening:**
 
-- Prototype movement, interaction, hazards, vehicles, and collectibles in a real browser runtime.
-- Build and play-test levels in the same app instead of maintaining separate editor tooling.
-- Debug both modern rendering paths and Safari-friendly compatibility behavior.
-- Back changes with unit tests, browser tests, linting, and a production build.
+- A tuned floating-capsule controller with coyote time, jump buffering, apex hang, double jump, ladders, ropes, and grab/carry/throw.
+- Game feel out of the box: hitstop, FOV punch, camera trauma, squash and stretch, particles, procedural SFX, and an adaptive music score.
+- Runs across devices: graphics profile picked on first run, dynamic resolution, WebGL fallback, touch and gamepad input.
+- Modular runtime systems talk over a typed event bus, backed by unit tests, browser tests, linting, and a production build.
 
-![Kinema main menu](docs/readme/main-menu.png)
-
-![Kinema use cases](docs/readme/use-cases.png)
+![Kinema main menu](docs/readme/main-menu.webp)
 
 ## In-Game Snapshots
 
-| Target Arena | VFX Showcase |
+| Creature Garden | Warp Rings |
 |---|---|
-| ![Kinema target arena station](docs/readme/station-target-arena.png) | ![Kinema VFX showcase station](docs/readme/station-vfx-showcase.png) |
-| Color-coded challenge bay with collectible routing, target stacks, and arena-style readability. | Showcase bay highlighting the project's stylized effects language and feature-station presentation. |
+| ![Creature Garden station](docs/readme/station-creature-garden.webp) | ![Warp Rings station](docs/readme/station-warp-rings.webp) |
+| Critters wander and flee on a navmesh, chompers patrol and chase. Stomp a chomper to flatten it, or bounce off the mushroom caps. | Paired rings render a live view of the other side. Walk, fall, or get launched through and your momentum carries over. |
+
+![Showcase corridor overview](docs/readme/showcase-overview.webp)
 
 ## Use Kinema when you want to...
 
 | Goal | Kinema gives you |
 |---|---|
-| Prototype a third-person controller | Character movement, jumping, crouching, ladders, ropes, camera follow, and interaction-ready physics |
-| Build browser-based gameplay systems | Runtime systems for checkpoints, hazards, collectibles, prompts, debug tooling, and more |
-| Explore rendering and graphics tradeoffs | WebGPU-first rendering, WebGL fallback, graphics profiles, post-processing, HDR environments, and debug controls |
-| Create or test level-editing workflows | An in-browser editor with brushes, gizmos, hierarchy, inspector, undo/redo, GLB import, and play-test mode |
-| Validate real-world compatibility | Keyboard and mouse, gamepad, mobile touch controls, and Safari/Apple compatibility coverage |
-| Study a modular game architecture | Clear domains for gameplay, rendering, input, editor, systems, UI, and tests |
+| Prototype a third-person platformer | Movement, jumping, crouching, ladders, ropes, camera follow, and interaction-ready physics |
+| Add enemies and ambient life | Navmesh crowds with wander, flee, patrol, and chase behaviours, stomps, and contact damage |
+| Make it feel good | Hitstop, FOV punch, camera trauma, squash and stretch, particle bursts, drop shadows, and audio feedback |
+| Ship to many devices | Auto graphics profile, dynamic resolution, WebGPU with a WebGL fallback, touch and gamepad controls |
+| Build and test levels | An in-browser editor with brushes, gizmos, hierarchy, inspector, undo/redo, GLB import, and play-test mode |
+| Study a modular game architecture | Runtime systems, a typed event bus, and clear domains for gameplay, rendering, input, audio, editor, and UI |
 
 ## What You Can Explore In 5 Minutes
 
-1. Run the app locally and open the procedural showcase corridor.
-2. Jump directly to a feature station such as vehicles or VFX with a query param.
-3. Open the editor with `F1`, place geometry, and play-test with `Ctrl+P` or `Cmd+P`.
-4. Flip to the compatibility path with `?forceWebGL=1` and compare behavior.
+1. Run the app and click `Play` to walk the full showcase corridor.
+2. Open `Levels` and pick any card under **Feature demos** to load a single station.
+3. In the Creature Garden, stomp a chomper, then press `T` to send a critter somewhere and `N` to see the navmesh.
+4. In Warp Rings, walk through a doorway ring, drop into the floor ring, or stand in front of the cannon.
+5. Press `F1` to open the editor, place geometry, and play-test with `Ctrl+P` or `Cmd+P`.
 
 ```mermaid
 flowchart LR
   A["npm ci"] --> B["npm run dev"]
   B --> C["Open the main menu"]
-  C --> D["Play the showcase"]
-  C --> E["Create a level"]
-  E --> F["Place brushes or import GLBs"]
-  F --> G["Play-test with Ctrl/Cmd + P"]
-  D --> H["Jump to a station or review spawn"]
+  C --> D["Play the full showcase"]
+  C --> E["Levels: pick a feature demo"]
+  C --> F["Create a level"]
+  F --> G["Place brushes or import GLBs"]
+  G --> H["Play-test with Ctrl/Cmd + P"]
 ```
 
 ## Core Highlights
 
 | Area | Highlights |
 |---|---|
-| Gameplay | Character controller, checkpoints, hazards, collectibles, doors, ropes, and grab/carry/throw interactions |
-| Vehicles | Driveable car and hover drone |
-| World | Procedural showcase corridor with 14 feature stations |
+| Character | Dynamic floating-capsule controller with coyote time, jump buffering, apex hang, double jump, crouch, ladders, ropes, and grab/carry/throw |
+| Creatures and AI | navcat navmesh crowds; critters wander and flee, chompers patrol, chase, and can be stomped flat |
+| Portals | Warp ring pairs with off-axis live portal views, momentum-preserving transfer, a floor and ceiling loop, and a ball cannon |
+| Toys | Data-driven bounce pads (`userData.bouncePad`), springy mushrooms, a trampoline, boost pads, and moving platforms |
+| Vehicles | Driveable toy car and hover drone |
+| World | Procedural showcase corridor with 14 feature stations, floating toy-box islands, and clouds |
+| Juice | Particle pools, hitstop, FOV punch, camera trauma, squash and stretch, and a blob drop shadow |
+| Audio | Procedural Tone.js SFX and a layered music score that follows gameplay intensity |
+| Rendering | WebGPU-first with WebGL fallback, three graphics profiles, dynamic resolution, GTAO, SSR, bloom, SMAA/FXAA, LUT grading, and HDR environments |
 | Editor | Brush placement, GLB import, transform gizmo, undo/redo, save/load, and play-test mode |
-| Rendering | WebGPU-first renderer, WebGL fallback, graphics profiles, post-processing, HDR environments |
 | Input | Keyboard and mouse, gamepad, and mobile touch controls |
 | Tooling | Vitest unit tests, Playwright browser tests, and Biome linting |
 
@@ -65,7 +71,7 @@ flowchart LR
 
 ### Requirements
 
-- Node.js 20+
+- Node.js 20.19+ or 22.12+
 - npm 10+
 - A modern browser. Chrome or Edge is best for the full WebGPU path. Safari and Apple mobile browsers automatically use the compatibility renderer.
 
@@ -76,15 +82,29 @@ npm ci
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173`.
+Open `http://localhost:5173`.
 
 ### First run checklist
 
-1. Click `Play` to load the procedural showcase.
+1. Click `Play` to load the procedural showcase, or `Levels` to pick one feature demo.
 2. Click the canvas to engage pointer lock and audio.
 3. Press `F1` to open the editor.
 4. Press `Ctrl+P` or `Cmd+P` in the editor to play-test.
 5. Press `` ` `` to open the debug panel.
+
+## Build On Kinema
+
+Most gameplay lives in runtime systems: classes that implement `RuntimeSystem` (`src/core/RuntimeSystem.ts`) and are registered in `src/Game.ts`. Each system gets level setup and teardown hooks plus fixed-step and per-frame updates, and talks to the rest of the game through the typed `EventBus` (`src/core/types.ts` lists every event).
+
+| To add... | Start from |
+|---|---|
+| A new mechanic or feature system | Implement `RuntimeSystem`, register it in `Game.ts`, emit or subscribe to events |
+| A bouncy surface | Set `userData.bouncePad = { strength, radius }` on any mesh; `BouncePadSystem` finds it |
+| Enemies or critters | `src/creatures/` (procedural rigs, pure brain functions, navcat crowd in `CreatureSystem`) |
+| Portals | `src/portals/` (`portalMath.ts` for transforms, `PortalView.ts` for the off-axis camera) |
+| Feedback and feel | `src/juice/` (particles, hitstop, FOV punch, squash and stretch) and `FeedbackPlayer` |
+| Sounds or music | `src/audio/SFXEngine.ts` and the data-only score in `src/audio/musicScore.ts` |
+| A showcase station | `src/level/ShowcaseLayout.ts` and `src/level/ProceduralBuilder.ts` |
 
 ## Developer Workflow
 
@@ -99,6 +119,7 @@ Open `http://127.0.0.1:5173`.
 | `npm run test:watch` | Run Vitest in watch mode |
 | `npm run lint` | Run Biome checks on `src/` |
 | `npm run lint:fix` | Apply Biome fixes on `src/` |
+| `npm run assets:models` | Rebuild the character GLB from the source animation packs |
 | `npx playwright test` | Run Playwright browser coverage from `tests/` |
 
 Install the Playwright browser once with:
@@ -114,15 +135,17 @@ Append these to your local dev URL when you want a faster repro:
 | Path | Use it for |
 |---|---|
 | `/` | Normal startup through the main menu |
-| `/?station=vehicles` | Jump straight into one showcase station |
-| `/?station=vfx` | Isolate rendering and particle-heavy content |
-| `/?spawn=overviewMid` | Load the procedural showcase from a review spawn |
+| `/?station=navigation` | Jump straight into one station (here, the Creature Garden) |
+| `/?station=portals` | Warp Rings |
+| `/?spawn=overviewMid` | Load the full showcase from a review spawn |
 | `/?forceWebGL=1` | Force the compatibility renderer |
 | `/?experimentalRenderer=1` | Opt Safari into the experimental renderer for debugging |
 
+Station keys: `steps`, `slopes`, `movement`, `doubleJump`, `grab`, `throw`, `door`, `vehicles`, `platformsMoving`, `platformsPhysics`, `materials`, `vfx`, `navigation`, `portals`.
+
 ### Dev-only debug surface
 
-In dev builds, `window.__KINEMA__` exposes helpers used by tests and debugging flows, including player state, teleports, vehicle inspection, graphics profile toggles, and input simulation helpers.
+In dev builds, `window.__KINEMA__` exposes helpers used by tests and debugging flows, including player state, teleports, vehicle inspection, creature and portal state, graphics profile toggles, and input simulation helpers.
 
 ## Architecture
 
@@ -133,10 +156,13 @@ flowchart TD
   C --> D["Runtime systems"]
   C --> E["LevelManager"]
   C --> F["UI and menu flow"]
+  D --> D1["Creatures, portals, bounce pads"]
+  D --> D2["Health, checkpoints, collectibles, hazards"]
+  D --> D3["Particles, audio, debug"]
   E --> G["Procedural showcase"]
-  E --> H["Direct station loads"]
+  E --> H["Single-station loads"]
   E --> I["Saved and editor levels"]
-  F --> J["Main menu, settings, help"]
+  F --> J["Main menu, level select, settings, help"]
   F --> K["Lazy-loaded editor"]
 ```
 
@@ -145,31 +171,25 @@ flowchart TD
 | Path | Responsibility |
 |---|---|
 | `src/core/` | Shared types, constants, event bus, settings, and the fixed-step game loop |
-| `src/character/` | Player controller, locomotion modes, and FSM states |
-| `src/interaction/` | Focus detection and interactables such as doors, ropes, vehicles, and throwable objects |
+| `src/physics/` | Rapier world setup and physics helpers |
+| `src/character/` | Player controller, motor, FSM states, and animation |
+| `src/camera/` | Orbit follow camera with spring arm and collision |
+| `src/creatures/` | Creature rigs, behaviour logic, and the navmesh crowd system |
+| `src/portals/` | Portal math, off-axis portal cameras, and the warp ring system |
+| `src/navigation/` | Navmesh generation and the debug overlay |
+| `src/interaction/` | Focus detection and interactables such as doors, ropes, beacons, and throwables |
 | `src/vehicle/` | Car and drone controllers plus vehicle orchestration |
-| `src/level/` | Procedural showcase layout, level loading, lighting, checkpoints, and asset loading |
+| `src/level/` | Showcase layout, procedural builder, level loading, lighting, and asset loading |
+| `src/juice/` | Particles, hitstop, FOV punch, screen shake, squash and stretch, drop shadow |
+| `src/audio/` | Procedural SFX, the adaptive music engine, and its score |
+| `src/renderer/` | Renderer bootstrapping, graphics profiles, dynamic resolution, post-processing |
 | `src/editor/` | In-browser level editor, brushes, tools, panels, and serialization |
-| `src/renderer/` | Renderer bootstrapping, profiles, post-processing, and compatibility behavior |
-| `src/ui/` | HUD, loading states, menus, and debug panel |
+| `src/ui/` | HUD, loading screen, menus, and debug panel |
 | `src/systems/` | Runtime feature systems registered by `src/Game.ts` |
-| `public/assets/` | Models, HDR environments, LUTs, sprites, and other static assets |
+| `public/assets/` | Models, HDR environments, sprites, and other static assets |
 | `tests/` | Playwright browser coverage and screenshot-oriented verification |
 
-Path aliases are configured in `tsconfig.json` and `vite.config.ts` for `@core`, `@character`, `@level`, `@renderer`, `@editor`, and the other top-level domains under `src/`.
-
-## Contribution Entry Points
-
-| If you want to change... | Start here |
-|---|---|
-| Movement tuning or physics feel | `src/core/constants.ts`, `src/character/`, and `src/physics/` |
-| Procedural showcase layout | `src/level/ShowcaseLayout.ts` and `src/level/ProceduralBuilder.ts` |
-| Runtime feature systems | `src/systems/` and registration in `src/Game.ts` |
-| Rendering or post-processing | `src/renderer/` |
-| Editor behavior or tools | `src/editor/` and `src/editor/tools/` |
-| UI, menus, and HUD | `src/ui/` |
-| Interactables | `src/interaction/interactables/` |
-| Vehicles | `src/vehicle/` |
+Path aliases such as `@core`, `@character`, `@creatures`, `@portals`, and `@renderer` are configured in `tsconfig.json` and `vite.config.ts` for every top-level domain under `src/`.
 
 ## Testing And Verification
 
@@ -186,7 +206,7 @@ Notes:
 
 - Playwright auto-starts the Vite dev server through `playwright.config.ts`.
 - Unit tests live beside source files as `*.test.ts`.
-- Browser coverage in `tests/` is especially useful for procedural loads, controls, mobile layouts, and rendering regressions.
+- Browser coverage in `tests/` covers procedural loads, creatures, portals, graphics profiles, controls, mobile layouts, and rendering regressions.
 
 ## Essential Controls
 
@@ -194,7 +214,7 @@ Notes:
 |---|---|
 | `W A S D` | Move |
 | Mouse | Look |
-| `Space` | Jump |
+| `Space` | Jump (press again in the air to double jump) |
 | `Shift` | Sprint or vehicle boost |
 | `F` | Interact, grab, or enter/exit vehicles |
 | `C` / `Left Ctrl` | Crouch or handbrake |
@@ -204,19 +224,28 @@ Notes:
 
 Use the in-app `Help` menu for the full control reference, including rope, vehicle, gamepad, and mobile touch mappings.
 
-## Compatibility Notes
+## Compatibility And Performance Notes
 
 - Kinema is WebGPU-first, with a compatibility WebGL path for browsers that need it.
 - Safari and Apple mobile browsers default to the compatibility renderer because that path is more reliable today.
+- On first run the graphics profile is picked from device hints (mobile, CPU cores, memory). Players can change it in Settings.
+- Dynamic resolution lowers the render scale when frames run long and raises it again when there is headroom. It can be turned off in Settings.
+- Live portal views need the WebGPU renderer on the balanced or cinematic profile; elsewhere the rings show an animated swirl.
 - Imported GLBs are session-local unless you add them under `public/assets/models/`.
 - The editor is desktop-first; mobile support is focused on gameplay and validation rather than full editing workflows.
 
+## Deploying
+
+`npm run build` produces a static site in `dist/` that any static host can serve. Vercel Web Analytics is included only when the build runs on Vercel (the build sets `VERCEL=1`); other builds ship without it.
+
 ## Credits
 
-- Universal Animation Library and Universal Animation Library 2 animation packs by @Quaternius (CC0 1.0), downloaded from itch.io
+- Universal Animation Library and Universal Animation Library 2 animation packs by Quaternius (CC0 1.0)
+- HDR environments from Poly Haven (CC0)
 - Cloud lightning model by Kyyy_24 (CC BY 4.0)
 - Smoke particle textures by Kenney (CC0)
-- Fire shader inspiration from Shadertoy "Night Campfire" by Maurogik
+- Fredoka and Nunito typefaces (SIL Open Font License 1.1), packaged by Fontsource
+- Fire effect inspired by the Shadertoy "Night Campfire" by Maurogik
 
 ## License
 
