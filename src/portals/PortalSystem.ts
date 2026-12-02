@@ -125,6 +125,12 @@ function ellipseTube(halfWidth: number, halfHeight: number, radius: number): THR
   return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, true), 120, radius, 12, true);
 }
 
+function flipV(geometry: THREE.BufferGeometry): void {
+  const uv = geometry.getAttribute("uv");
+  for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
+  uv.needsUpdate = true;
+}
+
 /**
  * Physics portals ("warp rings"). Anything that passes through the front of one ring comes out
  * of the front of its partner with its velocity carried across, so momentum is conserved:
@@ -326,6 +332,9 @@ export class PortalSystem implements RuntimeSystem {
     if (target) {
       target.texture.colorSpace = THREE.SRGBColorSpace;
       surface.material.map = target.texture;
+      // WebGPURenderer render targets use a top-left origin on both backends, while mesh UVs
+      // run bottom-up: flip V so the live view is not upside down.
+      flipV(surface.geometry);
     }
 
     return {
