@@ -451,6 +451,17 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
       this.testInputFrames--;
       if (this.testInputFrames <= 0) {
         this.testInputOverride = null;
+      } else if (fresh.jumpPressed || fresh.crouchPressed || fresh.interactPressed || fresh.primaryPressed) {
+        // A press is an edge: it fires once, as a key does, however long the override is held.
+        // Left set, it fired again on every later frame and on every extra physics step of a
+        // slow one, turning one simulated jump into a ground jump and an air jump.
+        this.testInputOverride = {
+          ...fresh,
+          jumpPressed: false,
+          crouchPressed: false,
+          interactPressed: false,
+          primaryPressed: false,
+        };
       }
     } else {
       const fresh = this.inputManager.poll();

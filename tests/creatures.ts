@@ -61,12 +61,14 @@ test.describe("Creature garden", () => {
       (p) => (window as any).__KINEMA__.forcePlayerPosition({ x: p.x, y: p.y + 2.6, z: p.z }),
       chomper.position,
     );
+    // Under a second of game time; the software renderer the suite runs on plays it several
+    // times slower, so the budgets are wall-clock generous.
     await page.waitForFunction(
       () => (window as any).__KINEMA__.listCreatures().some((c: CreatureEntry) => c.mode === "squashed"),
       undefined,
-      { timeout: 5_000 },
+      { timeout: 30_000 },
     );
-    const bounced = await page.evaluate(() => (window as any).__KINEMA__.waitFor("p.vy > 3", 2_000));
+    const bounced = await page.evaluate(() => (window as any).__KINEMA__.waitFor("p.vy > 3", 10_000));
     expect(bounced).toBe(true);
     const health = (await page.evaluate(() => (window as any).__KINEMA__.getHealth())) as HealthState;
     expect(health.current).toBe(health.max);
@@ -79,7 +81,7 @@ test.describe("Creature garden", () => {
       (p) => (window as any).__KINEMA__.forcePlayerPosition({ x: p.x, y: p.y + 3, z: p.z }),
       cap.position,
     );
-    const launched = await page.evaluate(() => (window as any).__KINEMA__.waitFor("p.vy > 8", 4_000));
+    const launched = await page.evaluate(() => (window as any).__KINEMA__.waitFor("p.vy > 8", 20_000));
     expect(launched).toBe(true);
   });
 
