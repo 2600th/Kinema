@@ -475,6 +475,17 @@
   color: var(--ui-ink);
 }
 
+.menu-field-value {
+  margin-left: auto;
+  padding: 2px 10px;
+  border-radius: var(--ui-radius-pill);
+  background: rgba(46, 211, 230, 0.14);
+  color: var(--ui-aqua-deep);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
 .menu-field input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;
@@ -756,9 +767,10 @@
   margin-bottom: 4px;
 }
 
+/* A fixed key column keeps the keycaps of every section on one shared edge. */
 .help-bindings-grid {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: 8.5rem 1fr;
   gap: 8px 16px;
   align-items: center;
 }
@@ -786,6 +798,50 @@
   font-weight: 600;
   line-height: 1.5;
   text-align: center;
+  color: var(--ui-ink);
+}
+
+.help-touch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--help-touch-face, var(--ui-surface));
+  box-shadow: 0 3px 0 var(--help-touch-deep, rgba(28, 39, 72, 0.14));
+  color: #fff;
+}
+
+.help-touch-btn svg {
+  width: 55%;
+  height: 55%;
+}
+
+.help-touch-btn--coral {
+  --help-touch-face: var(--ui-coral);
+  --help-touch-deep: var(--ui-coral-deep);
+}
+
+.help-touch-btn--aqua {
+  --help-touch-face: var(--ui-aqua);
+  --help-touch-deep: var(--ui-aqua-deep);
+}
+
+.help-touch-btn--sunny {
+  --help-touch-face: var(--ui-sunny);
+  --help-touch-deep: var(--ui-sunny-deep);
+}
+
+.help-touch-btn--mint {
+  --help-touch-face: var(--ui-mint);
+  --help-touch-deep: #1fa877;
+}
+
+.help-touch-btn--plain {
+  box-shadow:
+    inset 0 0 0 2px var(--ui-line),
+    0 3px 0 rgba(28, 39, 72, 0.14);
   color: var(--ui-ink);
 }
 
@@ -846,6 +902,7 @@
   }
 
   .help-bindings-grid {
+    grid-template-columns: 7rem 1fr;
     gap: 6px 10px;
   }
 }
@@ -943,6 +1000,58 @@
     grid-column: 1;
     grid-row: 6;
     margin-top: 0;
+  }
+
+  /* Short screens: slimmer chrome, and settings fields flow in two columns across the width. */
+  .menu-screen:not(.menu-screen-hero) > .menu-title {
+    margin-bottom: 10px;
+    font-size: 26px;
+  }
+
+  .menu-tabs {
+    margin-bottom: 10px;
+    padding: 4px;
+  }
+
+  .menu-tab {
+    min-height: 34px;
+    padding: 4px 10px;
+  }
+
+  .settings-menu {
+    width: min(760px, calc(100dvw - var(--menu-overlay-padding) * 2));
+  }
+
+  .settings-menu .menu-section.active {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 28px;
+    align-content: start;
+    max-height: calc(100dvh - 200px);
+  }
+
+  .settings-menu .menu-section-header {
+    grid-column: 1 / -1;
+  }
+
+  .settings-menu .menu-field {
+    margin: 8px 0;
+  }
+
+  .help-menu {
+    width: min(760px, calc(100dvw - var(--menu-overlay-padding) * 2));
+  }
+
+  .help-content {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 28px;
+    align-content: start;
+    max-height: calc(100dvh - 170px);
+  }
+
+  .help-bindings-grid {
+    grid-template-columns: 6.5rem 1fr;
   }
 }
 

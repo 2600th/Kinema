@@ -1,7 +1,13 @@
 import type { AudioController } from "@audio/AudioManager";
 import type { OrbitFollowCamera } from "@camera/OrbitFollowCamera";
 import type { EventBus } from "@core/EventBus";
-import type { AntiAliasingMode, GraphicsProfile, ShadowQualityTier, UserSettingsStore } from "@core/UserSettings";
+import {
+  type AntiAliasingMode,
+  DEFAULT_USER_SETTINGS,
+  type GraphicsProfile,
+  type ShadowQualityTier,
+  type UserSettingsStore,
+} from "@core/UserSettings";
 import type { InputManager } from "@input/InputManager";
 import type { RendererManager } from "@renderer/RendererManager";
 
@@ -15,6 +21,16 @@ interface SettingsMenuOptions {
   onBack: () => void;
 }
 
+/** Readable slider readouts: players think in percent and degrees, not raw tuning numbers. */
+const percent = (value: number): string => `${Math.round(value * 100)}%`;
+const degrees = (value: number): string => `${Math.round(value)}°`;
+const oneDecimal = (value: number): string => value.toFixed(1);
+/** Sensitivity relative to the shipped default, which reads as 1.0×. */
+const sensitivity = (value: number): string => `${(value / DEFAULT_USER_SETTINGS.mouseSensitivity).toFixed(1)}×`;
+
+const OPTION_LABELS: Record<string, string> = { smaa: "SMAA", fxaa: "FXAA", none: "Off" };
+const optionLabel = (value: string): string => OPTION_LABELS[value] ?? value.charAt(0).toUpperCase() + value.slice(1);
+
 export class SettingsMenu {
   readonly id = "settings";
   readonly root: HTMLDivElement;
@@ -22,10 +38,11 @@ export class SettingsMenu {
   private controlsSection: HTMLDivElement;
   private graphicsSection: HTMLDivElement;
   private audioSection: HTMLDivElement;
+  private touchToggle: HTMLInputElement | null = null;
 
   constructor(private options: SettingsMenuOptions) {
     this.root = document.createElement("div");
-    this.root.className = "menu-screen";
+    this.root.className = "menu-screen settings-menu";
 
     const title = document.createElement("h1");
     title.className = "menu-title";
@@ -68,6 +85,8 @@ export class SettingsMenu {
   }
 
   show(): void {
+    // Touch controls load asynchronously after this menu is built, so read their state fresh.
+    if (this.touchToggle) this.touchToggle.checked = this.options.inputManager.isTouchActive;
     this.root.classList.add("active");
   }
 
@@ -82,11 +101,28 @@ export class SettingsMenu {
   private buildControlsSection(): void {
     const { settings, inputManager, camera, renderer } = this.options;
 
+    // Touch controls toggle leads on touch-capable devices, where it matters most.
+    if (inputManager.supportsTouchControls) {
+      const field = this.createToggle("Touch controls", inputManager.isTouchActive, (value) => {
+        inputManager.setTouchControlsEnabled(value);
+      });
+      this.touchToggle = field.querySelector("input");
+      this.controlsSection.appendChild(field);
+    }
+
     this.controlsSection.appendChild(
-      this.createSlider("Mouse sensitivity", settings.value.mouseSensitivity, 0.0005, 0.008, 0.0001, (value) => {
-        const s = settings.update({ mouseSensitivity: value });
-        camera.setMouseSensitivity(s.mouseSensitivity);
-      }),
+      this.createSlider(
+        "Mouse sensitivity",
+        settings.value.mouseSensitivity,
+        0.0005,
+        0.008,
+        0.0001,
+        sensitivity,
+        (value) => {
+          const s = settings.update({ mouseSensitivity: value });
+          camera.setMouseSensitivity(s.mouseSensitivity);
+        },
+      ),
     );
 
     this.controlsSection.appendChild(
@@ -104,7 +140,7 @@ export class SettingsMenu {
     );
 
     this.controlsSection.appendChild(
-      this.createSlider("Camera FOV", settings.value.cameraFov, 60, 75, 1, (value) => {
+      this.createSlider("Camera FOV", settings.value.cameraFov, 60, 75, 1, degrees, (value) => {
         const s = settings.update({ cameraFov: value });
         renderer.camera.fov = s.cameraFov;
         camera.setBaseFov(s.cameraFov);
@@ -113,27 +149,18 @@ export class SettingsMenu {
     );
 
     this.controlsSection.appendChild(
-      this.createSlider("Gamepad deadzone", settings.value.gamepadDeadzone, 0, 0.4, 0.01, (value) => {
+      this.createSlider("Gamepad deadzone", settings.value.gamepadDeadzone, 0, 0.4, 0.01, percent, (value) => {
         const s = settings.update({ gamepadDeadzone: value });
         inputManager.setGamepadTuning(s.gamepadDeadzone, s.gamepadCurve);
       }),
     );
 
     this.controlsSection.appendChild(
-      this.createSlider("Gamepad curve", settings.value.gamepadCurve, 0.6, 3.0, 0.1, (value) => {
+      this.createSlider("Gamepad curve", settings.value.gamepadCurve, 0.6, 3.0, 0.1, oneDecimal, (value) => {
         const s = settings.update({ gamepadCurve: value });
         inputManager.setGamepadTuning(s.gamepadDeadzone, s.gamepadCurve);
       }),
     );
-
-    // Touch controls toggle — only visible on touch-capable devices
-    if (inputManager.supportsTouchControls) {
-      this.controlsSection.appendChild(
-        this.createToggle("Touch controls", inputManager.isTouchActive, (value) => {
-          inputManager.setTouchControlsEnabled(value);
-        }),
-      );
-    }
   }
 
   private buildGraphicsSection(): void {
@@ -163,7 +190,7 @@ export class SettingsMenu {
     );
 
     this.graphicsSection.appendChild(
-      this.createSlider("Resolution scale", settings.value.resolutionScale, 0.5, 1, 0.05, (value) => {
+      this.createSlider("Resolution scale", settings.value.resolutionScale, 0.5, 1, 0.05, percent, (value) => {
         const s = settings.update({ resolutionScale: value });
         renderer.setResolutionScale(s.resolutionScale);
       }),
@@ -198,7 +225,7 @@ export class SettingsMenu {
       ),
     );
     this.graphicsSection.appendChild(
-      this.createSlider("Environment rotation", settings.value.envRotationDegrees, -180, 180, 1, (value) => {
+      this.createSlider("Environment rotation", settings.value.envRotationDegrees, -180, 180, 1, degrees, (value) => {
         const s = settings.update({ envRotationDegrees: value });
         eventBus.emit("debug:environmentRotation", s.envRotationDegrees);
       }),
@@ -234,7 +261,7 @@ export class SettingsMenu {
       }),
     );
     this.graphicsSection.appendChild(
-      this.createSlider("CAS strength", settings.value.casStrength, 0, 1, 0.05, (value) => {
+      this.createSlider("CAS strength", settings.value.casStrength, 0, 1, 0.05, percent, (value) => {
         const s = settings.update({ casStrength: value });
         eventBus.emit("debug:casStrength", s.casStrength);
       }),
@@ -263,21 +290,21 @@ export class SettingsMenu {
   private buildAudioSection(): void {
     const { settings, audioManager, eventBus } = this.options;
     this.audioSection.appendChild(
-      this.createSlider("Master volume", settings.value.masterVolume, 0, 1, 0.01, (value) => {
+      this.createSlider("Master volume", settings.value.masterVolume, 0, 1, 0.01, percent, (value) => {
         const s = settings.update({ masterVolume: value });
         audioManager.setMasterVolume(s.masterVolume);
         eventBus.emit("audio:masterVolume", s.masterVolume);
       }),
     );
     this.audioSection.appendChild(
-      this.createSlider("Music volume", settings.value.musicVolume, 0, 1, 0.01, (value) => {
+      this.createSlider("Music volume", settings.value.musicVolume, 0, 1, 0.01, percent, (value) => {
         const s = settings.update({ musicVolume: value });
         audioManager.setMusicVolume(s.musicVolume);
         eventBus.emit("audio:musicVolume", s.musicVolume);
       }),
     );
     this.audioSection.appendChild(
-      this.createSlider("SFX volume", settings.value.sfxVolume, 0, 1, 0.01, (value) => {
+      this.createSlider("SFX volume", settings.value.sfxVolume, 0, 1, 0.01, percent, (value) => {
         const s = settings.update({ sfxVolume: value });
         audioManager.setSfxVolume(s.sfxVolume);
         eventBus.emit("audio:sfxVolume", s.sfxVolume);
@@ -322,13 +349,17 @@ export class SettingsMenu {
     min: number,
     max: number,
     step: number,
+    format: (value: number) => string,
     onChange: (value: number) => void,
   ): HTMLDivElement {
     const wrapper = document.createElement("div");
     wrapper.className = "menu-field";
     const fieldLabel = document.createElement("label");
-    const decimals = step < 0.01 ? (step < 0.001 ? 4 : 3) : 2;
-    fieldLabel.textContent = `${label}: ${value.toFixed(decimals)}`;
+    fieldLabel.textContent = label;
+    const readout = document.createElement("span");
+    readout.className = "menu-field-value";
+    readout.textContent = format(value);
+    fieldLabel.appendChild(readout);
     const input = document.createElement("input");
     input.type = "range";
     input.min = String(min);
@@ -337,7 +368,7 @@ export class SettingsMenu {
     input.value = String(value);
     input.addEventListener("input", () => {
       const v = Number(input.value);
-      fieldLabel.textContent = `${label}: ${v.toFixed(decimals)}`;
+      readout.textContent = format(v);
       onChange(v);
     });
     wrapper.appendChild(fieldLabel);
@@ -387,7 +418,7 @@ export class SettingsMenu {
     options.forEach((opt) => {
       const option = document.createElement("option");
       option.value = opt;
-      option.textContent = opt;
+      option.textContent = optionLabel(opt);
       if (opt === value) option.selected = true;
       select.appendChild(option);
     });

@@ -1,3 +1,5 @@
+import { ICON_CROUCH, ICON_INTERACT, ICON_JUMP, ICON_PAUSE, ICON_SPRINT } from "@input/touchIcons";
+
 interface HelpMenuOptions {
   onBack: () => void;
 }
@@ -5,6 +7,23 @@ interface HelpMenuOptions {
 interface KeyBinding {
   key: string;
   description: string;
+  /** Touch bindings show the on-screen button (its SVG icon and colour) instead of a keycap. */
+  touch?: { icon: string; tone: "coral" | "aqua" | "sunny" | "mint" | "plain" };
+}
+
+const TOUCH_BINDINGS: KeyBinding[] = [
+  { key: "Left stick", description: "Move" },
+  { key: "Right stick", description: "Look around" },
+  { key: "Jump", description: "Jump / Double Jump", touch: { icon: ICON_JUMP, tone: "coral" } },
+  { key: "Interact", description: "Interact / Grab", touch: { icon: ICON_INTERACT, tone: "aqua" } },
+  { key: "Crouch", description: "Crouch", touch: { icon: ICON_CROUCH, tone: "sunny" } },
+  { key: "Sprint", description: "Sprint (hold)", touch: { icon: ICON_SPRINT, tone: "mint" } },
+  { key: "Pause", description: "Pause menu", touch: { icon: ICON_PAUSE, tone: "plain" } },
+];
+
+/** Phones and tablets lead with the on-screen controls; keyboard help follows for attached keyboards. */
+function isTouchFirst(): boolean {
+  return typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 }
 
 export class HelpMenu {
@@ -49,6 +68,7 @@ export class HelpMenu {
       { key: "F6", description: "Cycle graphics profile" },
     ];
 
+    if (isTouchFirst()) content.appendChild(this.createBindingSection("Touch", TOUCH_BINDINGS));
     content.appendChild(this.createBindingSection("Movement", movement));
     content.appendChild(this.createBindingSection("Interaction", interaction));
     content.appendChild(this.createBindingSection("Camera & System", cameraSystem));
@@ -88,6 +108,17 @@ export class HelpMenu {
       const keyCell = document.createElement("div");
       keyCell.className = "help-key-cell";
 
+      if (binding.touch) {
+        const chip = document.createElement("span");
+        chip.className = `help-touch-btn help-touch-btn--${binding.touch.tone}`;
+        chip.setAttribute("aria-label", binding.key);
+        chip.innerHTML = binding.touch.icon;
+        keyCell.appendChild(chip);
+        grid.appendChild(keyCell);
+        grid.appendChild(this.createDescription(binding.description));
+        continue;
+      }
+
       const keys = binding.key.split(" / ");
       for (let i = 0; i < keys.length; i++) {
         const kbd = document.createElement("kbd");
@@ -100,15 +131,18 @@ export class HelpMenu {
         }
       }
 
-      const descCell = document.createElement("div");
-      descCell.className = "help-desc-cell";
-      descCell.textContent = binding.description;
-
       grid.appendChild(keyCell);
-      grid.appendChild(descCell);
+      grid.appendChild(this.createDescription(binding.description));
     }
 
     section.appendChild(grid);
     return section;
+  }
+
+  private createDescription(text: string): HTMLDivElement {
+    const descCell = document.createElement("div");
+    descCell.className = "help-desc-cell";
+    descCell.textContent = text;
+    return descCell;
   }
 }
