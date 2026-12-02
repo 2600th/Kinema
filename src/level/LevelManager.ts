@@ -6,7 +6,7 @@ import { isMarkerBrush } from "@editor/brushes/index";
 import type { LevelDataV2, SerializedObjectV2 } from "@editor/LevelSerializer";
 import type { ShowcaseStationKey } from "@level/ShowcaseLayout";
 import type { NavDebugOverlay } from "@navigation/NavDebugOverlay";
-import type { NavMeshManager } from "@navigation/NavMeshManager";
+import { NavMeshManager } from "@navigation/NavMeshManager";
 import { ColliderFactory } from "@physics/ColliderFactory";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import * as THREE from "three";
@@ -263,6 +263,29 @@ export class LevelManager implements Disposable {
       });
     }
     return markers;
+  }
+
+  /**
+   * Navmesh over a custom level's solid, static pieces, so creatures placed in the editor
+   * have ground to walk on. Rebuilt each time play starts, since the level may have changed.
+   */
+  buildCustomNavMesh(): NavMeshManager | null {
+    if (!this.customLevel) return this.navMeshManager;
+    this.navMeshManager?.dispose(this.scene);
+    this.navMeshManager = null;
+    this.scene.updateMatrixWorld(true);
+    const meshes = new Set<THREE.Mesh>();
+    for (const [obj, physics] of this.objectPhysics) {
+      if (!physics.body.isFixed() || !obj.visible) continue;
+      obj.traverse((child) => {
+        if (child instanceof THREE.Mesh && child.geometry?.getAttribute("position")) meshes.add(child);
+      });
+    }
+    if (meshes.size === 0) return null;
+    const manager = new NavMeshManager();
+    manager.generate([...meshes]);
+    this.navMeshManager = manager;
+    return manager;
   }
 
   /** Markers show in the editor and hide while playing, when the game spawns the real objects. */

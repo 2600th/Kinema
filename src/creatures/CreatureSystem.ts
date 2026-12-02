@@ -11,9 +11,9 @@ import {
   type QueryFilter,
   type Vec3,
 } from "navcat";
-import { crowd } from "navcat/blocks";
+import { crowd, floodFillNavMesh } from "navcat/blocks";
 import * as THREE from "three";
-import { CreatureRig, type CreatureSpecies, disposeCreatureAssets } from "./CreatureRig";
+import { CREATURE_RADIUS, CreatureRig, type CreatureSpecies, disposeCreatureAssets } from "./CreatureRig";
 import {
   type ChomperBrainState,
   chomperSpeedFor,
@@ -39,8 +39,17 @@ export interface CreatureHealth {
   applyEnemyDamage(position: THREE.Vector3): unknown;
 }
 
+interface CreatureNavMesh {
+  getNavMesh(): NavMesh | null;
+  getReachableFilter(): QueryFilter | null;
+}
+
 export interface CreatureNavSource {
-  getNavMeshManager(): { getNavMesh(): NavMesh | null; getReachableFilter(): QueryFilter | null } | null;
+  getNavMeshManager(): CreatureNavMesh | null;
+  /** Spots where the level editor placed a creature of this kind ("chomper", "critter"). */
+  getMarkers(brushId: string): { position: THREE.Vector3 }[];
+  /** Builds a navmesh over a custom level's solid ground, for the creatures placed in it. */
+  buildCustomNavMesh(): CreatureNavMesh | null;
 }
 
 export interface CreatureDebugEntry {
@@ -53,6 +62,8 @@ interface Creature {
   species: CreatureSpecies;
   rig: CreatureRig;
   agentId: string;
+  /** The polygons this creature may walk to (the stretch of navmesh it stands on). */
+  filter: QueryFilter;
   brain: ChomperBrainState | null;
   /** Seconds until the next repath / wander decision. */
   thinkTimer: number;
@@ -68,8 +79,9 @@ interface Creature {
 const CRITTER_COLORS = [TOY_PALETTE.mint, TOY_PALETTE.sky, TOY_PALETTE.lilac, TOY_PALETTE.sunny, TOY_PALETTE.aqua];
 const CRITTER_COUNT = 6;
 const CHOMPER_COUNT = 3;
-const CRITTER_RADIUS = 0.32;
-const CHOMPER_RADIUS = 0.5;
+const CRITTER_RADIUS = CREATURE_RADIUS.critter;
+const CHOMPER_RADIUS = CREATURE_RADIUS.chomper;
+const CHOMPER_COLORS = [TOY_PALETTE.berry, TOY_PALETTE.grape];
 const PLAYER_RADIUS = 0.35;
 const CRITTER_FLEE_RADIUS = 4;
 const CRITTER_WANDER_SPEED = 1.1;
@@ -110,6 +122,47 @@ export class CreatureSystem implements RuntimeSystem {
 
   setupLevel(): void {
     this.populate();
+  }
+
+  /** A level from the editor: one live creature walks from each Chomper and Critter piece. */
+  setupCustomLevel(): void {
+    this.clear();
+    const chompers = this.nav.getMarkers("chomper");
+    const critters = this.nav.getMarkers("critter");
+    if (chompers.length + critters.length === 0) return;
+    const navMesh = this.nav.buildCustomNavMesh()?.getNavMesh() ?? null;
+    if (!navMesh) return;
+    this.navMesh = navMesh;
+    this.filter = createDefaultQueryFilter();
+    this.crowdInstance = crowd.create(CHOMPER_RADIUS + 0.1);
+
+    // Creatures on the same stretch of ground share one "where can I walk" filter.
+    const grounds: { polys: Set<NodeRef>; filter: QueryFilter }[] = [];
+    const groundAt = (nodeRef: NodeRef): QueryFilter => {
+      let ground = grounds.find((entry) => entry.polys.has(nodeRef));
+      if (!ground) {
+        const polys = new Set<NodeRef>(floodFillNavMesh(navMesh, [nodeRef]).reachable);
+        const base = this.filter;
+        ground = { polys, filter: { passFilter: (ref: NodeRef) => polys.has(ref), getCost: base.getCost.bind(base) } };
+        grounds.push(ground);
+      }
+      return ground.filter;
+    };
+    const place = (species: CreatureSpecies, markers: { position: THREE.Vector3 }[], colors: readonly number[]) => {
+      markers.forEach((marker, index) => {
+        const p = marker.position;
+        findNearestPoly(this.nearest, navMesh, [p.x, p.y, p.z], [1.5, 2, 1.5], this.filter);
+        // A creature placed in mid-air or on a ledge too small to walk has nowhere to go.
+        if (!this.nearest.success) return;
+        const position: Vec3 = [this.nearest.position[0], this.nearest.position[1], this.nearest.position[2]];
+        this.spawn(species, colors[index % colors.length], TOY_PALETTE.sunny, CREATURE_RADIUS[species], {
+          position,
+          filter: groundAt(this.nearest.nodeRef),
+        });
+      });
+    };
+    place("critter", critters, CRITTER_COLORS);
+    place("chomper", chompers, CHOMPER_COLORS);
   }
 
   setupStation(key: string): void {
@@ -226,13 +279,21 @@ export class CreatureSystem implements RuntimeSystem {
       this.spawn("critter", CRITTER_COLORS[i % CRITTER_COLORS.length], TOY_PALETTE.sunny, CRITTER_RADIUS);
     }
     for (let i = 0; i < CHOMPER_COUNT; i++) {
-      this.spawn("chomper", i % 2 === 0 ? TOY_PALETTE.berry : TOY_PALETTE.grape, TOY_PALETTE.sunny, CHOMPER_RADIUS);
+      this.spawn("chomper", CHOMPER_COLORS[i % CHOMPER_COLORS.length], TOY_PALETTE.sunny, CHOMPER_RADIUS);
     }
   }
 
-  private spawn(species: CreatureSpecies, bodyColor: number, accentColor: number, radius: number): void {
+  /** Adds a creature at `at`, or at a random spot of the shared navmesh when no place is given. */
+  private spawn(
+    species: CreatureSpecies,
+    bodyColor: number,
+    accentColor: number,
+    radius: number,
+    at?: { position: Vec3; filter: QueryFilter },
+  ): void {
     if (!this.crowdInstance || !this.navMesh) return;
-    const point = this.randomPoint();
+    const filter = at?.filter ?? this.filter;
+    const point = at ?? this.randomPoint(filter);
     if (!point) return;
     const rig = new CreatureRig({ species, bodyColor, accentColor, radius });
     rig.root.position.set(point.position[0], point.position[1], point.position[2]);
@@ -252,7 +313,7 @@ export class CreatureSystem implements RuntimeSystem {
         crowd.CrowdUpdateFlags.SEPARATION |
         crowd.CrowdUpdateFlags.OPTIMIZE_VIS |
         crowd.CrowdUpdateFlags.OPTIMIZE_TOPO,
-      queryFilter: this.filter,
+      queryFilter: filter,
     });
 
     const position = rig.root.position.clone();
@@ -260,6 +321,7 @@ export class CreatureSystem implements RuntimeSystem {
       species,
       rig,
       agentId,
+      filter,
       brain: species === "chomper" ? createChomperBrain() : null,
       thinkTimer: this.random() * 2,
       fleeTime: 0,
@@ -281,10 +343,10 @@ export class CreatureSystem implements RuntimeSystem {
     this.navMesh = null;
   }
 
-  private randomPoint(): { position: Vec3; nodeRef: NodeRef } | null {
+  private randomPoint(filter: QueryFilter): { position: Vec3; nodeRef: NodeRef } | null {
     if (!this.navMesh) return null;
     for (let i = 0; i < RANDOM_POINT_RETRIES; i++) {
-      const result = findRandomPoint(this.navMesh, this.filter, this.random);
+      const result = findRandomPoint(this.navMesh, filter, this.random);
       if (result.success) return result;
     }
     return null;
@@ -332,7 +394,7 @@ export class CreatureSystem implements RuntimeSystem {
       crowd.requestMoveTarget(crowdInstance, c.agentId, this.playerNodeRef, this.playerPoint);
       c.thinkTimer = 0.25;
     } else if (brain.mode === "patrol" && c.thinkTimer <= 0) {
-      const target = this.randomPoint();
+      const target = this.randomPoint(c.filter);
       if (target) crowd.requestMoveTarget(crowdInstance, c.agentId, target.nodeRef, target.position);
       c.thinkTimer = 3 + this.random() * 4;
     }
@@ -351,7 +413,7 @@ export class CreatureSystem implements RuntimeSystem {
       const feet = this.player.groundPosition;
       const candidates: Array<{ x: number; z: number; position: Vec3; nodeRef: NodeRef }> = [];
       for (let i = 0; i < 6; i++) {
-        const p = this.randomPoint();
+        const p = this.randomPoint(c.filter);
         if (p) candidates.push({ x: p.position[0], z: p.position[2], position: p.position, nodeRef: p.nodeRef });
       }
       const flee = pickFleePoint(candidates, c.curr, feet);
@@ -369,7 +431,7 @@ export class CreatureSystem implements RuntimeSystem {
       if (this.random() < 0.5) {
         crowd.resetMoveTarget(crowdInstance, c.agentId);
       } else {
-        const target = this.randomPoint();
+        const target = this.randomPoint(c.filter);
         if (target) crowd.requestMoveTarget(crowdInstance, c.agentId, target.nodeRef, target.position);
       }
       if (this.random() < 0.25) c.rig.hop(2.6);

@@ -8,6 +8,9 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 export type CreatureSpecies = "critter" | "chomper";
 
+/** Body sphere radius of each species (m). */
+export const CREATURE_RADIUS: Readonly<Record<CreatureSpecies, number>> = { critter: 0.32, chomper: 0.5 };
+
 export interface CreatureLook {
   species: CreatureSpecies;
   bodyColor: number;
@@ -304,9 +307,8 @@ export class CreatureRig {
       this.feet.push(foot);
     }
 
-    this.alert = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: getAlertTexture(), depthTest: false, transparent: true }),
-    );
+    // The "!" texture is drawn the first time a creature is alerted.
+    this.alert = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true }));
     this.alert.renderOrder = 10;
     this.alert.visible = false;
     this.alert.position.set(0, r * 2.9, 0);
@@ -327,6 +329,10 @@ export class CreatureRig {
   showAlert(seconds = 0.9): void {
     this.alertTime = 0;
     this.alertDuration = seconds;
+    if (!this.alert.material.map) {
+      this.alert.material.map = getAlertTexture();
+      this.alert.material.needsUpdate = true;
+    }
     this.alert.visible = true;
   }
 

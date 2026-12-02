@@ -137,6 +137,8 @@ export class InteractableSystem implements RuntimeSystem {
       this.interactionManager.register(beacon);
       this.runtimeInteractables.push(beacon);
     }
+    // Crates placed in the editor can be pushed, pulled and carried.
+    this.spawnGrabbables();
   }
 
   /** Setup only the interactables for a single showcase station (debug/test). */
