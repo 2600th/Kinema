@@ -87,17 +87,22 @@ export class CheckpointManager implements FixedUpdatable, Disposable {
     };
   }
 
-  dispose(): void {
+  /** Remove every checkpoint (level teardown). Shared geometry and material are kept for reuse. */
+  clear(): void {
     for (const checkpoint of this.checkpoints) {
       this.scene.remove(checkpoint.mesh);
       (checkpoint.mesh.material as THREE.Material).dispose();
     }
+    this.checkpoints = [];
+    this.activeCheckpointId = null;
+  }
+
+  dispose(): void {
+    this.clear();
     this.sharedGeometry?.dispose();
     this.sharedGeometry = null;
     this.sharedMaterial?.dispose();
     this.sharedMaterial = null;
-    this.checkpoints = [];
-    this.activeCheckpointId = null;
   }
 
   private applyVisualState(): void {

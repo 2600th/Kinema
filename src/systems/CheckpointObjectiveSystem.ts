@@ -47,6 +47,11 @@ export class CheckpointObjectiveSystem implements RuntimeSystem {
     ]);
   }
 
+  teardownLevel(): void {
+    this.checkpointManager.clear();
+    this.objectiveManager.clear();
+  }
+
   fixedUpdate(dt: number): void {
     this.checkpointManager.fixedUpdate(dt);
   }

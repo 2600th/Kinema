@@ -39,6 +39,13 @@ export class ObjectiveManager implements Disposable {
     return this.objectives.get(id)?.completed ?? false;
   }
 
+  /** Drop all objectives (level teardown); an empty `objective:set` hides the HUD card. */
+  clear(): void {
+    this.objectives.clear();
+    this.order = [];
+    this.eventBus.emit("objective:set", { id: "none", text: "" });
+  }
+
   dispose(): void {
     this.objectives.clear();
     this.order = [];

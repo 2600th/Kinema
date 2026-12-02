@@ -27,6 +27,21 @@ describe("ObjectiveManager", () => {
     expect(setEvents.at(-1)).toEqual({ id: "none", text: "All objectives complete" });
   });
 
+  it("clears objectives and tells the HUD there is nothing to show", () => {
+    const eventBus = new EventBus();
+    const manager = new ObjectiveManager(eventBus);
+    const setEvents: Array<{ id: string; text: string }> = [];
+    eventBus.on("objective:set", (payload) => setEvents.push(payload));
+    manager.setObjectives([{ id: "a", text: "First objective" }]);
+
+    manager.clear();
+
+    expect(setEvents.at(-1)).toEqual({ id: "none", text: "" });
+    expect(manager.isCompleted("a")).toBe(false);
+    manager.complete("a");
+    expect(setEvents).toHaveLength(2);
+  });
+
   it("reports completion state by id", () => {
     const eventBus = new EventBus();
     const manager = new ObjectiveManager(eventBus);

@@ -86,7 +86,8 @@ export class UIManager implements Disposable {
 
     this.unsubscribers.push(
       this.eventBus.on("objective:set", ({ text }) => {
-        this.hud.setObjective(text);
+        if (text) this.hud.setObjective(text);
+        else this.hud.hideObjective();
       }),
     );
 
