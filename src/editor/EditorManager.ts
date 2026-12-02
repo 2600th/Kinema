@@ -10,7 +10,7 @@ import { LevelSaveStore } from "@level/LevelSaveStore";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import type { RendererManager } from "@renderer/RendererManager";
 import * as THREE from "three";
-import { BRUSH_REGISTRY, getBrushById } from "./brushes/index";
+import { getBrushById } from "./brushes/index";
 import { CommandHistory } from "./CommandHistory";
 import { EditorDocument } from "./EditorDocument";
 import type { EditorObject } from "./EditorObject";
@@ -22,6 +22,7 @@ import { HierarchyPanel } from "./panels/HierarchyPanel";
 import { InspectorPanel } from "./panels/InspectorPanel";
 import { ToolbarPanel } from "./panels/ToolbarPanel";
 import { SnapGrid } from "./SnapGrid";
+import { createEmptyLevel, createStarterLevel } from "./starterLevel";
 import { TransformGizmo } from "./TransformGizmo";
 import { BrushPlacementTool } from "./tools/BrushPlacementTool";
 import type { EditorTool, EditorToolContext, NewObjectEntry } from "./tools/EditorTool";
@@ -526,17 +527,21 @@ export class EditorManager {
     this.playBar = null;
   }
 
-  /** Look down at the whole level from behind and above: the view the editor opens with. */
+  /**
+   * Look down at the level from behind and above: the view the editor opens with. Framed on
+   * the solid pieces (a balloon high in the sky would push the ground out of view), and aimed
+   * a little short of the middle so the level sits above the piece palette.
+   */
   private frameLevel(): void {
     const bounds = new THREE.Box3();
-    for (const obj of this.document.objects) bounds.expandByObject(obj.mesh);
+    for (const obj of this.document.objects) if (obj.body) bounds.expandByObject(obj.mesh);
     if (bounds.isEmpty()) bounds.set(new THREE.Vector3(-5, 0, -5), new THREE.Vector3(5, 1, 5));
     const center = bounds.getCenter(new THREE.Vector3());
     const size = bounds.getSize(new THREE.Vector3());
     const radius = THREE.MathUtils.clamp(Math.max(size.x, size.z) / 2, 5, 30);
     const camera = this.renderer.camera;
-    camera.position.set(center.x, bounds.max.y + radius * 0.7 + 2, center.z + radius * 1.1 + 3);
-    camera.lookAt(center.x, bounds.max.y, center.z);
+    camera.position.set(center.x, center.y + radius * 0.75 + 3, center.z + radius * 1.15 + 3);
+    camera.lookAt(center.x, center.y, center.z + radius * 0.28);
   }
 
   /* ==================================================================
@@ -637,11 +642,11 @@ export class EditorManager {
       e.preventDefault();
     }
 
-    // Brush shortcuts: number keys pick the build pieces.
+    // Number keys pick from the open tab of the piece palette.
     const digit = e.code.match(/^Digit([1-9])$/);
     if (digit && !e.altKey) {
-      const brush = BRUSH_REGISTRY.find((entry) => entry.shortcut === digit[1]);
-      if (brush) this.onBrushSelected(this.brushPlacementTool.getActiveBrushId() === brush.id ? null : brush.id);
+      const brushId = this.brushPanel.brushAt(Number(digit[1]) - 1);
+      if (brushId) this.onBrushSelected(this.brushPlacementTool.getActiveBrushId() === brushId ? null : brushId);
     }
   };
 
@@ -1300,6 +1305,7 @@ export class EditorManager {
         if (data) void this.replaceLevel(data);
         else this.overlay.notify("That level could not be read.", "warning");
       },
+      onNew: (kind) => void this.replaceLevel(kind === "starter" ? createStarterLevel() : createEmptyLevel()),
       onImportFile: () => {
         const input = document.createElement("input");
         input.type = "file";

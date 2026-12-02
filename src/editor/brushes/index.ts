@@ -1,5 +1,5 @@
 import { BlockBrush } from "./BlockBrush";
-import type { BrushDefinition } from "./Brush";
+import type { BrushCategory, BrushDefinition } from "./Brush";
 import { DoorFrameBrush } from "./DoorFrameBrush";
 import { FloorBrush } from "./FloorBrush";
 import { BouncePadBrush, CheckpointBrush, CoinBrush, GoalBrush, SpikesBrush } from "./gameplayBrushes";
@@ -7,9 +7,23 @@ import { PillarBrush } from "./PillarBrush";
 import { RampBrush } from "./RampBrush";
 import { SpawnBrush } from "./SpawnBrush";
 import { StairsBrush } from "./StairsBrush";
+import {
+  BalloonBrush,
+  BushBrush,
+  ChomperBrush,
+  CrateBrush,
+  CritterBrush,
+  FlowersBrush,
+  GateBrush,
+  HedgeBrush,
+  MushroomBrush,
+  PineBrush,
+  RockBrush,
+  TreeBrush,
+} from "./sceneryBrushes";
 import { TriggerBrush } from "./TriggerBrush";
 
-/** Build pieces first (number keys 1-8), then gameplay pieces. */
+/** Every piece the palette offers, in palette order within each category. */
 export const BRUSH_REGISTRY: BrushDefinition[] = [
   BlockBrush,
   FloorBrush,
@@ -24,7 +38,32 @@ export const BRUSH_REGISTRY: BrushDefinition[] = [
   GoalBrush,
   BouncePadBrush,
   SpikesBrush,
+  TreeBrush,
+  PineBrush,
+  BushBrush,
+  FlowersBrush,
+  RockBrush,
+  MushroomBrush,
+  CrateBrush,
+  HedgeBrush,
+  GateBrush,
+  BalloonBrush,
+  ChomperBrush,
+  CritterBrush,
 ];
+
+/** The palette's tabs, in order. */
+export const BRUSH_CATEGORIES: readonly { id: BrushCategory; label: string }[] = [
+  { id: "build", label: "Build" },
+  { id: "play", label: "Play" },
+  { id: "nature", label: "Nature" },
+  { id: "props", label: "Props" },
+  { id: "creatures", label: "Creatures" },
+];
+
+export function brushesIn(category: BrushCategory): BrushDefinition[] {
+  return BRUSH_REGISTRY.filter((brush) => (brush.category ?? "build") === category);
+}
 
 export function getBrushById(id: string): BrushDefinition | undefined {
   return BRUSH_REGISTRY.find((b) => b.id === id);

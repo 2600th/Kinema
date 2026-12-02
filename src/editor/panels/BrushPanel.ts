@@ -1,5 +1,5 @@
-import type { BrushDefinition } from "../brushes/Brush";
-import { BRUSH_REGISTRY } from "../brushes/index";
+import type { BrushCategory, BrushDefinition } from "../brushes/Brush";
+import { BRUSH_CATEGORIES, brushesIn, getBrushById } from "../brushes/index";
 import { EditorPanel } from "./EditorPanel";
 
 export interface BrushPanelCallbacks {
@@ -8,15 +8,13 @@ export interface BrushPanelCallbacks {
   onBrushHovered: (brushId: string | null) => void;
 }
 
-const GROUPS: { category: NonNullable<BrushDefinition["category"]>; label: string }[] = [
-  { category: "build", label: "Build" },
-  { category: "play", label: "Play" },
-];
-
-/** The piece palette along the bottom: build pieces, then gameplay pieces. */
+/** The piece palette along the bottom: a tab per kind of piece, and that tab's pieces. */
 export class BrushPanel extends EditorPanel {
   private buttons = new Map<string, HTMLButtonElement>();
+  private tabs = new Map<BrushCategory, HTMLButtonElement>();
+  private rows = new Map<BrushCategory, HTMLElement>();
   private activeBrushId: string | null = null;
+  private activeCategory: BrushCategory = "build";
 
   constructor(private callbacks: BrushPanelCallbacks) {
     super("brush-bar", "Pieces");
@@ -26,21 +24,38 @@ export class BrushPanel extends EditorPanel {
     const el = this.container;
     el.className = "ke-brush-bar ke-hidden";
 
-    for (const group of GROUPS) {
-      const section = document.createElement("div");
-      section.className = "ke-brush-group";
-      const title = document.createElement("span");
-      title.className = "ke-brush-group-label";
-      title.textContent = group.label;
-      section.appendChild(title);
+    const tabList = document.createElement("div");
+    tabList.className = "ke-brush-tabs";
+    tabList.setAttribute("role", "tablist");
+    tabList.setAttribute("aria-label", "Kinds of piece");
+    el.appendChild(tabList);
+
+    for (const category of BRUSH_CATEGORIES) {
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "ke-brush-tab";
+      tab.dataset.category = category.id;
+      tab.setAttribute("role", "tab");
+      tab.textContent = category.label;
+      tab.addEventListener("click", () => {
+        this.showCategory(category.id);
+        tab.blur();
+      });
+      tabList.appendChild(tab);
+      this.tabs.set(category.id, tab);
+
       const row = document.createElement("div");
       row.className = "ke-brush-row";
-      for (const brush of BRUSH_REGISTRY) {
-        if ((brush.category ?? "build") === group.category) row.appendChild(this.createButton(brush));
-      }
-      section.appendChild(row);
-      el.appendChild(section);
+      row.dataset.category = category.id;
+      row.setAttribute("role", "tabpanel");
+      row.setAttribute("aria-label", `${category.label} pieces`);
+      brushesIn(category.id).forEach((brush, index) => {
+        row.appendChild(this.createButton(brush, index));
+      });
+      el.appendChild(row);
+      this.rows.set(category.id, row);
     }
+    this.showCategory(this.activeCategory);
   }
 
   update(): void {
@@ -49,23 +64,39 @@ export class BrushPanel extends EditorPanel {
 
   setActiveBrush(brushId: string | null): void {
     this.activeBrushId = brushId;
+    const brush = brushId ? getBrushById(brushId) : undefined;
+    if (brush) this.showCategory(brush.category ?? "build");
     for (const [id, btn] of this.buttons) {
       btn.classList.toggle("ke-brush-active", id === brushId);
       btn.setAttribute("aria-pressed", String(id === brushId));
     }
   }
 
-  private createButton(brush: BrushDefinition): HTMLButtonElement {
+  /** The piece a number key picks: the nth of the open tab (0-based), if there is one. */
+  brushAt(index: number): string | null {
+    return brushesIn(this.activeCategory)[index]?.id ?? null;
+  }
+
+  private showCategory(category: BrushCategory): void {
+    this.activeCategory = category;
+    for (const [id, tab] of this.tabs) {
+      tab.classList.toggle("ke-brush-tab-active", id === category);
+      tab.setAttribute("aria-selected", String(id === category));
+    }
+    for (const [id, row] of this.rows) row.hidden = id !== category;
+  }
+
+  private createButton(brush: BrushDefinition, index: number): HTMLButtonElement {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "ke-brush-item";
     btn.dataset.brush = brush.id;
     btn.title = brush.hint ?? brush.label;
 
-    if (brush.shortcut) {
+    if (index < 9) {
       const badge = document.createElement("span");
       badge.className = "ke-brush-badge";
-      badge.textContent = brush.shortcut;
+      badge.textContent = String(index + 1);
       btn.appendChild(badge);
     }
 

@@ -4,8 +4,8 @@ import { type BrushDefinition, type BrushParams, computeRectFootprint, MIN_BRUSH
 export const RampBrush: BrushDefinition = {
   id: "ramp",
   label: "Ramp",
-  shortcut: "5",
   hint: "A slope to run or drive up.",
+  collider: "mesh",
   // Wedge/ramp icon — triangle shape
   icon: "M2 20L22 20L2 4z",
   defaultParams: { current: new THREE.Vector3(2, 0, 4), height: 2 },

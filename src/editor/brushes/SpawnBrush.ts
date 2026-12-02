@@ -7,7 +7,6 @@ const CONE_HEIGHT = 0.8;
 export const SpawnBrush: BrushDefinition = {
   id: "spawn",
   label: "Spawn",
-  shortcut: "7",
   hint: "Where the hero starts. The level uses the first one.",
   marker: true,
   // Arrow pointing up — spawn marker icon

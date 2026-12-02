@@ -7,8 +7,8 @@ const DEFAULT_STEP_COUNT = 8;
 export const StairsBrush: BrushDefinition = {
   id: "stairs",
   label: "Stairs",
-  shortcut: "4",
   hint: "Steps the hero walks straight up.",
+  collider: "mesh",
   // Staircase icon — ascending steps
   icon: "M2 20h4v-4h4v-4h4v-4h4v-4h2v20H2z",
   defaultParams: { current: new THREE.Vector3(2, 0, 3), height: 3 },

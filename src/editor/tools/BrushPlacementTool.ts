@@ -108,17 +108,19 @@ export class BrushPlacementTool implements EditorTool {
     this.placing = true;
     const position = this.preview.position;
     const params = defaultBrushParams(brush);
-    const count = ctx.editorObjects.filter((obj) => obj.source.brush === brush.id).length;
+    // "Coin 4" after "Coin 3", whatever the pieces already in the level are called.
+    const numbered = new RegExp(`^${brush.label} (\\d+)$`);
+    const highest = ctx.editorObjects.reduce((max, obj) => Math.max(max, Number(numbered.exec(obj.name)?.[1] ?? 0)), 0);
     try {
       await ctx.placeObject({
-        name: `${brush.label} ${count + 1}`,
+        name: `${brush.label} ${highest + 1}`,
         source: { type: "brush", brush: brush.id },
         transform: {
           position: [position.x, position.y, position.z],
           rotation: [0, this.rotationY, 0],
           scale: [1, 1, 1],
         },
-        physics: { type: "static" },
+        physics: { type: brush.physics ?? "static" },
         visible: true,
         locked: false,
         spawnTag: brush.id === "spawn" ? "player" : undefined,

@@ -6,7 +6,6 @@ const FLOOR_THICKNESS = 0.1;
 export const FloorBrush: BrushDefinition = {
   id: "floor",
   label: "Floor",
-  shortcut: "2",
   hint: "A wide, thin platform.",
   // Flat rectangle icon
   icon: "M2 16l10 4 10-4-10-4zM2 16v-2l10-4 10 4v2",

@@ -8,6 +8,8 @@ export interface LevelBrowserOptions {
   unsavedName: string | null;
   onOpen: (key: string) => void;
   onImportFile: () => void;
+  /** Start over on the starter scene, or on bare ground. */
+  onNew: (kind: "starter" | "empty") => void;
 }
 
 const NOTICE_MS = 4200;
@@ -22,7 +24,8 @@ const HELP: (readonly [string, string] | string)[] = [
   ["Middle mouse + drag", "Slide the view"],
   ["F", "Focus on the selected piece"],
   "Build",
-  ["1 to 8, or the bar below", "Pick a piece"],
+  ["The bar below", "Pick a kind of piece, then a piece"],
+  ["1 to 9", "Pick a piece from the open tab"],
   ["Click", "Place it on the surface under the cursor"],
   ["Shift + click", "Place and keep the piece for another"],
   ["R while placing", "Turn the piece a quarter"],
@@ -143,20 +146,53 @@ export class EditorOverlay {
     const tip = document.createElement("p");
     tip.className = "ke-dialog-note";
     tip.textContent =
-      "Coins, checkpoints, the goal and spikes are placed as markers. Press Play and the game puts the real thing on each one.";
+      "Coins, checkpoints, the goal, spikes and creatures are placed as markers. Press Play and the game puts the real thing on each one.";
     dialog.appendChild(tip);
   }
 
   openLevelBrowser(options: LevelBrowserOptions): void {
     this.closeDialogs();
-    const dialog = this.openDialog("levels", "Open a level");
+    const dialog = this.openDialog("levels", "Levels");
 
     if (options.unsavedName) {
       const warning = document.createElement("p");
       warning.className = "ke-dialog-note ke-dialog-warning";
-      warning.textContent = `"${options.unsavedName}" has unsaved changes. Opening another level discards them.`;
+      warning.textContent = `"${options.unsavedName}" has unsaved changes. Opening or starting another level discards them.`;
       dialog.appendChild(warning);
     }
+
+    const heading = (text: string): void => {
+      const title = document.createElement("h3");
+      title.className = "ke-dialog-section";
+      title.textContent = text;
+      dialog.appendChild(title);
+    };
+
+    heading("Start a new level");
+    const starts = document.createElement("div");
+    starts.className = "ke-level-new";
+    const newLevels = [
+      ["starter", "Starter scene", "A small course that plays from start to goal, with one of each kind of piece."],
+      ["empty", "Empty ground", "Just the ground and a place to start."],
+    ] as const;
+    for (const [kind, title, about] of newLevels) {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "ke-level-new-card";
+      card.dataset.new = kind;
+      const name = document.createElement("span");
+      name.className = "ke-level-row-name";
+      name.textContent = title;
+      const details = document.createElement("span");
+      details.className = "ke-level-row-details";
+      details.textContent = about;
+      card.append(name, details);
+      card.addEventListener("click", () => options.onNew(kind));
+      starts.appendChild(card);
+    }
+    dialog.appendChild(starts);
+
+    heading("Saved in this browser");
 
     const list = document.createElement("div");
     list.className = "ke-level-list";
@@ -183,6 +219,7 @@ export class EditorOverlay {
     }
     dialog.appendChild(list);
 
+    heading("From a file");
     const importButton = document.createElement("button");
     importButton.type = "button";
     importButton.className = "ke-btn ke-btn-wide";

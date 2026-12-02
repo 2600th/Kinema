@@ -4,7 +4,6 @@ import { type BrushDefinition, type BrushParams, computeRectFootprint, MIN_BRUSH
 export const TriggerBrush: BrushDefinition = {
   id: "trigger",
   label: "Trigger",
-  shortcut: "8",
   hint: "An invisible zone, kept in the level file for your own game code.",
   marker: true,
   // Dashed box icon — trigger zone

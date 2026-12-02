@@ -7,8 +7,8 @@ const FRAME_THICKNESS = 0.2;
 export const DoorFrameBrush: BrushDefinition = {
   id: "doorframe",
   label: "Door Frame",
-  shortcut: "6",
   hint: "An archway to walk through.",
+  collider: "mesh",
   // Door frame icon — rectangular opening with frame
   icon: "M4 2v20h3V6h10v16h3V2zM7 6h10v16H7z",
   defaultParams: { current: new THREE.Vector3(1.4, 0, 0.3), height: 2.4 },

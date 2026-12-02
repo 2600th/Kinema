@@ -311,47 +311,9 @@ async function bootstrap(): Promise<void> {
   const startBlankLevelForEditor = async (): Promise<void> => {
     editorManager?.close();
     unloadCurrentRun();
-    // A starter level: ground to build on and a Spawn piece, so Play works straight away.
-    const blankLevel: import("@editor/LevelSerializer").LevelDataV2 = {
-      version: 2,
-      name: "Untitled",
-      created: new Date().toISOString(),
-      modified: new Date().toISOString(),
-      spawnPoint: { position: [0, 0.4, 6] },
-      spawnPoints: [{ tag: "player", position: [0, 0.4, 6] }],
-      objects: [
-        {
-          id: "spawn-0",
-          name: "Spawn 1",
-          parentId: null,
-          spawnTag: "player",
-          source: { type: "brush", brush: "spawn" },
-          transform: { position: [0, 0.4, 6], rotation: [0, 0, 0], scale: [1, 1, 1] },
-          physics: { type: "static" },
-        },
-        {
-          id: "floor-0",
-          name: "Ground",
-          parentId: null,
-          source: { type: "primitive", primitive: "cube" },
-          transform: {
-            position: [0, -0.5, 0],
-            rotation: [0, 0, 0],
-            scale: [20, 1, 20],
-          },
-          physics: { type: "static" },
-          material: {
-            color: "#8bd448",
-            roughness: 0.6,
-            metalness: 0,
-            emissive: "#000000",
-            emissiveIntensity: 0,
-            opacity: 1,
-          },
-        },
-      ],
-    };
-    await levelManager.loadFromJSON(blankLevel);
+    // A new level opens on the starter scene: a small course that already plays.
+    const { createStarterLevel } = await import("@editor/starterLevel");
+    await levelManager.loadFromJSON(createStarterLevel());
     playerController.spawn(levelManager.getSpawnPoint());
     physicsWorld.step();
     game.setupCustomLevel();

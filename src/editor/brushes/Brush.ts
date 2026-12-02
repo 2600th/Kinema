@@ -14,7 +14,6 @@ export interface BrushParams {
 export interface BrushDefinition {
   id: string;
   label: string;
-  shortcut: string;
   icon: string; // SVG path data (d attribute value)
 
   /**
@@ -37,8 +36,8 @@ export interface BrushDefinition {
   /** Get default material for this brush */
   getDefaultMaterial(): THREE.MeshStandardMaterial;
 
-  /** "build" pieces are level geometry, "play" pieces are gameplay objects. Defaults to "build". */
-  category?: "build" | "play";
+  /** Which tab of the piece palette the brush sits in. Defaults to "build". */
+  category?: BrushCategory;
   /** One line on what the piece does, shown under the brush bar and in tooltips. */
   hint?: string;
   /**
@@ -50,7 +49,18 @@ export interface BrushDefinition {
   placementLift?: number;
   /** Builds the whole object for a piece made of several meshes; replaces geometry + material. */
   createObject?(): THREE.Object3D;
+  /**
+   * Collider shape: a box around the piece (the default), an upright cylinder, the piece's own
+   * triangles ("mesh", for ramps, arches and trees), or "none" for decoration to walk through.
+   */
+  collider?: "box" | "cylinder" | "mesh" | "none";
+  /** Physics type a newly placed piece starts with. Defaults to "static". */
+  physics?: "static" | "dynamic" | "kinematic";
+  /** Body tuning for a piece placed as dynamic (a crate that can be pushed). */
+  body?: { mass?: number; linearDamping?: number; angularDamping?: number };
 }
+
+export type BrushCategory = "build" | "play" | "nature" | "props" | "creatures";
 
 /** Brush defaults merged with the generic 1 m footprint. */
 export function defaultBrushParams(brush: BrushDefinition): BrushParams {

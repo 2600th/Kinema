@@ -19,16 +19,16 @@ export interface ObjectPhysics {
   collider: RAPIER.Collider;
 }
 
-/** Brushes whose collider follows their triangles instead of a box. */
-const TRIMESH_BRUSHES: ReadonlySet<string> = new Set(["ramp", "stairs", "doorframe"]);
-
 const _scale = new THREE.Vector3();
 const _position = new THREE.Vector3();
 const _quaternion = new THREE.Quaternion();
+const _vertex = new THREE.Vector3();
 
-/** True when the object is only a marker or a folder: it never gets a collider. */
+/** True when the object is a marker, walk-through decoration or a folder: it never gets a collider. */
 export function isNonPhysicalSource(source: ObjectSource): boolean {
-  if (source.type === "brush") return isMarkerBrush(source.brush);
+  if (source.type === "brush") {
+    return isMarkerBrush(source.brush) || getBrushById(source.brush ?? "")?.collider === "none";
+  }
   return source.type === "primitive" && source.primitive === "group";
 }
 
@@ -68,6 +68,30 @@ function computeLocalBounds(obj: THREE.Object3D): THREE.Box3 {
   return bounds;
 }
 
+/** Every triangle under `obj`, in `obj`'s own frame with its world scale applied. */
+function buildTrimeshDesc(obj: THREE.Object3D, scale: THREE.Vector3): RAPIER.ColliderDesc | null {
+  const vertices: number[] = [];
+  const indices: number[] = [];
+  const inverseRoot = obj.matrixWorld.clone().invert();
+  const toRoot = new THREE.Matrix4();
+  obj.traverse((child) => {
+    if (!(child instanceof THREE.Mesh) || !child.geometry) return;
+    const position = child.geometry.getAttribute("position");
+    if (!position) return;
+    toRoot.multiplyMatrices(inverseRoot, child.matrixWorld);
+    const base = vertices.length / 3;
+    for (let i = 0; i < position.count; i++) {
+      _vertex.fromBufferAttribute(position, i).applyMatrix4(toRoot);
+      vertices.push(_vertex.x * scale.x, _vertex.y * scale.y, _vertex.z * scale.z);
+    }
+    const index = child.geometry.index;
+    if (index) for (let i = 0; i < index.count; i++) indices.push(base + index.getX(i));
+    else for (let i = 0; i < position.count; i++) indices.push(base + i);
+  });
+  if (indices.length < 3) return null;
+  return RAPIER.ColliderDesc.trimesh(new Float32Array(vertices), new Uint32Array(indices));
+}
+
 /**
  * Collider for an object, expressed in its body's frame (the body carries the object's world
  * position and rotation, the collider carries its world scale).
@@ -78,36 +102,24 @@ export function buildObjectColliderDesc(obj: THREE.Object3D, source: ObjectSourc
   const sx = Math.abs(scale.x);
   const sy = Math.abs(scale.y);
   const sz = Math.abs(scale.z);
-  const mesh = obj as THREE.Mesh;
-  const brush = source.type === "brush" ? source.brush : undefined;
-  let desc: RAPIER.ColliderDesc;
+  const shape = source.type === "brush" ? (getBrushById(source.brush ?? "")?.collider ?? "box") : "box";
+  const bounds = computeLocalBounds(obj);
+  const center = bounds.getCenter(new THREE.Vector3());
+  const size = bounds.getSize(new THREE.Vector3());
 
-  if (brush === "pillar" && mesh.isMesh) {
-    mesh.geometry.computeBoundingBox();
-    const bb = mesh.geometry.boundingBox as THREE.Box3;
-    const halfHeight = ((bb.max.y - bb.min.y) / 2) * sy;
-    const radius = Math.max(((bb.max.x - bb.min.x) / 2) * sx, ((bb.max.z - bb.min.z) / 2) * sz);
-    desc = RAPIER.ColliderDesc.cylinder(Math.max(halfHeight, 0.01), Math.max(radius, 0.01));
-  } else if (brush && TRIMESH_BRUSHES.has(brush) && mesh.isMesh) {
-    const position = mesh.geometry.getAttribute("position");
-    const vertices = new Float32Array(position.count * 3);
-    for (let i = 0; i < position.count; i++) {
-      vertices[i * 3] = position.getX(i) * scale.x;
-      vertices[i * 3 + 1] = position.getY(i) * scale.y;
-      vertices[i * 3 + 2] = position.getZ(i) * scale.z;
-    }
-    const index = mesh.geometry.index;
-    const indices = index ? new Uint32Array(index.array) : Uint32Array.from({ length: position.count }, (_, i) => i);
-    desc = RAPIER.ColliderDesc.trimesh(vertices, indices);
-  } else {
-    const bounds = computeLocalBounds(obj);
-    const center = bounds.getCenter(new THREE.Vector3());
-    const size = bounds.getSize(new THREE.Vector3());
+  let desc = shape === "mesh" ? buildTrimeshDesc(obj, scale) : null;
+  if (!desc && shape === "cylinder") {
+    const radius = Math.max(size.x * sx, size.z * sz) / 2;
+    desc = RAPIER.ColliderDesc.cylinder(Math.max((size.y * sy) / 2, 0.01), Math.max(radius, 0.01));
+    desc.setTranslation(center.x * scale.x, center.y * scale.y, center.z * scale.z);
+  }
+  if (!desc) {
     desc = RAPIER.ColliderDesc.cuboid(
       Math.max((size.x * sx) / 2, 0.01),
       Math.max((size.y * sy) / 2, 0.01),
       Math.max((size.z * sz) / 2, 0.01),
-    ).setTranslation(center.x * scale.x, center.y * scale.y, center.z * scale.z);
+    );
+    desc.setTranslation(center.x * scale.x, center.y * scale.y, center.z * scale.z);
   }
   return desc.setCollisionGroups(COLLISION_GROUP_WORLD);
 }
@@ -132,8 +144,16 @@ export function createObjectPhysics(
   const bodyDesc = createBodyDesc(type);
   bodyDesc.setTranslation(position.x, position.y, position.z);
   bodyDesc.setRotation({ x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w });
+  const colliderDesc = buildObjectColliderDesc(obj, source);
+  // A pushable piece (a crate) carries its own weight and damping.
+  const tuning = type === "dynamic" && source.type === "brush" ? getBrushById(source.brush ?? "")?.body : undefined;
+  if (tuning) {
+    if (tuning.linearDamping != null) bodyDesc.setLinearDamping(tuning.linearDamping);
+    if (tuning.angularDamping != null) bodyDesc.setAngularDamping(tuning.angularDamping);
+    if (tuning.mass != null) colliderDesc.setMass(tuning.mass);
+  }
   const body = world.createRigidBody(bodyDesc);
-  const collider = world.createCollider(buildObjectColliderDesc(obj, source), body);
+  const collider = world.createCollider(colliderDesc, body);
   return { body, collider };
 }
 

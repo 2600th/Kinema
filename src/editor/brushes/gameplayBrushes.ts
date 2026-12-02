@@ -112,7 +112,6 @@ function createSpikesMarker(): THREE.Object3D {
 export const CoinBrush: BrushDefinition = {
   id: "coin",
   label: "Coin",
-  shortcut: "",
   category: "play",
   hint: "A coin to collect. Ten of them restore a heart.",
   marker: true,
@@ -125,7 +124,6 @@ export const CoinBrush: BrushDefinition = {
 export const CheckpointBrush: BrushDefinition = {
   id: "checkpoint",
   label: "Checkpoint",
-  shortcut: "",
   category: "play",
   hint: "A flag the hero returns to after a fall.",
   marker: true,
@@ -137,7 +135,6 @@ export const CheckpointBrush: BrushDefinition = {
 export const GoalBrush: BrushDefinition = {
   id: "goal",
   label: "Goal",
-  shortcut: "",
   category: "play",
   hint: "The beacon that finishes the level. The level uses the first one.",
   marker: true,
@@ -149,7 +146,6 @@ export const GoalBrush: BrushDefinition = {
 export const BouncePadBrush: BrushDefinition = {
   id: "bounce",
   label: "Bounce",
-  shortcut: "",
   category: "play",
   hint: "A trampoline that launches the hero high.",
   icon: "M5 20h14M8 20l8-4-8-4 8-4M5 8h14",
@@ -160,7 +156,6 @@ export const BouncePadBrush: BrushDefinition = {
 export const SpikesBrush: BrushDefinition = {
   id: "spikes",
   label: "Spikes",
-  shortcut: "",
   category: "play",
   hint: "A hazard that costs a heart. Scale it to cover more ground.",
   marker: true,

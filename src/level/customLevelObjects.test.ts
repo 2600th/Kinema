@@ -100,6 +100,36 @@ describe("custom level objects", () => {
     expect(createObjectPhysics(physics.world, obj, brush("block"), "static")?.body.isFixed()).toBe(true);
   });
 
+  it("shapes scenery by what it is", () => {
+    for (const id of ["tree", "pine", "rock", "gate"]) {
+      expect(build(brush(id)).result?.collider.shapeType(), id).toBe(RAPIER.ShapeType.TriMesh);
+    }
+    expect(build(brush("mushroom")).result?.collider.shapeType()).toBe(RAPIER.ShapeType.Cylinder);
+    expect(build(brush("hedge")).result?.collider.shapeType()).toBe(RAPIER.ShapeType.Cuboid);
+    // Decoration to walk through, and creature markers, have no collider at all.
+    for (const id of ["bush", "flowers", "balloon", "chomper", "critter"]) {
+      expect(isNonPhysicalSource(brush(id)), id).toBe(true);
+      expect(build(brush(id)).result, id).toBeNull();
+    }
+  });
+
+  it("gives a crate its weight and marks it as something to grab", () => {
+    const physics = PhysicsWorld.create();
+    const obj = createSourceObject(brush("crate")) as THREE.Object3D;
+    new THREE.Scene().add(obj);
+    const result = createObjectPhysics(physics.world, obj, brush("crate"), "dynamic");
+    physics.step();
+    expect(result?.body.isDynamic()).toBe(true);
+    expect(result?.body.mass()).toBeCloseTo(30, 3);
+    expect(obj.userData.grabbable).toBe(true);
+  });
+
+  it("makes a mushroom a bounce pad", () => {
+    expect((createSourceObject(brush("mushroom")) as THREE.Object3D).userData.bouncePad).toMatchObject({
+      strength: 12,
+    });
+  });
+
   it("moves a body to where its object was dragged", () => {
     const { obj, result } = build(brush("block"));
     obj.position.set(7, 3, -1);
