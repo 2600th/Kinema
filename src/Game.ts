@@ -606,7 +606,6 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
     for (const system of this.systems) {
       system.setupLevel?.();
     }
-    // Ambient sci-fi drone sound
     this.audioManager.playMusic(2.0);
   }
 
@@ -615,6 +614,7 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
     for (const system of this.systems) {
       system.setupCustomLevel?.();
     }
+    this.audioManager.playMusic(2.0);
   }
 
   /** Setup the runtime systems for a single showcase station (`?station=` isolation). */
@@ -622,6 +622,7 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
     for (const system of this.systems) {
       system.setupStation?.(key);
     }
+    this.audioManager.playMusic(2.0);
   }
 
   teardownLevel(): void {
