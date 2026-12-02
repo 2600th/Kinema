@@ -8,9 +8,14 @@ test("objective beacon requires a full hold and shows charge feedback", async ({
   await page.waitForFunction(() => Boolean((window as any).__KINEMA__), undefined, { timeout: 60_000 });
   await page.evaluate(() => (window as any).__KINEMA__.waitFor("p.isGrounded === true", 60_000));
 
+  // The beacon stands 4 m right of the door. Stand 1.6 m in front of it, located from the door
+  // itself so moving the station can't strand the hero out of range.
   await page.evaluate(() => {
-    (window as any).__KINEMA__.teleportPlayer({ x: 4, y: 0.325, z: -8.4 });
-    (window as any).__KINEMA__.setCameraLook(-0.08, 0);
+    const api = (window as any).__KINEMA__;
+    const door = api.scene.getObjectByName("Door_door1");
+    const doorPosition = door.getWorldPosition(door.position.clone());
+    api.teleportPlayer({ x: doorPosition.x + 4, y: api.player.position.y, z: doorPosition.z + 1.6 });
+    api.setCameraLook(-0.08, 0);
   });
 
   const prompt = page.locator("#hud-prompt");
