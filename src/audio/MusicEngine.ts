@@ -140,6 +140,10 @@ export class MusicEngine {
 
     this.clock = new Tone.Loop((time) => {
       const s = scoreStep(this.step++);
+      // After a main-thread stall (level loads, tab switches) Tone replays every missed tick at
+      // once, all clamped to the current time. Skip late ticks: restarting a voice at the same
+      // instant throws, and a burst of stacked notes sounds wrong anyway.
+      if (time < Tone.getContext().currentTime) return;
       const velocity = s.accent ? 0.9 : 0.6;
       if (s.pad) this.padSynth.triggerAttackRelease([...s.pad], barHold, time, 0.7);
       if (s.bass) this.bassSynth.triggerAttackRelease(s.bass, eighth * 1.4, time, velocity);
