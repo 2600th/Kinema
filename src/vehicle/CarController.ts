@@ -719,6 +719,9 @@ export class CarController implements VehicleController {
   private readonly rideGeometry = DEFAULT_CAR_RIDE_GEOMETRY;
   private readonly wheelVisualBaseCenters = createWheelBaseCenters(this.rideGeometry);
   private readonly wheelQueryExcludedBody: RAPIER.RigidBody | null;
+  private readonly wheelBlockedColliders = new Set<number>();
+  /** Box around the chassis that holds everything a wheel ray can reach in one tick. */
+  private readonly wheelQueryHalfExtents: RAPIER.Vector3;
   private input: InputState | null = null;
   private speed = 0;
   private steerAngle = 0;
@@ -794,6 +797,13 @@ export class CarController implements VehicleController {
     this.spawnPosition.copy(position);
     this.spawnQuaternion.identity();
     this.wheelQueryExcludedBody = ignoredWheelQueryBody ?? null;
+    const wheelReach =
+      Math.max(CAR_TUNING.chassisHalfExtents.x, CAR_TUNING.chassisHalfExtents.z) +
+      this.rideGeometry.suspensionRestLength +
+      this.rideGeometry.suspensionMaxTravel +
+      this.rideGeometry.wheelRadius +
+      1;
+    this.wheelQueryHalfExtents = new RAPIER.Vector3(wheelReach, wheelReach, wheelReach);
 
     const bodyDesc = RAPIER.RigidBodyDesc.dynamic().setTranslation(position.x, position.y, position.z);
     this.body = this.physicsWorld.world.createRigidBody(bodyDesc);
@@ -956,7 +966,8 @@ export class CarController implements VehicleController {
     this.braking = command.braking;
 
     this.applyWheelCommand(command);
-    this.vehicleController.updateVehicle(dt, undefined, COLLISION_GROUP_VEHICLE, this.wheelQueryFilterPredicate);
+    this.refreshWheelBlockedColliders();
+    this.vehicleController.updateVehicle(dt, undefined, COLLISION_GROUP_VEHICLE, this.wheelSupportFilter);
     this.syncVehicleStateFromController(dt);
 
     const groundedNow = this.groundedWheelCount >= 2;
@@ -1250,6 +1261,26 @@ export class CarController implements VehicleController {
       excludedBody,
     );
   };
+
+  /**
+   * Rapier holds its body and collider sets for the whole vehicle update, so a filter that
+   * reads either of them from inside it fails (and the failure counts as "accept"). Decide
+   * which nearby colliders the wheels must ignore beforehand, and filter on that list alone.
+   */
+  private refreshWheelBlockedColliders(): void {
+    this.wheelBlockedColliders.clear();
+    this.physicsWorld.world.collidersWithAabbIntersectingAabb(
+      this.body.translation(),
+      this.wheelQueryHalfExtents,
+      (collider) => {
+        if (!this.wheelQueryFilterPredicate(collider)) this.wheelBlockedColliders.add(collider.handle);
+        return true;
+      },
+    );
+  }
+
+  private readonly wheelSupportFilter = (collider: RAPIER.Collider): boolean =>
+    !this.wheelBlockedColliders.has(collider.handle);
 
   private configureVehicleController(): void {
     for (let i = 0; i < this.wheelVisualBaseCenters.length; i++) {

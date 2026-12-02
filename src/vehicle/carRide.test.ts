@@ -77,4 +77,23 @@ describe("car ride on flat ground", () => {
     // Steering right turns the nose clockwise seen from above (yaw decreases).
     expect(car.getDebugState().headingYaw - startYaw).toBeLessThan(-0.6);
   });
+
+  it("looks through trigger volumes and loose props to the ground under its wheels", () => {
+    const { physics, car } = makeCar();
+    const groundHandle = physics.world.bodies.getAll()[0].handle;
+    const trigger = physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, 0.12, 0));
+    physics.world.createCollider(RAPIER.ColliderDesc.cuboid(4, 0.04, 4).setSensor(true), trigger);
+    // A plank lying under the front axle: the car shoves props aside, it does not ride up on them.
+    const plank = physics.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, 0.05, 1.4));
+    physics.world.createCollider(RAPIER.ColliderDesc.cuboid(2, 0.05, 0.3), plank);
+    step(physics, car, 120);
+    expect(car.getDebugState().wheelGroundHandles).toEqual([groundHandle, groundHandle, groundHandle, groundHandle]);
+  });
+
+  it("leaves the physics world free to dispose after a drive", () => {
+    const { physics, car } = makeCar();
+    step(physics, car, 30);
+    car.dispose();
+    expect(() => physics.dispose()).not.toThrow();
+  });
 });
