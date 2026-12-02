@@ -175,6 +175,8 @@ Good to know:
 | `npm run lint:fix` | Apply Biome fixes on `src/` |
 | `npm run assets:models` | Rebuild the character GLB from the source animation packs |
 | `npx playwright test` | Run Playwright browser coverage from `tests/` |
+| `node scripts/perf-matrix.mjs` | Measure frame rates under emulated device classes (needs `npm run dev` running) |
+| `node scripts/readme-screenshots.mjs` | Retake the README screenshots from the running game (needs `npm run dev` running) |
 
 Install the Playwright browser once with:
 
