@@ -4,10 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Kinema</title>
+  <meta name="theme-color" content="#2c7fe6" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
       --app-width: 100vw;
@@ -20,7 +18,8 @@
       min-width: 100vw;
       min-height: 100dvh;
       overflow: hidden;
-      background: #000;
+      /* First paint matches the toy-box sky so boot never flashes black. */
+      background: linear-gradient(180deg, #2c7fe6 0%, #5fb2ff 42%, #cfeaff 88%, #eef6ff 100%) fixed #5fb2ff;
       overscroll-behavior: none;
     }
     body { position: fixed; inset: 0; }

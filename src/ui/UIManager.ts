@@ -215,7 +215,7 @@ export class UIManager implements Disposable {
       border: "1px solid rgba(255,255,255,0.12)",
       background: "rgba(7, 10, 18, 0.82)",
       color: "#f5f7ff",
-      fontFamily: "'Outfit', system-ui, sans-serif",
+      fontFamily: "var(--font-display)",
       fontSize: "12px",
       fontWeight: "700",
       letterSpacing: "0.04em",

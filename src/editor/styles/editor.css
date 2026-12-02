@@ -1,6 +1,6 @@
 /* ============================================================
    Kinema Editor — Dark Floating-Panel Theme
-   Unified with game menu aesthetic (purple accent, Outfit font)
+   Unified with game menu aesthetic (purple accent, shared UI font tokens)
    ============================================================ */
 
 /* ----- Design Tokens ----- */
@@ -29,7 +29,7 @@
   --ke-blur: 18px;
   --ke-shadow: 0 18px 48px rgba(0, 0, 0, 0.36), 0 0 24px rgba(98, 230, 255, 0.08);
   --ke-transition: 150ms ease;
-  --ke-font: "Outfit", system-ui, sans-serif;
+  --ke-font: var(--font-body);
   --ke-font-mono: "JetBrains Mono", "Fira Code", monospace;
   --ke-font-size: 13px;
   --ke-font-size-sm: 11px;

@@ -1,0 +1,48 @@
+/*
+ * Kinema UI theme: bright "toy-box" design tokens shared by menus, HUD, loading screen and
+ * touch controls. Fonts are self-hosted (Fontsource, OFL) so the UI never waits on a CDN.
+ */
+@import "@fontsource-variable/fredoka";
+@import "@fontsource-variable/nunito";
+
+:root {
+  --font-display: "Fredoka Variable", "Fredoka", ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-body: "Nunito Variable", "Nunito", ui-rounded, system-ui, sans-serif;
+
+  /* Ink and surfaces */
+  --ui-ink: #1c2748;
+  --ui-ink-soft: #56628a;
+  --ui-ink-faint: #8a94b4;
+  --ui-surface: #ffffff;
+  --ui-surface-sunken: #eef3fb;
+  --ui-line: rgba(28, 39, 72, 0.1);
+
+  /* Accents (match TOY_PALETTE in src/level/style/toyStyle.ts) */
+  --ui-coral: #ff5a5f;
+  --ui-coral-deep: #d93b48;
+  --ui-aqua: #2ed3e6;
+  --ui-aqua-deep: #0fa3b8;
+  --ui-sunny: #ffc531;
+  --ui-sunny-deep: #e09a00;
+  --ui-mint: #36d39a;
+  --ui-heart: #ff4d6d;
+
+  /* Sky (matches TOYBOX_SKY_COLORS in src/renderer/toyboxSky.ts) */
+  --ui-sky-zenith: #2c7fe6;
+  --ui-sky-upper: #5fb2ff;
+  --ui-sky-horizon: #cfeaff;
+
+  /* Chunky "extruded" shadows: a solid ledge plus a soft drop */
+  --ui-shadow-pill: 0 5px 0 rgba(28, 39, 72, 0.14), 0 12px 24px rgba(28, 39, 72, 0.16);
+  --ui-shadow-pill-hover: 0 7px 0 rgba(28, 39, 72, 0.14), 0 18px 30px rgba(28, 39, 72, 0.2);
+  --ui-shadow-pill-press: 0 1px 0 rgba(28, 39, 72, 0.14), 0 4px 10px rgba(28, 39, 72, 0.14);
+  --ui-shadow-card: 0 8px 0 rgba(28, 39, 72, 0.1), 0 24px 48px rgba(28, 39, 72, 0.22);
+  --ui-focus-ring: 0 0 0 4px #fff, 0 0 0 8px var(--ui-aqua);
+
+  --ui-radius-pill: 999px;
+  --ui-radius-card: 30px;
+  --ui-radius-tile: 14px;
+
+  --ui-ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ui-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}

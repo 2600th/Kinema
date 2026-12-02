@@ -95,7 +95,7 @@ export class DebugPanel implements Disposable {
       "border-radius:10px",
       "box-shadow:0 10px 30px rgba(0,0,0,0.35)",
       "color:#d8e6f6",
-      "font:12px/1.4 Inter, Segoe UI, Arial, sans-serif",
+      "font:12px/1.4 var(--font-body), Segoe UI, Arial, sans-serif",
       "user-select:none",
       "pointer-events:auto",
       "z-index:1100",
