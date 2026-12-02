@@ -51,6 +51,8 @@ const _cameraAimDirection = new THREE.Vector3();
 const SENSITIVITY_STEP = 0.0002;
 const GAMEPAD_DEADZONE_STEP = 0.02;
 const GAMEPAD_CURVE_STEP = 0.1;
+/** Landing speed (m/s) past which a landing counts as hard: a double jump comes down at about 11. */
+const HARD_LANDING_SPEED = 11.5;
 
 /**
  * Top-level orchestrator.
@@ -212,10 +214,10 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
         }
       }),
       this.eventBus.on("player:landed", ({ impactSpeed }) => {
-        // Screen shake: scale trauma with fall speed, cap at 0.5
-        this.camera.addTrauma(Math.min(0.5, impactSpeed * 0.05));
-        // High-impact landings get hitstop + FOV punch
-        if (impactSpeed > 5) {
+        // An ordinary jump lands at about 9 m/s: a light shake, no freeze. The shake grows with the
+        // fall, and only a drop from well above jump height earns the hitstop and FOV punch.
+        this.camera.addTrauma(Math.min(0.5, Math.max(0, impactSpeed - 4) * 0.045));
+        if (impactSpeed > HARD_LANDING_SPEED) {
           this.hitstop.trigger(0.05);
           this.fovPunch.punch(3);
         }

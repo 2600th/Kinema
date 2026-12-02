@@ -9,8 +9,9 @@ export interface DropShadowLook {
 export function dropShadowLook(height: number, maxHeight: number, baseOpacity: number): DropShadowLook {
   const t = Math.min(1, Math.max(0, height / maxHeight));
   if (height > maxHeight) return { scale: 0.5, opacity: 0 };
-  // Shrinks and softens as the hero rises, like a contact shadow under a small sun disc.
-  return { scale: 1 - 0.5 * t, opacity: baseOpacity * (1 - 0.65 * t) };
+  // Shrinks and softens as the hero rises, like a contact shadow under a small sun disc, but stays
+  // firm through a jump's height: it is how the player judges where they will come down.
+  return { scale: 1 - 0.45 * t, opacity: baseOpacity * (1 - 0.5 * t) };
 }
 
 let sharedTexture: THREE.CanvasTexture | null = null;
@@ -23,8 +24,10 @@ function getShadowTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext("2d");
   if (ctx) {
     const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    // A firm core with a short soft edge: a disc, not a smudge.
     gradient.addColorStop(0, "rgba(255,255,255,1)");
-    gradient.addColorStop(0.55, "rgba(255,255,255,0.75)");
+    gradient.addColorStop(0.62, "rgba(255,255,255,0.96)");
+    gradient.addColorStop(0.86, "rgba(255,255,255,0.4)");
     gradient.addColorStop(1, "rgba(255,255,255,0)");
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, size, size);
@@ -46,7 +49,9 @@ export interface DropShadowOptions {
   color: THREE.ColorRepresentation;
 }
 
-const DEFAULT_OPTIONS: DropShadowOptions = { radius: 0.42, maxHeight: 12, opacity: 0.42, color: 0x1c2748 };
+// Strong on purpose: the lit floor is brighter than white before tone mapping, so a gentle blend
+// all but disappears on pale tiles, and the sun's own shadow (off to one side) reads louder.
+const DEFAULT_OPTIONS: DropShadowOptions = { radius: 0.44, maxHeight: 12, opacity: 0.66, color: 0x1c2748 };
 
 /**
  * Platformer drop shadow: a soft disc projected straight down onto whatever is below a
