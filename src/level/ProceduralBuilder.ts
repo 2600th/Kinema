@@ -673,38 +673,46 @@ export class ProceduralBuilder {
       });
       this.createDynamicBox(
         "PushCubeS",
-        new THREE.Vector3(0, bayTopY + 0.5, zGrab + 2),
+        new THREE.Vector3(-4, bayTopY + 0.5, zGrab - 0.5),
         new THREE.Vector3(1.0, 1.0, 1.0),
         grabbableMat,
         { grabbable: true, grabWeight: 0.85, mass: 18, linearDamping: 0.5, angularDamping: 1.1 },
       );
       this.createDynamicBox(
         "PushCubeM",
-        new THREE.Vector3(0, bayTopY + 0.65, zGrab),
+        new THREE.Vector3(0, bayTopY + 0.65, zGrab - 0.5),
         new THREE.Vector3(1.3, 1.3, 1.3),
         grabbableMat,
         { grabbable: true, grabWeight: 0.6, mass: 30, linearDamping: 0.56, angularDamping: 1.2 },
       );
       this.createDynamicBox(
         "PushCubeL",
-        new THREE.Vector3(0, bayTopY + 0.8, zGrab - 3),
+        new THREE.Vector3(4.4, bayTopY + 0.8, zGrab - 0.5),
         new THREE.Vector3(1.6, 1.6, 1.6),
         grabbableMat,
         { grabbable: true, grabWeight: 0.4, mass: 46, linearDamping: 0.62, angularDamping: 1.3 },
       );
       this.createDynamicBox(
         "PushCubeTinyA",
-        new THREE.Vector3(3.5, bayTopY + 0.25, zGrab),
+        new THREE.Vector3(2.2, bayTopY + 0.25, zGrab + 3),
         new THREE.Vector3(0.5, 0.5, 0.5),
         obstacleMat,
         { grabbable: false, mass: 7.5, linearDamping: 0.42, angularDamping: 0.9 },
       );
       this.createDynamicBox(
         "PushCubeTinyB",
-        new THREE.Vector3(-3.5, bayTopY + 0.25, zGrab),
+        new THREE.Vector3(-2.2, bayTopY + 0.25, zGrab + 3),
         new THREE.Vector3(0.5, 0.5, 0.5),
         obstacleMat,
         { grabbable: false, mass: 7.5, linearDamping: 0.42, angularDamping: 0.9 },
+      );
+      // A low curb behind the boxes: push one into it and it stops; the player can hop it.
+      this.createFixedStaticBox(
+        "GrabCurb",
+        new THREE.Vector3(16, 0.45, 0.5),
+        new THREE.Vector3(0, bayTopY + 0.225, zGrab - 4.6),
+        new THREE.Euler(),
+        obstacleMat,
       );
       this.createSpinningToy(new THREE.Vector3(14, 2.5, zGrab - 2), obstacleMat);
     } // end grab
