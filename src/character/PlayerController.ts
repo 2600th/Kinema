@@ -836,8 +836,9 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     if (jumped) {
       const position = this.body.translation();
       _ropeJumpPos.set(position.x, position.y, position.z);
+      // A launch from a swing is an aerial jump: sparkle burst and the bigger camera kick, no ground puff.
       this.eventBus.emit("player:jumped", {
-        airJump: false,
+        airJump: true,
         run: false,
         jumpVel: this.body.linvel().y,
         position: _ropeJumpPos.clone(),

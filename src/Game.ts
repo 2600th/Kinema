@@ -171,10 +171,15 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
 
     // Listen for interact state to trigger interactions
     this.unsubs.push(
-      this.eventBus.on("player:stateChanged", ({ current }) => {
+      this.eventBus.on("player:stateChanged", ({ previous, current }) => {
         if (current === STATE.interact) {
           this.interactionManager.refreshFocusFromPosition(this.playerController.position);
           this.interactionManager.triggerInteraction();
+        }
+        // Catching a rope: a small jolt as the hero's weight comes onto it.
+        if (current === STATE.rope && previous !== STATE.rope) {
+          this.camera.addTrauma(0.06);
+          this.fovPunch.punch(-1.2);
         }
       }),
       // Camera/juice event handlers (stay in Game)
