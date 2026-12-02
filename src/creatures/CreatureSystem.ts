@@ -113,7 +113,8 @@ export class CreatureSystem implements RuntimeSystem {
   }
 
   setupStation(key: string): void {
-    if (key === "navigation") this.populate();
+    // The creature garden bay, and the garden the Sky Garden Run passes through.
+    if (key === "navigation" || key === "adventure") this.populate();
   }
 
   teardownLevel(): void {

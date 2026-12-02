@@ -1,14 +1,26 @@
 import { COLLISION_GROUP_WORLD } from "@core/constants";
 import type { SpawnPointData } from "@core/types";
 import RAPIER from "@dimforge/rapier3d";
+import {
+  ADVENTURE_CRATE,
+  ADVENTURE_GARDEN_CENTER,
+  ADVENTURE_PLATFORMS,
+  ADVENTURE_SIGNS,
+  ADVENTURE_TRAMPOLINE,
+  type AdventurePlatform,
+  adventureToWorld,
+  type CourseVec,
+} from "@level/AdventureLayout";
 import { GrassEffect } from "@level/GrassEffect";
 import { createBush, createFlower, createRock, createTree, scatterProps } from "@level/ProceduralProps";
 import {
   getShowcaseBayTopY,
   getShowcaseStationZ,
+  SHOWCASE_COURSE_KEY,
   SHOWCASE_ENTRANCE_START_Z,
   SHOWCASE_LAYOUT,
   SHOWCASE_STATION_ORDER,
+  type ShowcaseBayKey,
   type ShowcaseStationKey,
   STATION_SPAWN_OVERRIDES,
 } from "@level/ShowcaseLayout";
@@ -209,9 +221,11 @@ export class ProceduralBuilder {
     const isTarget = (key: ShowcaseStationKey): boolean => buildAll || this.stationFilterKey === key;
     // The vehicles station gets a wide kerbed arena: a car at full speed crosses 30 m in a second.
     const vehicleArena = this.stationFilterKey === "vehicles";
+    // The designed course brings its own islands: no station floor, bay pedestal or lamp.
+    const course = this.stationFilterKey === SHOWCASE_COURSE_KEY;
     const stationFloorSize = vehicleArena ? new THREE.Vector3(84, 1, 72) : new THREE.Vector3(60, 1, 30);
 
-    if (!buildAll) {
+    if (!buildAll && !course) {
       // Minimal floor so the player doesn't fall through
       const stationZ = getShowcaseStationZ(this.stationFilterKey!);
       const stationFloor = new THREE.Mesh(
@@ -358,7 +372,11 @@ export class ProceduralBuilder {
     ];
 
     // Bay pedestals: all in normal mode, single target in station mode.
-    const stationKeys = buildAll ? SHOWCASE_STATION_ORDER : [this.stationFilterKey!];
+    const stationKeys: ShowcaseBayKey[] = buildAll
+      ? SHOWCASE_STATION_ORDER
+      : this.stationFilterKey && this.stationFilterKey !== SHOWCASE_COURSE_KEY
+        ? [this.stationFilterKey]
+        : [];
     const bayZ = stationKeys.map((k) => getShowcaseStationZ(k));
     for (let i = 0; i < bayZ.length; i++) {
       const z = bayZ[i];
@@ -1422,16 +1440,21 @@ export class ProceduralBuilder {
 
     // --- Visual polish (skip in single-station mode) ---
     // Open-air design: only floor-level decorations, no wall/ceiling references.
+    if (course) await this.createAdventureCourse(getShowcaseStationZ(SHOWCASE_COURSE_KEY));
+
     if (buildAll) {
       this.addFloorCenterline(hallLength, showcaseCenterZ);
       this.addDustMotes(hallWidth, hallLength, showcaseCenterZ);
     } // end buildAll visual polish
 
     // Cotton-ball cloud sea + sky puffs so the walkway reads as a floating toy island.
-    const cloudCenterZ = buildAll ? showcaseCenterZ : getShowcaseStationZ(this.stationFilterKey!);
+    // The course runs ~105 m onward (-Z) from its origin, so its clouds centre on its middle.
+    const cloudCenterZ = buildAll ? showcaseCenterZ : getShowcaseStationZ(this.stationFilterKey!) - (course ? 50 : 0);
     const cloudHalf = buildAll
       ? new THREE.Vector2(hallWidth / 2, hallLength / 2)
-      : new THREE.Vector2(stationFloorSize.x / 2, stationFloorSize.z / 2);
+      : course
+        ? new THREE.Vector2(34, 66)
+        : new THREE.Vector2(stationFloorSize.x / 2, stationFloorSize.z / 2);
     const clouds = createToyboxClouds({
       bounds: new THREE.Box2(
         new THREE.Vector2(-cloudHalf.x, cloudCenterZ - cloudHalf.y),
@@ -1447,7 +1470,7 @@ export class ProceduralBuilder {
     // station gets a lighter ring so its demo still sits in the same world, not a void.
     {
       // Islands ring a wider box around one station so they stay distant backdrop.
-      const islandHalf = buildAll ? cloudHalf : new THREE.Vector2(70, 70);
+      const islandHalf = buildAll ? cloudHalf : course ? new THREE.Vector2(80, 110) : new THREE.Vector2(70, 70);
       const islands = createToyboxIslands({
         bounds: new THREE.Box2(
           new THREE.Vector2(-islandHalf.x, cloudCenterZ - islandHalf.y),
@@ -1461,6 +1484,71 @@ export class ProceduralBuilder {
     }
 
     // spawnPoint is set to the showcase corridor near the top of this method.
+  }
+
+  /** Sky Garden Run: build the designed course laid out in AdventureLayout.ts. */
+  private async createAdventureCourse(originZ: number): Promise<void> {
+    const at = (local: CourseVec) => {
+      const world = adventureToWorld(local, originZ);
+      return new THREE.Vector3(world.x, world.y, world.z);
+    };
+    const materials = new Map<string, THREE.Material>();
+    const materialFor = (color: AdventurePlatform["color"]) => {
+      let material = materials.get(color);
+      if (!material) {
+        material = createToyMaterial(TOY_PALETTE[color], {
+          tiled: true,
+          maxAnisotropy: this.maxAnisotropy,
+          roughness: 0.46,
+        });
+        materials.set(color, material);
+      }
+      return material;
+    };
+
+    for (const platform of ADVENTURE_PLATFORMS) {
+      const size = new THREE.Vector3(...platform.size);
+      const center = at(platform.top);
+      center.y -= size.y / 2;
+      const name = `Adventure${platform.name}`;
+      if (platform.ride) {
+        const { axis, speed, amplitude } = platform.ride;
+        this.createKinematicPlatform(name, size, center, axis, speed, amplitude, materialFor(platform.color));
+      } else {
+        this.createFixedStaticBox(name, size, center, new THREE.Euler(), materialFor(platform.color));
+      }
+    }
+    await this.yieldProgress(0.8);
+
+    const crateMat = new THREE.MeshPhysicalMaterial({
+      color: 0x4fa8d8,
+      roughness: 0.3,
+      clearcoat: 1,
+      clearcoatRoughness: 0.05,
+    });
+    const crate = ADVENTURE_CRATE.size;
+    this.createDynamicBox(
+      "AdventureCrate",
+      at(ADVENTURE_CRATE.position),
+      new THREE.Vector3(crate, crate, crate),
+      crateMat,
+      {
+        grabbable: true,
+        grabWeight: 0.6,
+        mass: 30,
+        linearDamping: 0.56,
+        angularDamping: 1.2,
+      },
+    );
+    this.createTrampoline(at(ADVENTURE_TRAMPOLINE));
+    for (const sign of ADVENTURE_SIGNS) {
+      this.createSectionLabel(sign.text, at(sign.position), sign.width, 2.25);
+    }
+
+    // The garden is the creature bay's navmesh platform; its walking surface sits 0.07 m
+    // above the height the bay builder is given.
+    const garden = at(ADVENTURE_GARDEN_CENTER);
+    await this.createNavcatBay(garden.z, garden.y - 0.07);
   }
 
   private registerAnimatedMaterial(mat: THREE.MeshStandardMaterial, baseIntensity: number, speed: number): void {

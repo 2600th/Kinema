@@ -35,15 +35,24 @@ export const SHOWCASE_LAYOUT = {
     vfx: -200 + SHOWCASE_STATION_SHIFT_Z,
     navigation: -240 + SHOWCASE_STATION_SHIFT_Z,
     portals: -270 + SHOWCASE_STATION_SHIFT_Z,
+    // Not a corridor bay: the Sky Garden Run course, built only when picked on its own.
+    adventure: -360,
   },
 } as const;
 
 export type ShowcaseStationKey = keyof typeof SHOWCASE_LAYOUT.stations;
+/** The designed course; every other station is a feature bay along the corridor. */
+export const SHOWCASE_COURSE_KEY = "adventure";
+export type ShowcaseBayKey = Exclude<ShowcaseStationKey, typeof SHOWCASE_COURSE_KEY>;
+
+export function isShowcaseStationKey(value: string): value is ShowcaseStationKey {
+  return Object.hasOwn(SHOWCASE_LAYOUT.stations, value);
+}
 export type ShowcaseReviewSpawnKey = ShowcaseStationKey | "entrance" | "overviewMid" | "overviewEnd";
 export const SHOWCASE_ENTRANCE_START_Z = SHOWCASE_LAYOUT.stations.steps + 14;
 
 // Corridor order from entrance (positive Z) to end wall (negative Z).
-export const SHOWCASE_STATION_ORDER: ShowcaseStationKey[] = [
+export const SHOWCASE_STATION_ORDER: ShowcaseBayKey[] = [
   "steps",
   "slopes",
   "movement",
@@ -76,6 +85,7 @@ export const SHOWCASE_STATION_INFO: Record<ShowcaseStationKey, { title: string; 
   vfx: { title: "Visual Effects", blurb: "Dissolve, fire, lightning and rain" },
   navigation: { title: "Creature Garden", blurb: "Navmesh critters, chompers to stomp" },
   portals: { title: "Warp Rings", blurb: "Live portals that keep your momentum" },
+  adventure: { title: "Sky Garden Run", blurb: "Hop, ride, push, swing and stomp your way to the summit" },
 };
 
 export const STATION_SPAWN_OVERRIDES: Partial<
@@ -101,6 +111,8 @@ export const STATION_SPAWN_OVERRIDES: Partial<
   vfx: { offset: [0, 0, 2] },
   navigation: { offset: [0, 0, 4] },
   portals: { offset: [0, 0, 4] },
+  // Stations spawn 10 m in front of their origin; the course starts on its first island.
+  adventure: { offset: [0, 0, -7.5] },
 };
 
 export function getShowcaseStationZ(key: ShowcaseStationKey): number {
@@ -258,6 +270,15 @@ export const PROCEDURAL_REVIEW_SPAWNS: Record<ShowcaseReviewSpawnKey, ShowcaseRe
     rotation: [0, 0, 0],
     cameraYaw: 0,
     cameraPitch: -0.22,
+  },
+  adventure: {
+    key: "adventure",
+    label: "Sky Garden Run",
+    station: "adventure",
+    offset: [0, REVIEW_GROUND_Y, 2.5],
+    rotation: [0, 0, 0],
+    cameraYaw: 0,
+    cameraPitch: -0.18,
   },
   navigation: {
     key: "navigation",

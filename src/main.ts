@@ -52,7 +52,7 @@ async function bootstrap(): Promise<void> {
     { VehicleManager },
     { MenuManager },
     { LevelSaveStore },
-    { SHOWCASE_STATION_ORDER, PROCEDURAL_REVIEW_SPAWN_ORDER, resolveProceduralReviewSpawn },
+    { isShowcaseStationKey, PROCEDURAL_REVIEW_SPAWN_ORDER, resolveProceduralReviewSpawn },
     { Game },
     { AssetLoader },
   ] = await Promise.all([
@@ -778,10 +778,7 @@ async function bootstrap(): Promise<void> {
       menuManager?.dispose();
     });
   };
-  if (
-    stationParam &&
-    SHOWCASE_STATION_ORDER.includes(stationParam as import("@level/ShowcaseLayout").ShowcaseStationKey)
-  ) {
+  if (stationParam && isShowcaseStationKey(stationParam)) {
     await startStation(stationParam);
     gameLoop.start();
     registerUnload(null);

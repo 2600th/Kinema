@@ -1,5 +1,10 @@
 import { type LevelSaveMeta, LevelSaveStore } from "@level/LevelSaveStore";
-import { SHOWCASE_STATION_INFO, SHOWCASE_STATION_ORDER, type ShowcaseStationKey } from "@level/ShowcaseLayout";
+import {
+  SHOWCASE_COURSE_KEY,
+  SHOWCASE_STATION_INFO,
+  SHOWCASE_STATION_ORDER,
+  type ShowcaseStationKey,
+} from "@level/ShowcaseLayout";
 
 interface LevelSelectOptions {
   onSelectLevel: (key: string) => void;
@@ -32,6 +37,13 @@ export class LevelSelectMenu {
     proceduralBtn.textContent = "Full Showcase";
     proceduralBtn.addEventListener("click", () => this.options.onPlayProcedural());
     this.root.appendChild(proceduralBtn);
+
+    // The designed course: every mechanic strung into one level with a start and a summit.
+    this.root.appendChild(this.createSectionHeader("Adventure"));
+    const courseGrid = document.createElement("div");
+    courseGrid.className = "menu-station-grid";
+    courseGrid.appendChild(this.createStationCard(SHOWCASE_COURSE_KEY));
+    this.root.appendChild(courseGrid);
 
     // One card per showcase station, loaded on its own for a quick look
     this.root.appendChild(this.createSectionHeader("Feature demos"));

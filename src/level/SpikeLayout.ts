@@ -1,4 +1,10 @@
-import { getShowcaseBayTopY, getShowcaseStationZ, type ShowcaseStationKey } from "@level/ShowcaseLayout";
+import { ADVENTURE_SPIKES, adventureToWorld } from "@level/AdventureLayout";
+import {
+  getShowcaseBayTopY,
+  getShowcaseStationZ,
+  SHOWCASE_COURSE_KEY,
+  type ShowcaseStationKey,
+} from "@level/ShowcaseLayout";
 import * as THREE from "three";
 
 export interface SpikePlacement {
@@ -57,6 +63,20 @@ function toWorldPosition(station: ShowcaseStationKey, offset: readonly [number, 
 }
 
 export function getProceduralSpikePlacements(station?: ShowcaseStationKey | null): SpikePlacement[] {
+  if (station === SHOWCASE_COURSE_KEY) {
+    const originZ = getShowcaseStationZ(station);
+    return ADVENTURE_SPIKES.map((entry, index) => {
+      const world = adventureToWorld(entry.position, originZ);
+      return {
+        id: `${station}-spike-${index + 1}`,
+        station,
+        position: new THREE.Vector3(world.x, world.y + 0.06, world.z),
+        size: new THREE.Vector3(entry.size[0], entry.size[1], entry.size[2]),
+        rotationY: 0,
+        accentColor: entry.color,
+      };
+    });
+  }
   const stations = station ? [station] : (Object.keys(STATION_LOCAL_SPIKES) as ShowcaseStationKey[]);
   const placements: SpikePlacement[] = [];
 

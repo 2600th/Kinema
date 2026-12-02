@@ -2,8 +2,14 @@ import type { PlayerController } from "@character/PlayerController";
 import type { EventBus } from "@core/EventBus";
 import { ObjectiveManager } from "@core/ObjectiveManager";
 import type { RuntimeSystem } from "@core/RuntimeSystem";
+import { ADVENTURE_CHECKPOINTS, adventureToWorld } from "@level/AdventureLayout";
 import { CheckpointManager } from "@level/CheckpointManager";
-import { getShowcaseBayTopY, getShowcaseStationZ } from "@level/ShowcaseLayout";
+import {
+  getShowcaseBayTopY,
+  getShowcaseStationZ,
+  SHOWCASE_COURSE_KEY,
+  type ShowcaseStationKey,
+} from "@level/ShowcaseLayout";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import type { RendererManager } from "@renderer/RendererManager";
 import * as THREE from "three";
@@ -44,6 +50,20 @@ export class CheckpointObjectiveSystem implements RuntimeSystem {
     this.objectiveManager.setObjectives([
       { id: "reach-checkpoint", text: "Reach a checkpoint" },
       { id: "activate-beacon", text: "Activate the beacon" },
+    ]);
+  }
+
+  /** Only the designed course has checkpoints and objectives of its own; bays have none. */
+  setupStation(key: ShowcaseStationKey): void {
+    if (key !== SHOWCASE_COURSE_KEY) return;
+    const originZ = getShowcaseStationZ(key);
+    for (const checkpoint of ADVENTURE_CHECKPOINTS) {
+      const world = adventureToWorld(checkpoint.position, originZ);
+      this.checkpointManager.addCheckpoint(checkpoint.id, new THREE.Vector3(world.x, world.y + 0.12, world.z), 2.2);
+    }
+    this.objectiveManager.setObjectives([
+      { id: "reach-checkpoint", text: "Hop the stones to the first checkpoint" },
+      { id: "activate-beacon", text: "Light the beacon on the summit" },
     ]);
   }
 

@@ -10,6 +10,7 @@ import { ObjectiveBeacon } from "@interaction/interactables/ObjectiveBeacon";
 import { PhysicsRope } from "@interaction/interactables/PhysicsRope";
 import { ThrowableObject } from "@interaction/interactables/ThrowableObject";
 import { VehicleSeat } from "@interaction/interactables/VehicleSeat";
+import { ADVENTURE_BEACON, ADVENTURE_ROPE_ANCHOR, adventureToWorld, type CourseVec } from "@level/AdventureLayout";
 import type { LevelManager } from "@level/LevelManager";
 import { getShowcaseBayTopY, getShowcaseStationZ, type ShowcaseStationKey } from "@level/ShowcaseLayout";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
@@ -170,6 +171,28 @@ export class InteractableSystem implements RuntimeSystem {
       case "grab":
         this.spawnGrabbables();
         break;
+      case "adventure": {
+        // Sky Garden Run: the crate, the rope over the gap and the summit beacon.
+        const originZ = getShowcaseStationZ("adventure");
+        const at = (local: CourseVec) => {
+          const world = adventureToWorld(local, originZ);
+          return new THREE.Vector3(world.x, world.y, world.z);
+        };
+        this.spawnGrabbables();
+        const rope = new PhysicsRope(
+          "rope1",
+          at(ADVENTURE_ROPE_ANCHOR),
+          this.renderer.scene,
+          this.physicsWorld,
+          this.playerController,
+        );
+        this.rope = rope;
+        const beacon = new ObjectiveBeacon("beacon1", at(ADVENTURE_BEACON), this.renderer.scene, this.physicsWorld);
+        this.interactionManager.register(rope);
+        this.interactionManager.register(beacon);
+        this.runtimeInteractables.push(rope, beacon);
+        break;
+      }
       case "throw":
         this.spawnThrowableObjects();
         break;
