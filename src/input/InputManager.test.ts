@@ -186,6 +186,8 @@ describe("InputManager", () => {
     const look = manager.pollLook(1 / 60);
     expect(look.lookDX).not.toBe(0);
     expect(look.lookDY).not.toBe(0);
+    // One second of light (0.4) stick deflection must turn the camera a usable amount (> 20°).
+    expect(Math.abs(manager.pollLook(1).lookDX) * 0.002).toBeGreaterThan(0.35);
     manager.dispose();
   });
 

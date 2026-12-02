@@ -5,7 +5,11 @@ import { getPointerLockRequest } from "./pointerLock";
 import type { TouchControlsManager } from "./TouchControlsManager";
 
 const GAMEPAD_MOVE_THRESHOLD = 0.25;
-const GAMEPAD_LOOK_SPEED = 18;
+/**
+ * Right-stick look rate at full deflection, in mouse-pixel units per second. Look deltas are
+ * scaled by the camera's mouse sensitivity (0.002 rad/px by default), giving roughly 150°/s.
+ */
+const GAMEPAD_LOOK_SPEED = 1300;
 
 /** Look deltas consumed per render frame for high-refresh-rate responsiveness. */
 export interface LookState {
