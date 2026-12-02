@@ -227,12 +227,12 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     });
     this.eventBus.on("player:damaged", ({ reason }) => {
       this.damagePulse = 1;
-      if (reason === "spike" && this.spikeDamageClipName && this.animator) {
+      if (reason !== "fall" && this.spikeDamageClipName && this.animator) {
         this.animator.playOneShot(this.spikeDamageClipName, 0.08);
       }
     });
     this.eventBus.on("player:invulnerabilityChanged", ({ active, reason }) => {
-      this.damageBlinkActive = active && reason === "spike";
+      this.damageBlinkActive = active && reason !== "fall";
       this.damageBlinkTime = 0;
       if (!this.damageBlinkActive) {
         this.applyDamageVisual(this.damagePulse);
@@ -705,6 +705,29 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
 
   setActive(active: boolean): void {
     this.active = active;
+  }
+
+  /**
+   * Launch the hero straight up (enemy stomps, bounce pads): keeps horizontal momentum,
+   * refills air jumps and leaves the ground cleanly.
+   */
+  launch(upSpeed: number): void {
+    const v = this.body.linvel();
+    this.body.setLinvel({ x: v.x, y: upSpeed, z: v.z }, true);
+    this.motor.onJumpFired();
+    this.jumpActive = false;
+    this.remainingAirJumps = this.config.maxAirJumps;
+    this.verticalVelocity = upSpeed;
+    this.squashStretch.impulse(3);
+  }
+
+  /** Shove the hero away along (dirX, dirZ) with a small hop, e.g. when hit by an enemy. */
+  knockback(dirX: number, dirZ: number, horizontalSpeed: number, upSpeed: number): void {
+    const len = Math.hypot(dirX, dirZ) || 1;
+    this.body.setLinvel({ x: (dirX / len) * horizontalSpeed, y: upSpeed, z: (dirZ / len) * horizontalSpeed }, true);
+    this.motor.onJumpFired();
+    this.jumpActive = false;
+    this.verticalVelocity = upSpeed;
   }
 
   suppressInteract(frames = 2): void {
