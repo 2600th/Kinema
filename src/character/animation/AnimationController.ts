@@ -3,6 +3,7 @@ import { STATE } from "@core/types";
 import * as THREE from "three";
 import { AnimationUtils } from "three";
 import type { AnimationProfile } from "./AnimationProfile";
+import { ArmReach } from "./armReach";
 import type { CharacterModel } from "./CharacterModel";
 
 const FADE_LOCOMOTION = 0.15;
@@ -31,6 +32,7 @@ export interface AnimationEventListener {
 
 export class AnimationController implements Disposable {
   private mixer: THREE.AnimationMixer;
+  private readonly armReach: ArmReach;
   private actions = new Map<string, THREE.AnimationAction>();
   private currentState: StateId | null = null;
   private currentAction: THREE.AnimationAction | null = null;
@@ -108,6 +110,7 @@ export class AnimationController implements Disposable {
   ) {
     this.additiveClipNames = new Set(profile.additiveOneShots ?? []);
     this.mixer = new THREE.AnimationMixer(model.root);
+    this.armReach = new ArmReach(model.root);
     this.mixer.addEventListener("finished", this.onMixerFinished);
     this.mixer.addEventListener("loop", this.onMixerLoop);
     this.buildActions();
@@ -377,6 +380,11 @@ export class AnimationController implements Disposable {
   }
 
   /** Reset the one-shot override so FSM-driven animations resume. */
+  /** Reach both hands to a world-space grip (e.g. a rope overhead), or null to let go. */
+  setArmReach(target: THREE.Vector3 | null): void {
+    this.armReach.setTarget(target);
+  }
+
   resetOneShot(): void {
     this.oneShotActive = false;
   }
@@ -412,6 +420,7 @@ export class AnimationController implements Disposable {
     }
 
     this.mixer.update(dt);
+    this.armReach.apply(dt);
 
     // Check animation event markers on one-shot clips (after mixer.update so time is current)
     const oneShotAction = this.additiveAction ?? (this.oneShotActive ? this.currentAction : null);
