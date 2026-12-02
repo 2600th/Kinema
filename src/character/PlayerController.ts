@@ -721,6 +721,20 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     this.squashStretch.impulse(3);
   }
 
+  /**
+   * Move the hero through a portal: new capsule centre and velocity, and turn the facing by
+   * `yawDelta`. Interpolation history is reset so the render does not smear across the jump.
+   */
+  portalWarp(center: THREE.Vector3, velocity: THREE.Vector3, yawDelta: number): void {
+    this.body.setTranslation({ x: center.x, y: center.y, z: center.z }, true);
+    this.body.setLinvel({ x: velocity.x, y: velocity.y, z: velocity.z }, true);
+    this.currPosition.copy(center);
+    this.prevPosition.copy(center);
+    this.mesh.position.copy(center);
+    this.mesh.rotation.y += yawDelta;
+    this.verticalVelocity = velocity.y;
+  }
+
   /** Shove the hero away along (dirX, dirZ) with a small hop, e.g. when hit by an enemy. */
   knockback(dirX: number, dirZ: number, horizontalSpeed: number, upSpeed: number): void {
     const len = Math.hypot(dirX, dirZ) || 1;
@@ -936,6 +950,16 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
 
   get position(): THREE.Vector3 {
     return this.currPosition;
+  }
+
+  /** Heading of the hero's visual (radians about +Y; 0 faces +Z). */
+  get facingYaw(): number {
+    return this.mesh.rotation.y;
+  }
+
+  /** Distance from the capsule centre down to the feet (including the float gap). */
+  get feetOffset(): number {
+    return this.currentCapsuleHalfHeight + this.config.capsuleRadius + this.config.floatHeight;
   }
 
   /** Interpolated mesh position for render-frame consumers (camera, lighting). */

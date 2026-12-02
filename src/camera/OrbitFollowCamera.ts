@@ -181,6 +181,16 @@ export class OrbitFollowCamera implements Updatable, Disposable {
     this.camera.lookAt(this.pivotPosition);
   }
 
+  /**
+   * Follow the hero through a portal: turn the orbit by the portal's yaw change and cut to the
+   * new position, so the view keeps looking the way the hero is travelling.
+   */
+  applyPortalTurn(yawDelta: number): void {
+    this.targetYaw += yawDelta;
+    this.yaw += yawDelta;
+    this.snapToTarget();
+  }
+
   /** Set yaw and pitch directly (for headless screenshot capture). */
   snapToAngle(yaw: number, pitch: number): void {
     this.targetYaw = yaw;

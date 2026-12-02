@@ -102,6 +102,7 @@ export class RendererManager implements Disposable {
   private toneExposure = 1.0;
   private resolutionScale = 1;
   private readonly adaptiveResolution = new AdaptiveResolution();
+  private readonly beforeRenderCallbacks = new Set<() => void>();
   private dynamicResolutionEnabled = true;
   private lastRenderTime = 0;
   private envRotationDegrees = 0;
@@ -275,6 +276,7 @@ export class RendererManager implements Disposable {
   /** Render one frame. */
   render(): void {
     this.updateDynamicResolution();
+    for (const callback of this.beforeRenderCallbacks) callback();
     if (!this.isWebGPUPipeline && this.scene.children.length !== this.lastCompatibilitySceneChildCount) {
       const sanitization = sanitizeSceneForCompatibility(this.scene);
       this.lastCompatibilitySceneChildCount = this.scene.children.length;
@@ -502,6 +504,12 @@ export class RendererManager implements Disposable {
     if (nextValue === null) return;
     this.resolutionScale = nextValue;
     this.applyQualitySettings();
+  }
+
+  /** Run `callback` right before each frame renders (e.g. portal views). Returns an unsubscribe. */
+  onBeforeRender(callback: () => void): () => void {
+    this.beforeRenderCallbacks.add(callback);
+    return () => this.beforeRenderCallbacks.delete(callback);
   }
 
   /** Let the renderer lower and restore its render scale to hold 60 fps. */
