@@ -19,6 +19,11 @@ const _rv3B = new RAPIER.Vector3(0, 0, 0);
 
 // Shape cast sphere for ground detection (slightly smaller than capsule to avoid wall hits)
 const _groundSphere = new RAPIER.Ball(0.25);
+
+/** Longest time after a jump during which a still-rising body is kept ungrounded. */
+const JUMP_ASCENT_SUPPRESS_SECONDS = 0.6;
+/** Upward speed relative to the ground above which a body counts as rising off it. */
+const JUMP_ASCENT_MIN_RISE_SPEED = 0.5;
 const _identityQuat = new RAPIER.Quaternion(0, 0, 0, 1);
 
 /** Set x/y/z on a pre-allocated RAPIER.Vector3 and return it. */
@@ -80,6 +85,8 @@ export function shouldApplyGroundReaction(body: RAPIER.RigidBody | null): boolea
 export class CharacterMotor {
   /** Frames to suppress grounded detection after a jump to prevent instant re-grounding. */
   private jumpSuppressGroundFrames = 0;
+  /** Seconds left in which a body still rising from a jump is kept ungrounded. */
+  private jumpAscentWindow = 0;
   private groundedGrace = 0;
   private currentGravityScale = 1;
 
@@ -179,7 +186,16 @@ export class CharacterMotor {
     if (this.jumpSuppressGroundFrames > 0) {
       this.jumpSuppressGroundFrames--;
     }
-    const effectivelyGrounded = movementGrounded && this.jumpSuppressGroundFrames <= 0;
+    // The probe reaches well past the float height, so a body rising off the ground stays in
+    // range for several ticks; keep it airborne until it stops rising relative to the ground.
+    let risingFromJump = false;
+    if (this.jumpAscentWindow > 0) {
+      this.jumpAscentWindow = Math.max(0, this.jumpAscentWindow - dt);
+      const groundVelY = floatingShapeHit?.collider.parent()?.linvel().y ?? 0;
+      risingFromJump = body.linvel().y - groundVelY > JUMP_ASCENT_MIN_RISE_SPEED;
+      if (!risingFromJump) this.jumpAscentWindow = 0;
+    }
+    const effectivelyGrounded = movementGrounded && this.jumpSuppressGroundFrames <= 0 && !risingFromJump;
 
     if (effectivelyGrounded) {
       this.groundedGrace = config.coyoteTime;
@@ -283,6 +299,7 @@ export class CharacterMotor {
   /** Call when a jump fires to suppress ground detection. */
   onJumpFired(): void {
     this.jumpSuppressGroundFrames = 3;
+    this.jumpAscentWindow = JUMP_ASCENT_SUPPRESS_SECONDS;
   }
 
   /** Whether jump suppression is active (needed for variable jump cut timing). */
@@ -303,6 +320,7 @@ export class CharacterMotor {
   /** Reset all state (for spawn/respawn). */
   reset(): void {
     this.jumpSuppressGroundFrames = 0;
+    this.jumpAscentWindow = 0;
     this.groundedGrace = 0;
     this.currentGravityScale = 1;
   }
