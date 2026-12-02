@@ -8,7 +8,6 @@ import type { LevelDataV2, SerializedObjectV2 } from "@editor/LevelSerializer";
 import type { ShowcaseStationKey } from "@level/ShowcaseLayout";
 import type { NavDebugOverlay } from "@navigation/NavDebugOverlay";
 import type { NavMeshManager } from "@navigation/NavMeshManager";
-import type { NavPatrolSystem } from "@navigation/NavPatrolSystem";
 import { ColliderFactory } from "@physics/ColliderFactory";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import * as THREE from "three";
@@ -107,7 +106,6 @@ export class LevelManager implements Disposable {
   private sparkleParticles: { update(dt: number): void; dispose(): void } | null = null;
   private lighting: LightingSystem;
   private navMeshManager: NavMeshManager | null = null;
-  private navPatrolSystem: NavPatrolSystem | null = null;
   private navDebugOverlay: NavDebugOverlay | null = null;
   private textureAnisotropy = 8;
   private _loadGeneration = { value: 0 };
@@ -155,11 +153,12 @@ export class LevelManager implements Disposable {
   }
 
   /** Navigation patrol system (for game loop wiring). */
-  getNavPatrolSystem(): NavPatrolSystem | null {
-    return this.navPatrolSystem;
-  }
 
   /** Navigation debug overlay (for toggling navmesh visualization). */
+  getNavMeshManager(): NavMeshManager | null {
+    return this.navMeshManager;
+  }
+
   getNavDebugOverlay(): NavDebugOverlay | null {
     return this.navDebugOverlay;
   }
@@ -573,8 +572,6 @@ export class LevelManager implements Disposable {
     this.dustMotes = [];
     this.sparkleParticles?.dispose();
     this.sparkleParticles = null;
-    this.navPatrolSystem?.dispose();
-    this.navPatrolSystem = null;
     this.navDebugOverlay?.dispose();
     this.navDebugOverlay = null;
     this.navMeshManager?.dispose(this.scene);
@@ -917,7 +914,6 @@ export class LevelManager implements Disposable {
       this.textureAnisotropy,
       this._loadGeneration,
       stationFilter,
-      this.assetLoader,
       this.supportsAdvancedGpuEffects,
     );
     await builder.build((progress) => {
@@ -942,7 +938,6 @@ export class LevelManager implements Disposable {
     this.spawnPoint = result.spawnPoint;
     this.vfxLightningLight = result.vfxLightningLight;
     this.navMeshManager = result.navMeshManager;
-    this.navPatrolSystem = result.navPatrolSystem;
     this.navDebugOverlay = result.navDebugOverlay;
     this.vfxDisposeCallbacks = result.vfxDisposeCallbacks;
     this.vfxUpdateCallbacks = result.vfxUpdateCallbacks;

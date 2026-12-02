@@ -52,6 +52,7 @@ export default defineConfig({
       '@navigation': resolve(__dirname, 'src/navigation'),
       '@juice': resolve(__dirname, 'src/juice'),
       '@systems': resolve(__dirname, 'src/systems'),
+      '@creatures': resolve(__dirname, 'src/creatures'),
     },
   },
   build: {

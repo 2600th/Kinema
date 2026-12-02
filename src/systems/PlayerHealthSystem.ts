@@ -2,7 +2,7 @@ import type { EventBus } from "@core/EventBus";
 import type { RuntimeSystem } from "@core/RuntimeSystem";
 import type * as THREE from "three";
 
-export type DamageReason = "spike" | "fall";
+export type DamageReason = "spike" | "enemy" | "fall";
 export type DeathResolutionMode = "respawn" | "full-reset";
 
 export interface PendingDeathResolution {
@@ -81,6 +81,15 @@ export class PlayerHealthSystem implements RuntimeSystem {
     }
 
     return this.applyDamage("spike", position, true);
+  }
+
+  /** Contact damage from a creature; grants the same invulnerability window as spikes. */
+  applyEnemyDamage(position: THREE.Vector3): DamageResult {
+    if (this.pendingDeath || this.isInvulnerable()) {
+      return { accepted: false, deathTriggered: false, resolution: null };
+    }
+
+    return this.applyDamage("enemy", position, true);
   }
 
   applyFallDamage(position: THREE.Vector3): DamageResult {

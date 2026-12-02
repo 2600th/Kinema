@@ -426,7 +426,7 @@ export class AudioManager implements AudioController {
 
     this.unsubscribers.push(
       this.eventBus.on("player:damaged", ({ reason }) => {
-        if (reason === "spike") {
+        if (reason !== "fall") {
           this.sfxEngine.damageHit();
         }
       }),

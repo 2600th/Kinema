@@ -12,6 +12,7 @@ import {
   type Updatable,
 } from "@core/types";
 import type { ShadowQualityTier, UserSettingsStore } from "@core/UserSettings";
+import { type CreatureDebugEntry, CreatureSystem } from "@creatures/CreatureSystem";
 import type { EditorManager } from "@editor/EditorManager";
 import type { InputManager, LookState } from "@input/InputManager";
 import type { InteractionManager } from "@interaction/InteractionManager";
@@ -82,6 +83,7 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
   private readonly interactableSystem: InteractableSystem;
   private readonly healthSystem: PlayerHealthSystem;
   private readonly spikeHazardSystem: SpikeHazardSystem;
+  private readonly creatureSystem: CreatureSystem;
   private readonly coinSystem: CoinCollectibleSystem;
   private readonly debugSystem: DebugRuntimeSystem;
 
@@ -122,6 +124,16 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
     this.spikeHazardSystem = new SpikeHazardSystem(renderer.scene, playerController, vehicleManager, this.healthSystem);
     this.registerSystem(this.spikeHazardSystem);
 
+    this.creatureSystem = new CreatureSystem(
+      renderer.scene,
+      eventBus,
+      playerController,
+      vehicleManager,
+      this.healthSystem,
+      levelManager,
+    );
+    this.registerSystem(this.creatureSystem);
+
     this.coinSystem = new CoinCollectibleSystem(renderer.scene, eventBus, playerController, vehicleManager);
     this.registerSystem(this.coinSystem);
 
@@ -129,6 +141,7 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
     this.registerSystem(particleSystem);
 
     this.debugSystem = new DebugRuntimeSystem(renderer, physicsWorld, eventBus, levelManager);
+    this.debugSystem.setNavTargetProvider(this.creatureSystem);
     this.registerSystem(this.debugSystem);
 
     const checkpointSystem = new CheckpointObjectiveSystem(renderer, physicsWorld, eventBus, playerController);
@@ -195,7 +208,7 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
         ]);
       }),
       this.eventBus.on("player:damaged", ({ reason }) => {
-        if (reason !== "spike") {
+        if (reason === "fall") {
           return;
         }
         this.feedbackPlayer.play([
@@ -607,6 +620,10 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
 
   getHealthState(): HealthDebugState {
     return this.healthSystem.getHealthState();
+  }
+
+  listCreatures(): CreatureDebugEntry[] {
+    return this.creatureSystem.listCreatures();
   }
 
   listHazards(): HazardDebugEntry[] {

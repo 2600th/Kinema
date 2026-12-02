@@ -1,7 +1,6 @@
 import { COLLISION_GROUP_WORLD } from "@core/constants";
 import type { SpawnPointData } from "@core/types";
 import RAPIER from "@dimforge/rapier3d";
-import type { AssetLoader } from "@level/AssetLoader";
 import { GrassEffect } from "@level/GrassEffect";
 import { createBush, createFlower, createRock, createTree, scatterProps } from "@level/ProceduralProps";
 import {
@@ -19,7 +18,6 @@ import { createToyboxIslands } from "@level/style/ToyboxIslands";
 import { applyBoxProjectedUVs, createToyMaterial, TOY_PALETTE } from "@level/style/toyStyle";
 import { NavDebugOverlay } from "@navigation/NavDebugOverlay";
 import { NavMeshManager } from "@navigation/NavMeshManager";
-import { NavPatrolSystem } from "@navigation/NavPatrolSystem";
 import { ColliderFactory } from "@physics/ColliderFactory";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import * as THREE from "three";
@@ -96,7 +94,6 @@ export interface ProceduralBuildResult {
   vfxLightningLight: THREE.PointLight | null;
   spawnPoint: SpawnPointData;
   navMeshManager: NavMeshManager | null;
-  navPatrolSystem: NavPatrolSystem | null;
   navDebugOverlay: NavDebugOverlay | null;
   vfxDisposeCallbacks: Array<() => void>;
   vfxUpdateCallbacks: Array<(dt: number) => void>;
@@ -155,7 +152,6 @@ export class ProceduralBuilder {
   private vfxUpdateCallbacks: Array<(dt: number) => void> = [];
   private spawnPointData: SpawnPointData = { position: new THREE.Vector3(0, 2, 0) };
   private navMeshManagerRef: NavMeshManager | null = null;
-  private navPatrolSystemRef: NavPatrolSystem | null = null;
   private navDebugOverlayRef: NavDebugOverlay | null = null;
 
   private colliderFactory: ColliderFactory;
@@ -166,7 +162,6 @@ export class ProceduralBuilder {
     private maxAnisotropy: number,
     private loadGenerationRef: { value: number },
     private stationFilterKey: ShowcaseStationKey | null,
-    private assetLoader?: AssetLoader,
     private supportsAdvancedGpuEffects = true,
   ) {
     this.colliderFactory = new ColliderFactory(physicsWorld);
@@ -1379,9 +1374,9 @@ export class ProceduralBuilder {
     } // end vfx
 
     if (isTarget("navigation")) {
-      // Navigation bay: navmesh + patrol agents.
+      // Navigation bay: navmesh for the creature garden (CreatureSystem populates it).
       this.createSectionLabel(
-        "Navigation\nNavMesh \u2022 Crowd Patrol \u2022 N=debug \u2022 T=target",
+        "Creature Garden\nNavmesh AI \u2022 Stomp the chompers \u2022 N=navmesh \u2022 T=send critter",
         new THREE.Vector3(0, 3.2, zNavigation + 6),
         11.4,
         2.25,
@@ -2307,20 +2302,16 @@ export class ProceduralBuilder {
    * and spawns patrol agents constrained to the navigation station area.
    */
   private async createNavcatBay(zStation: number, bayTopY: number): Promise<void> {
-    // Dedicated navigation platform — agents are confined to this area only.
-    const platformWidth = 24;
+    // Dedicated navigation platform: a toy garden the creatures are confined to.
+    const platformWidth = 40;
     const platformDepth = 12; // fits within bay pedestal (bayLength = 14)
     const platformThickness = 0.12;
     const platformY = bayTopY + 0.01; // sits just above the bay pedestal
     const surfaceY = platformY + platformThickness / 2;
 
-    const platformMat = new THREE.MeshStandardMaterial({
-      color: 0x1e2d3d,
-      roughness: 0.55,
-      metalness: 0.15,
-    });
+    const platformMat = createToyMaterial(0x7fd37a, { tiled: true, maxAnisotropy: this.maxAnisotropy, roughness: 0.6 });
     const navPlatform = new THREE.Mesh(
-      new THREE.BoxGeometry(platformWidth, platformThickness, platformDepth),
+      applyBoxProjectedUVs(new THREE.BoxGeometry(platformWidth, platformThickness, platformDepth), 1),
       platformMat,
     );
     navPlatform.position.set(0, platformY, zStation);
@@ -2329,64 +2320,59 @@ export class ProceduralBuilder {
     this.scene.add(navPlatform);
     this.meshes.push(navPlatform);
 
-    // --- Obstacles for navmesh carving ---
-    const obstacleH = 1.2;
-    const obstacleMat = new THREE.MeshStandardMaterial({
-      color: 0x2a3a4a,
-      roughness: 0.4,
-      metalness: 0.3,
-    });
-    const obstacleAccent = new THREE.MeshStandardMaterial({
-      color: 0x334455,
-      roughness: 0.35,
-      metalness: 0.4,
-      emissive: 0x112233,
-      emissiveIntensity: 0.4,
-    });
+    // --- Obstacles (carved out of the navmesh): hedges, toy-block walls and mushrooms ---
+    const hedgeMat = createToyMaterial(0x2fb36b, { roughness: 0.7 });
+    const blockMats = [
+      createToyMaterial(TOY_PALETTE.sky, { roughness: 0.34 }),
+      createToyMaterial(TOY_PALETTE.coral, { roughness: 0.34 }),
+      createToyMaterial(TOY_PALETTE.sunny, { roughness: 0.34 }),
+    ];
+    const stemMat = createToyMaterial(TOY_PALETTE.cream, { roughness: 0.5 });
+    const capMat = createToyMaterial(TOY_PALETTE.berry, { roughness: 0.32 });
 
     const obstacles: THREE.Mesh[] = [];
-    const addObstacle = (mesh: THREE.Mesh) => {
+    const addObstacle = (mesh: THREE.Mesh, name: string) => {
+      mesh.name = name;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       this.scene.add(mesh);
       this.meshes.push(mesh);
       obstacles.push(mesh);
     };
+    const addWall = (name: string, material: THREE.Material, x: number, z: number, w: number, d: number, h: number) => {
+      const radius = Math.min(w, d, h) * 0.3;
+      const wall = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, radius), material);
+      wall.position.set(x, surfaceY + h / 2, zStation + z);
+      addObstacle(wall, name);
+    };
 
-    // L-wall: horizontal arm + vertical arm
-    const lWallH = new THREE.Mesh(new THREE.BoxGeometry(4, obstacleH, 0.4), obstacleMat);
-    lWallH.position.set(-3, surfaceY + obstacleH / 2, zStation - 1);
-    lWallH.name = "NavObstacle_LWallH";
-    addObstacle(lWallH);
+    addWall("NavObstacle_HedgeA", hedgeMat, -3, -1, 4, 0.7, 1.1);
+    addWall("NavObstacle_HedgeB", hedgeMat, -5, 0.6, 0.7, 3, 1.1);
+    addWall("NavObstacle_HedgeC", hedgeMat, 12, 2.6, 5, 0.7, 1.1);
+    addWall("NavObstacle_HedgeD", hedgeMat, -13, -3, 0.7, 4, 1.1);
+    addWall("NavObstacle_BlocksA", blockMats[0], 5, -4, 5, 0.6, 1.2);
+    addWall("NavObstacle_BlocksB", blockMats[1], -7, 3, 0.6, 4, 1.2);
+    addWall("NavObstacle_BlocksC", blockMats[2], 15.5, -2, 0.6, 3, 1.2);
 
-    const lWallV = new THREE.Mesh(new THREE.BoxGeometry(0.4, obstacleH, 3), obstacleMat);
-    lWallV.position.set(-5, surfaceY + obstacleH / 2, zStation + 0.5);
-    lWallV.name = "NavObstacle_LWallV";
-    addObstacle(lWallV);
-
-    // Horizontal wall (back area)
-    const hWall = new THREE.Mesh(new THREE.BoxGeometry(5, obstacleH, 0.4), obstacleAccent);
-    hWall.position.set(5, surfaceY + obstacleH / 2, zStation - 4);
-    hWall.name = "NavObstacle_HWall";
-    addObstacle(hWall);
-
-    // Vertical wall (front area)
-    const vWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, obstacleH, 4), obstacleAccent);
-    vWall.position.set(-7, surfaceY + obstacleH / 2, zStation + 3);
-    vWall.name = "NavObstacle_VWall";
-    addObstacle(vWall);
-
-    // Column A (back-left)
-    const colA = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.5, 12), obstacleMat);
-    colA.position.set(-4, surfaceY + 1.5 / 2, zStation - 5);
-    colA.name = "NavObstacle_ColA";
-    addObstacle(colA);
-
-    // Column B (front-right)
-    const colB = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.5, 12), obstacleMat);
-    colB.position.set(6, surfaceY + 1.5 / 2, zStation + 2);
-    colB.name = "NavObstacle_ColB";
-    addObstacle(colB);
+    // Mushrooms: a cream stem under a glossy cap. Only the stem blocks the navmesh; the cap is
+    // high enough that agents path underneath its rim without being able to stand on it.
+    const mushroomSpots: Array<[number, number]> = [
+      [-4, -5],
+      [6, 2],
+      [-16, 4],
+      [17.5, 4],
+    ];
+    for (const [i, [x, z]] of mushroomSpots.entries()) {
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.5, 1.5, 16), stemMat);
+      stem.position.set(x, surfaceY + 0.75, zStation + z);
+      addObstacle(stem, `NavObstacle_Mushroom${i}`);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.95, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
+      cap.scale.y = 0.7;
+      cap.position.set(x, surfaceY + 1.45, zStation + z);
+      cap.castShadow = true;
+      this.scene.add(cap);
+      this.meshes.push(cap);
+    }
 
     // Ensure world matrices are up to date for geometry extraction
     navPlatform.updateWorldMatrix(true, false);
@@ -2424,8 +2410,6 @@ export class ProceduralBuilder {
       return;
     }
 
-    const reachableFilter = this.navMeshManagerRef.getReachableFilter();
-    this.navPatrolSystemRef = new NavPatrolSystem(this.scene, navMesh, 5, reachableFilter, this.assetLoader);
     this.navDebugOverlayRef = new NavDebugOverlay(this.scene, this.navMeshManagerRef);
   }
 
@@ -3105,7 +3089,6 @@ export class ProceduralBuilder {
       vfxLightningLight: this.vfxLightningLightRef,
       spawnPoint: this.spawnPointData,
       navMeshManager: this.navMeshManagerRef,
-      navPatrolSystem: this.navPatrolSystemRef,
       navDebugOverlay: this.navDebugOverlayRef,
       vfxDisposeCallbacks: this.vfxDisposeCallbacks,
       vfxUpdateCallbacks: this.vfxUpdateCallbacks,

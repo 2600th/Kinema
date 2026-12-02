@@ -186,8 +186,16 @@ export interface EventMap {
     groundPosition: THREE.Vector3;
   };
   "player:respawned": { reason: string };
-  "player:damaged": { current: number; max: number; reason: "spike" | "fall"; position: THREE.Vector3 };
-  "player:invulnerabilityChanged": { active: boolean; remaining: number; reason: "spike" | "fall" | null };
+  "player:damaged": { current: number; max: number; reason: "spike" | "enemy" | "fall"; position: THREE.Vector3 };
+  "player:invulnerabilityChanged": {
+    active: boolean;
+    remaining: number;
+    reason: "spike" | "enemy" | "fall" | null;
+  };
+  /** A creature was jumped on: chompers get flattened, critters act as a bounce pad. */
+  "creature:stomped": { species: "critter" | "chomper"; position: THREE.Vector3 };
+  /** An enemy spotted the player and is winding up to chase. */
+  "creature:alerted": { position: THREE.Vector3 };
   "interaction:focusChanged": { id: string | null; label: string | null };
   "interaction:triggered": { id: string };
   "interaction:blocked": { id: string; reason: string };

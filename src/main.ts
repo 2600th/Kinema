@@ -670,6 +670,9 @@ async function bootstrap(): Promise<void> {
       listCollectibles() {
         return game.listRemainingCollectibles();
       },
+      listCreatures() {
+        return game.listCreatures();
+      },
       listHazards() {
         return game.listHazards();
       },

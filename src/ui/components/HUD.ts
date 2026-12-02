@@ -271,7 +271,7 @@ export class HUD implements Disposable {
     this.objectiveText.textContent = text;
   }
 
-  flashDamage(reason: "spike" | "fall"): void {
+  flashDamage(reason: "spike" | "enemy" | "fall"): void {
     this.damageOverlay.classList.toggle("is-fall", reason === "fall");
     this.triggerPulse(this.damageOverlay, "is-hit", reason === "fall" ? 420 : 2500);
   }

@@ -4,18 +4,22 @@ import type { EditorManager } from "@editor/EditorManager";
 import { exitPointerLockIfSupported } from "@input/pointerLock";
 import type { LevelManager } from "@level/LevelManager";
 import type { NavDebugOverlay } from "@navigation/NavDebugOverlay";
-import type { NavPatrolSystem } from "@navigation/NavPatrolSystem";
 import type { PhysicsDebugView } from "@physics/PhysicsDebugView";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import type { RendererManager } from "@renderer/RendererManager";
 import * as THREE from "three";
+
+/** Something that can send a navmesh agent to a clicked point (T-mode). */
+export interface NavTargetProvider {
+  requestTargetForNearest(point: THREE.Vector3): { highlight(): void } | null;
+}
 
 export class DebugRuntimeSystem implements RuntimeSystem {
   readonly id = "debug";
 
   private physicsDebugView: PhysicsDebugView | null = null;
   private colliderDebugEnabled = false;
-  private navPatrolSystem: NavPatrolSystem | null = null;
+  private navTargetProvider: NavTargetProvider | null = null;
   private navDebugOverlay: NavDebugOverlay | null = null;
   private navTargetMode = false;
   private _onNavTargetClick: ((e: MouseEvent) => void) | null = null;
@@ -44,12 +48,15 @@ export class DebugRuntimeSystem implements RuntimeSystem {
     );
   }
 
+  setNavTargetProvider(provider: NavTargetProvider | null): void {
+    this.navTargetProvider = provider;
+  }
+
   setEditorManager(manager: EditorManager): void {
     this.editorManager = manager;
   }
 
   setupLevel(): void {
-    this.navPatrolSystem = this.levelManager.getNavPatrolSystem();
     this.navDebugOverlay = this.levelManager.getNavDebugOverlay();
   }
 
@@ -63,7 +70,6 @@ export class DebugRuntimeSystem implements RuntimeSystem {
   }
 
   teardownLevel(): void {
-    this.navPatrolSystem = null;
     this.navDebugOverlay = null;
     this.navTargetMode = false;
     if (this._onNavTargetClick) {
@@ -76,10 +82,6 @@ export class DebugRuntimeSystem implements RuntimeSystem {
       (this.navTargetMarker.material as THREE.Material).dispose();
       this.navTargetMarker = null;
     }
-  }
-
-  fixedUpdate(dt: number): void {
-    this.navPatrolSystem?.update(dt);
   }
 
   getColliderDebugEnabled(): boolean {
@@ -113,7 +115,7 @@ export class DebugRuntimeSystem implements RuntimeSystem {
       return true;
     }
     if (e.code === "KeyT") {
-      if (!this.navPatrolSystem) return false;
+      if (!this.navTargetProvider || !this.levelManager.getNavMeshManager()?.getNavMesh()) return false;
       this.navTargetMode = !this.navTargetMode;
       console.log(`[Nav] target mode ${this.navTargetMode ? "ON — click floor to redirect nearest agent" : "OFF"}`);
       if (this.navTargetMode) {
@@ -132,7 +134,7 @@ export class DebugRuntimeSystem implements RuntimeSystem {
   }
 
   private handleNavTargetClick(ev: MouseEvent): void {
-    if (!this.navPatrolSystem || !this.navTargetMode) return;
+    if (!this.navTargetProvider || !this.navTargetMode) return;
 
     const navPlatform = this.renderer.scene.getObjectByName("NavPlatform");
     if (!navPlatform) return;
@@ -147,7 +149,7 @@ export class DebugRuntimeSystem implements RuntimeSystem {
     if (hits.length === 0) return;
 
     const hit = hits[0];
-    const agent = this.navPatrolSystem.requestTargetForNearest(hit.point);
+    const agent = this.navTargetProvider.requestTargetForNearest(hit.point);
 
     if (agent) {
       console.log(

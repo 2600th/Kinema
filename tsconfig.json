@@ -30,7 +30,8 @@
       "@editor/*": ["./src/editor/*"],
       "@navigation/*": ["./src/navigation/*"],
       "@juice/*": ["./src/juice/*"],
-      "@systems/*": ["./src/systems/*"]
+      "@systems/*": ["./src/systems/*"],
+      "@creatures/*": ["./src/creatures/*"]
     }
   },
   "include": ["src"]

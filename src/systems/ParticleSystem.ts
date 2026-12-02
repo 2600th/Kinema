@@ -92,7 +92,7 @@ export class ParticleSystem implements RuntimeSystem {
     );
     this.unsubs.push(
       this.eventBus.on("player:damaged", ({ position, reason }) => {
-        if (reason !== "spike") {
+        if (reason === "fall") {
           return;
         }
         const emitBurst = (particles: GameParticles): void => {
