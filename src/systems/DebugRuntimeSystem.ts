@@ -53,6 +53,15 @@ export class DebugRuntimeSystem implements RuntimeSystem {
     this.navDebugOverlay = this.levelManager.getNavDebugOverlay();
   }
 
+  /** Station isolation builds the same nav bay, so bind it the same way. */
+  setupStation(): void {
+    this.setupLevel();
+  }
+
+  setupCustomLevel(): void {
+    this.setupLevel();
+  }
+
   teardownLevel(): void {
     this.navPatrolSystem = null;
     this.navDebugOverlay = null;

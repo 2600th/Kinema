@@ -574,18 +574,16 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
 
   /** Minimal level setup for custom/editor levels -- no procedural showcase content. */
   setupCustomLevel(): void {
-    this.healthSystem.setupCustomLevel();
-    this.spikeHazardSystem.setupCustomLevel();
-    this.coinSystem.setupCustomLevel();
-    this.interactableSystem.setupCustomLevel();
+    for (const system of this.systems) {
+      system.setupCustomLevel?.();
+    }
   }
 
-  /** Setup only the interactables for a single showcase station (debug/test). */
+  /** Setup the runtime systems for a single showcase station (`?station=` isolation). */
   setupStation(key: ShowcaseStationKey): void {
-    this.healthSystem.setupStation(key);
-    this.spikeHazardSystem.setupStation(key);
-    this.coinSystem.setupStation(key);
-    this.interactableSystem.setupStation(key);
+    for (const system of this.systems) {
+      system.setupStation?.(key);
+    }
   }
 
   teardownLevel(): void {
