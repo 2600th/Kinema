@@ -44,7 +44,11 @@ export function createToyboxClouds(options: ToyboxCloudOptions): THREE.Instanced
       const spread = radius * (0.25 + random() * 0.75);
       const s = radius * (0.45 + random() * 0.4);
       puffs.push({
-        position: new THREE.Vector3(x + Math.cos(angle) * spread, y + random() * radius * 0.35, z + Math.sin(angle) * spread * 0.6),
+        position: new THREE.Vector3(
+          x + Math.cos(angle) * spread,
+          y + random() * radius * 0.35,
+          z + Math.sin(angle) * spread * 0.6,
+        ),
         scale: new THREE.Vector3(s * 1.25, s * 0.85, s),
       });
     }
