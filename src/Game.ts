@@ -113,7 +113,6 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
       playerController,
       vehicleManager,
       levelManager,
-      uiManager,
     );
     this.registerSystem(this.interactableSystem);
 

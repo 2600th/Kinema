@@ -14,7 +14,6 @@ import type { LevelManager } from "@level/LevelManager";
 import { getShowcaseBayTopY, getShowcaseStationZ, type ShowcaseStationKey } from "@level/ShowcaseLayout";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import type { RendererManager } from "@renderer/RendererManager";
-import type { UIManager } from "@ui/UIManager";
 import { CAR_SPAWN_Y_OFFSET, CarController } from "@vehicle/CarController";
 import { DroneController } from "@vehicle/DroneController";
 import type { VehicleManager } from "@vehicle/VehicleManager";
@@ -103,7 +102,6 @@ export class InteractableSystem implements RuntimeSystem {
     private playerController: PlayerController,
     private vehicleManager: VehicleManager,
     private levelManager: LevelManager,
-    private uiManager: UIManager,
   ) {
     this.unsubs.push(
       this.eventBus.on("interaction:grabStart", ({ body, offset, grabWeight }) => {
@@ -196,18 +194,6 @@ export class InteractableSystem implements RuntimeSystem {
     this.rope?.postPhysicsUpdate();
     for (const throwable of this.throwableObjects.values()) {
       throwable.postPhysicsUpdate();
-    }
-
-    if (this.throwableObjects.size > 0) {
-      this.physicsWorld.eventQueue.drainContactForceEvents((event) => {
-        const h1 = event.collider1();
-        const h2 = event.collider2();
-        const obj = this.throwableObjects.get(h1) ?? this.throwableObjects.get(h2);
-        if (!obj) return;
-        if (event.totalForceMagnitude() > 12) {
-          this.uiManager.hud.showStatus("Impact!", 700);
-        }
-      });
     }
   }
 
@@ -393,11 +379,7 @@ export class InteractableSystem implements RuntimeSystem {
           colliderDesc = RAPIER.ColliderDesc.cuboid(entry.size, entry.size, entry.size);
         }
 
-        colliderDesc
-          .setMass(entry.mass)
-          .setCollisionGroups(COLLISION_GROUP_WORLD)
-          .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS)
-          .setContactForceEventThreshold(8);
+        colliderDesc.setMass(entry.mass).setCollisionGroups(COLLISION_GROUP_WORLD);
         const collider = this.physicsWorld.world.createCollider(colliderDesc, body);
 
         const throwable = new ThrowableObject(id, mesh, body, collider, entry.force, this.eventBus);
