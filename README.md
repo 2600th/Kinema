@@ -34,10 +34,11 @@ Kinema is a browser-native third-person platformer framework built with TypeScri
 ## What You Can Explore In 5 Minutes
 
 1. Run the app and click `Play` to walk the full showcase corridor.
-2. Open `Levels` and pick any card under **Feature demos** to load a single station.
-3. In the Creature Garden, stomp a chomper, then press `T` to send a critter somewhere and `N` to see the navmesh.
-4. In Warp Rings, walk through a doorway ring, drop into the floor ring, or stand in front of the cannon.
-5. Press `F1` to open the editor, place geometry, and play-test with `Ctrl+P` or `Cmd+P`.
+2. Open `Levels` and play **Sky Garden Run**, a three-act course: stepping stones, a crate puzzle, a rope swing and a creature garden; then spikes, lifts, a ramp run, a crouch tunnel and an elevator; then a ladder tower and a chain of bounce pads up to the summit beacon. Five checkpoint flags, three hidden big coins, and a results card with three medals at the end.
+3. Pick any card under **Feature demos** to load a single station.
+4. In the Creature Garden, stomp a chomper, then press `T` to send a critter somewhere and `N` to see the navmesh.
+5. In Warp Rings, walk through a doorway ring, drop into the floor ring, or stand in front of the cannon.
+6. Press `F1` to open the editor, place geometry, and play-test with `Ctrl+P` or `Cmd+P`.
 
 ```mermaid
 flowchart LR
@@ -55,17 +56,19 @@ flowchart LR
 | Area | Highlights |
 |---|---|
 | Character | Dynamic floating-capsule controller with coyote time, jump buffering, apex hang, double jump, crouch, ladders, ropes, and grab/carry/throw |
+| Hero | An original wind-up toy robot built in code on the animation rig: a face screen that blinks and reacts, idle fidgets, a victory dance |
 | Creatures and AI | navcat navmesh crowds; critters wander and flee, chompers patrol, chase, and can be stomped flat |
 | Portals | Warp ring pairs with off-axis live portal views, momentum-preserving transfer, a floor and ceiling loop, and a ball cannon |
 | Toys | Data-driven bounce pads (`userData.bouncePad`), springy mushrooms, a trampoline, boost pads, and moving platforms |
-| Vehicles | Driveable toy car and hover drone |
-| World | Procedural showcase corridor with 14 feature stations, floating toy-box islands, and clouds |
-| Juice | Particle pools, hitstop, FOV punch, camera trauma, squash and stretch, and a blob drop shadow |
+| Vehicles | Driveable wind-up buggy and ring-guarded hover drone, both modelled in code (`vehicleModels.ts`) |
+| World | Sky Garden Run (a designed three-act level), a showcase corridor with 14 feature stations, and a garden kit of island undersides, swaying trees and flowers, gates and balloons |
+| Game flow | Checkpoint flags, objectives, hearts that refill at the last flag, coin magnet, and a level-clear results card |
+| Juice | Particle pools, hitstop, FOV punch, camera trauma, spring-driven squash and stretch, shared easing curves, and a blob drop shadow |
 | Audio | Procedural Tone.js SFX and a layered music score that follows gameplay intensity |
 | Rendering | WebGPU-first with WebGL fallback, three graphics profiles, dynamic resolution, GTAO, SSR, bloom, SMAA/FXAA, LUT grading, and HDR environments |
 | Editor | Brush placement, GLB import, transform gizmo, undo/redo, save/load, and play-test mode |
 | Input | Keyboard and mouse, gamepad, and mobile touch controls |
-| Tooling | Vitest unit tests, Playwright browser tests, and Biome linting |
+| Tooling | Vitest unit tests, Playwright browser tests, Biome linting, and a device-class frame-rate script |
 
 ## Quick Start
 
@@ -137,6 +140,7 @@ Append these to your local dev URL when you want a faster repro:
 | `/` | Normal startup through the main menu |
 | `/?station=navigation` | Jump straight into one station (here, the Creature Garden) |
 | `/?station=portals` | Warp Rings |
+| `/?station=adventure` | Sky Garden Run |
 | `/?spawn=overviewMid` | Load the full showcase from a review spawn |
 | `/?forceWebGL=1` | Force the compatibility renderer |
 | `/?experimentalRenderer=1` | Opt Safari into the experimental renderer for debugging |
@@ -232,6 +236,20 @@ Use the in-app `Help` menu for the full control reference, including rope, vehic
 - Dynamic resolution lowers the render scale when frames run long and raises it again when there is headroom. It can be turned off in Settings.
 - Live portal views need the WebGPU renderer on the balanced or cinematic profile; elsewhere the rings show an animated swirl.
 - Imported GLBs are session-local unless you add them under `public/assets/models/`.
+- The three.js WebGPU bundle is the largest download (about 470 KB gzipped); it loads once and is cached as its own chunk.
+
+### Measured frame rates
+
+`node scripts/perf-matrix.mjs` (with `npm run dev` running) loads Sky Garden Run under four emulated device classes and prints this table. Measured on a desktop GPU in headless Chromium, which caps at 60 fps:
+
+| Device class | Auto profile | Load | Start view (avg / 1% low) | Garden view (avg / 1% low) |
+| --- | --- | --- | --- | --- |
+| Desktop 1080p (1920x1080@1x) | balanced | 5.9 s | 60 / 60 fps | 60 / 60 fps |
+| Laptop 768p, CPU 4x slower (1366x768@1x) | balanced | 5.0 s | 51 / 30 fps | 55 / 30 fps |
+| Phone landscape, CPU 4x slower (844x390@3x) | performance | 6.1 s | 60 / 60 fps | 60 / 60 fps |
+| Budget phone, CPU 6x slower (740x360@2x) | performance | 7.0 s | 34 / 20 fps | 35 / 20 fps |
+
+Only the CPU is slowed down; the GPU is not. The phone rows show that the auto quality tier picks the performance profile and how the game's CPU work scales, not what a phone's GPU delivers. The budget row is CPU-bound at about 35 fps. Test on real phones before you ship.
 - The editor is desktop-first; mobile support is focused on gameplay and validation rather than full editing workflows.
 
 ## Deploying
