@@ -76,6 +76,26 @@ export class ParticleSystem implements RuntimeSystem {
       }),
     );
 
+    // Creatures, bounce pads and warp rings: positions are cloned because emitters reuse them.
+    const emit = (fn: (particles: GameParticles) => void): void => {
+      if (this.gameParticles) fn(this.gameParticles);
+      else void this.ensureGameParticles().then(fn);
+    };
+    this.unsubs.push(
+      this.eventBus.on("creature:stomped", ({ position }) => {
+        const at = position.clone();
+        emit((p) => p.stompBurst(at));
+      }),
+      this.eventBus.on("bounce:launched", ({ position }) => {
+        const at = position.clone();
+        emit((p) => p.bounceBurst(at));
+      }),
+      this.eventBus.on("portal:warped", ({ position, player }) => {
+        if (!player) return;
+        const at = position.clone();
+        emit((p) => p.portalBurst(at));
+      }),
+    );
     this.unsubs.push(
       this.eventBus.on("collectible:collected", ({ position }) => {
         const emitBurst = (particles: GameParticles): void => {

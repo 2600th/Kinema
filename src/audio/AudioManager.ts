@@ -4,6 +4,7 @@ import { type Disposable, type FixedUpdatable, STATE } from "@core/types";
 import type { UserSettingsStore } from "@core/UserSettings";
 import type { InputManager } from "@input/InputManager";
 import type { VehicleHandlingFeelState } from "@vehicle/VehicleController";
+import type * as THREE from "three";
 import * as Tone from "tone";
 import { advanceCoinChain, type CoinChainState, coinChainPitchRatio } from "./coinChain";
 import { createSafeDynamicsStage } from "./createSafeDynamicsStage";
@@ -429,6 +430,29 @@ export class AudioManager implements AudioController {
         if (reason !== "fall") {
           this.sfxEngine.damageHit();
         }
+      }),
+    );
+
+    // ── Creatures, toys and portals ───────────────────
+    // These sounds are not spatialised, so far-away events (another bay's cannon, a critter
+    // across the garden) are skipped instead of playing at full volume.
+    const nearHero = (position: THREE.Vector3, range: number) => position.distanceTo(this.player.position) <= range;
+    this.unsubscribers.push(
+      this.eventBus.on("creature:stomped", ({ species }) => {
+        if (species === "chomper") this.sfxEngine.stomp();
+        else this.sfxEngine.boing(11);
+      }),
+      this.eventBus.on("creature:alerted", ({ position }) => {
+        if (nearHero(position, 14)) this.sfxEngine.alertPip();
+      }),
+      this.eventBus.on("bounce:launched", ({ strength }) => {
+        this.sfxEngine.boing(strength);
+      }),
+      this.eventBus.on("portal:warped", ({ position, player }) => {
+        if (player || nearHero(position, 18)) this.sfxEngine.portalWhoosh(player);
+      }),
+      this.eventBus.on("portal:launched", ({ position }) => {
+        if (nearHero(position, 22)) this.sfxEngine.cannonThump();
       }),
     );
 

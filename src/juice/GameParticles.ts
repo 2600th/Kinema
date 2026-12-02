@@ -306,6 +306,61 @@ export class GameParticles {
     });
   }
 
+  /** Enemy flattened: a ring of dust skidding outward plus a pop of star sparks. */
+  stompBurst(position: THREE.Vector3): void {
+    _emitPos.copy(position);
+    _dustVelMin.set(-2.2, 0.05, -2.2);
+    _dustVelMax.set(2.2, 0.5, 2.2);
+    this.dustPool.emit(_emitPos, 18, {
+      velocityMin: _dustVelMin,
+      velocityMax: _dustVelMax,
+      lifetime: 0.45,
+      spread: 0.25,
+    });
+    _sparkVelMin.set(-2.4, 1.2, -2.4);
+    _sparkVelMax.set(2.4, 3.4, 2.4);
+    this.sparkPool.emit(_emitPos, 18, {
+      velocityMin: _sparkVelMin,
+      velocityMax: _sparkVelMax,
+      lifetime: 0.42,
+      spread: 0.1,
+    });
+  }
+
+  /** Bounce pad launch: a flat dust ring and a column of glitter following the hero up. */
+  bounceBurst(position: THREE.Vector3): void {
+    _emitPos.copy(position);
+    _dustVelMin.set(-1.6, 0, -1.6);
+    _dustVelMax.set(1.6, 0.25, 1.6);
+    this.dustPool.emit(_emitPos, 12, {
+      velocityMin: _dustVelMin,
+      velocityMax: _dustVelMax,
+      lifetime: 0.4,
+      spread: 0.3,
+    });
+    _glowVelMin.set(-0.3, 2.2, -0.3);
+    _glowVelMax.set(0.3, 4.2, 0.3);
+    this.coinGlowPool.emit(_emitPos, 12, {
+      velocityMin: _glowVelMin,
+      velocityMax: _glowVelMax,
+      lifetime: 0.5,
+      spread: 0.35,
+    });
+  }
+
+  /** Warp ring exit: a soft flash of glitter where the traveller pops out. */
+  portalBurst(position: THREE.Vector3): void {
+    _emitPos.copy(position);
+    _glowVelMin.set(-1.2, -0.6, -1.2);
+    _glowVelMax.set(1.2, 1.4, 1.2);
+    this.coinGlowPool.emit(_emitPos, 16, {
+      velocityMin: _glowVelMin,
+      velocityMax: _glowVelMax,
+      lifetime: 0.35,
+      spread: 0.4,
+    });
+  }
+
   update(dt: number, camera?: THREE.Camera): void {
     this.dustPool.update(dt, camera);
     this.sparkPool.update(dt, camera);

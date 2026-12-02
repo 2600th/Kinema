@@ -195,6 +195,24 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
           this.fovPunch.punch(3);
         }
       }),
+      // Stomps freeze a beat (Mario-style), bounces and warps punch the FOV outward.
+      this.eventBus.on("creature:stomped", ({ species }) => {
+        const chomper = species === "chomper";
+        this.feedbackPlayer.play([
+          { duration: 0, onStart: () => this.hitstop.trigger(chomper ? 0.07 : 0.03) },
+          { duration: 0, onStart: () => this.camera.addTrauma(chomper ? 0.16 : 0.06) },
+          { duration: 0, onStart: () => this.fovPunch.punch(chomper ? 2 : 1.2) },
+        ]);
+      }),
+      this.eventBus.on("bounce:launched", () => {
+        this.feedbackPlayer.play([
+          { duration: 0, onStart: () => this.fovPunch.punch(2.4) },
+          { duration: 0, onStart: () => this.camera.addTrauma(0.06) },
+        ]);
+      }),
+      this.eventBus.on("portal:warped", ({ player }) => {
+        if (player) this.fovPunch.punch(4);
+      }),
       // Interaction + lifecycle feedback presets
       this.eventBus.on("interaction:grabStart", () => {
         this.feedbackPlayer.play([

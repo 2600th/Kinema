@@ -767,6 +767,121 @@ export class SFXEngine {
     setTimeout(() => s.dispose(), 100);
   }
 
+  // ── Creatures, toys and portals ──────────────────────────
+
+  /** Rubbery squish, a drum pop and a two-note sparkle for flattening an enemy. */
+  stomp(): void {
+    if (Tone.getContext().state !== "running") return;
+    const now = Tone.now();
+    const squish = new Tone.Synth({
+      oscillator: { type: "square" },
+      envelope: { attack: 0.002, decay: 0.12, sustain: 0, release: 0.04 },
+      volume: -14,
+    }).connect(this.effectsBus);
+    squish.triggerAttackRelease(380, 0.12, now);
+    squish.frequency.setValueAtTime(380, now);
+    squish.frequency.exponentialRampToValueAtTime(90, now + 0.12);
+    const pop = new Tone.MembraneSynth({
+      pitchDecay: 0.03,
+      octaves: 5,
+      envelope: { attack: 0.001, decay: 0.18, sustain: 0, release: 0.05 },
+      volume: -8,
+    }).connect(this.output);
+    pop.triggerAttackRelease("C2", 0.12, now + 0.01);
+    const chime = new Tone.Synth({
+      oscillator: { type: "triangle" },
+      envelope: { attack: 0.004, decay: 0.12, sustain: 0, release: 0.08 },
+      volume: -14,
+    }).connect(this.effectsBus);
+    chime.triggerAttackRelease("E6", 0.08, now + 0.07);
+    chime.triggerAttackRelease("B6", 0.1, now + 0.13);
+    setTimeout(() => {
+      squish.dispose();
+      pop.dispose();
+      chime.dispose();
+    }, 900);
+  }
+
+  /** Cartoon spring "boing": a wobbling sine glide; stronger launches sound higher. */
+  boing(strength = 12): void {
+    if (Tone.getContext().state !== "running") return;
+    const now = Tone.now();
+    const base = 120 + strength * 9;
+    const vibrato = new Tone.Vibrato({ frequency: 16, depth: 0.3 }).connect(this.effectsBus);
+    const spring = new Tone.Synth({
+      oscillator: { type: "sine" },
+      envelope: { attack: 0.004, decay: 0.34, sustain: 0, release: 0.08 },
+      volume: -7,
+    }).connect(vibrato);
+    spring.triggerAttackRelease(base, 0.36, now);
+    spring.frequency.setValueAtTime(base, now);
+    spring.frequency.exponentialRampToValueAtTime(base * 3, now + 0.15);
+    spring.frequency.exponentialRampToValueAtTime(base * 2.1, now + 0.34);
+    setTimeout(() => {
+      spring.dispose();
+      vibrato.dispose();
+    }, 1000);
+  }
+
+  /** Two-note "!" pip when an enemy spots the hero. */
+  alertPip(): void {
+    if (Tone.getContext().state !== "running") return;
+    const now = Tone.now();
+    const pip = new Tone.Synth({
+      oscillator: { type: "square" },
+      envelope: { attack: 0.002, decay: 0.06, sustain: 0, release: 0.03 },
+      volume: -17,
+    }).connect(this.effectsBus);
+    pip.triggerAttackRelease("A5", 0.05, now);
+    pip.triggerAttackRelease("E6", 0.08, now + 0.07);
+    setTimeout(() => pip.dispose(), 600);
+  }
+
+  /** Airy band-passed whoosh (plus a shimmering glide when the hero is the one warping). */
+  portalWhoosh(hero: boolean): void {
+    if (Tone.getContext().state !== "running") return;
+    const now = Tone.now();
+    const filter = new Tone.Filter({ frequency: 300, type: "bandpass", Q: 1.6 }).connect(this.effectsBus);
+    const air = new Tone.NoiseSynth({
+      noise: { type: "pink" },
+      envelope: { attack: 0.03, decay: 0.32, sustain: 0, release: 0.1 },
+      volume: hero ? -9 : -21,
+    }).connect(filter);
+    air.triggerAttackRelease(0.32, now);
+    filter.frequency.setValueAtTime(260, now);
+    filter.frequency.exponentialRampToValueAtTime(3600, now + 0.3);
+    let glide: Tone.Synth | null = null;
+    if (hero) {
+      glide = new Tone.Synth({
+        oscillator: { type: "sine" },
+        envelope: { attack: 0.02, decay: 0.3, sustain: 0, release: 0.1 },
+        volume: -15,
+      }).connect(this.effectsBus);
+      glide.triggerAttackRelease(500, 0.3, now);
+      glide.frequency.setValueAtTime(500, now);
+      glide.frequency.exponentialRampToValueAtTime(1500, now + 0.28);
+    }
+    setTimeout(() => {
+      air.dispose();
+      filter.dispose();
+      glide?.dispose();
+    }, 1000);
+  }
+
+  /** Soft toy-cannon thump. */
+  cannonThump(): void {
+    if (Tone.getContext().state !== "running") return;
+    const now = Tone.now();
+    const thump = new Tone.MembraneSynth({
+      pitchDecay: 0.05,
+      octaves: 4,
+      envelope: { attack: 0.001, decay: 0.25, sustain: 0, release: 0.05 },
+      volume: -12,
+    }).connect(this.output);
+    thump.triggerAttackRelease("G1", 0.2, now);
+    setTimeout(() => thump.dispose(), 700);
+  }
+
   // ── Death / Respawn SFX ──────────────────────────────────
 
   /** Dramatic chromatic descent G4→C3, square wave, 50ms per note */
