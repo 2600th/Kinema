@@ -113,21 +113,35 @@ Most gameplay lives in runtime systems: classes that implement `RuntimeSystem` (
 
 The editor works on your own levels. Open it from the main menu with `Create Level`, or with `Edit` on a saved level under `Levels`. The built-in levels are made in code and are not editable; pressing `F1` there says so.
 
+A new level opens on a starter scene, the way a game engine opens on a sample scene: a small garden course that already plays from the start gate to the goal and uses a piece from every tab. Move, copy, or delete what is there, or start from bare ground with `Ctrl+O`, then `Empty ground`.
+
+The palette at the bottom has a tab per kind of piece:
+
+| Tab | Pieces |
+|---|---|
+| Build | Block, floor, pillar, stairs, ramp, door frame, spawn, trigger |
+| Play | Coin, checkpoint flag, goal beacon, bounce pad, spikes |
+| Nature | Tree, pine, bush, flowers, rock, bouncy mushroom |
+| Props | Pushable crate, hedge wall, gate, hot-air balloon |
+| Creatures | Chomper (an enemy that patrols, chases, and bites) and critter (friendly, bounce on it) |
+
 | Step | How |
 |---|---|
-| Place a piece | Pick it from the bar at the bottom (or keys `1` to `8`) and click. It lands on whatever is under the cursor, so clicking the top of a block stacks on it. `Shift`+click keeps the piece in hand, `R` turns it a quarter. |
-| Add gameplay | The **Play** group has coins, checkpoint flags, a goal beacon, bounce pads, and spikes. The Spawn piece is where the hero starts. A level with a goal gets an objective and a results card. |
+| Place a piece | Pick a tab, then a piece (or keys `1` to `9` for the open tab), and click. It lands on whatever is under the cursor, so clicking the top of a block stacks on it. `Shift`+click keeps the piece in hand, `R` turns it a quarter. |
+| Add gameplay | The **Play** tab has coins, checkpoint flags, a goal beacon, bounce pads, and spikes; **Creatures** has enemies and critters. The Spawn piece is where the hero starts. A level with a goal gets an objective and a results card. |
 | Edit | Click a piece, then `W` move, `E` rotate, `R` scale, or type values in the inspector. `Ctrl+D` duplicates, `Delete` removes, `Ctrl+Z` / `Ctrl+Y` undo and redo. On a Mac use `Cmd`. |
 | Look around | Hold the right mouse button to look, and add `W A S D` to fly. Scroll moves in and out, `F` focuses the selection. |
 | Play | `F1` or the Play button starts the game on the level as it stands; `F1` again returns to the editor with your work and undo history intact. |
-| Keep it | `Ctrl+S` saves to this browser (it then appears under `Levels`), `Ctrl+O` opens a saved level or a `.json` file, and Export downloads the level as a file you can share or commit. |
+| Keep it | `Ctrl+S` saves to this browser (it then appears under `Levels`), `Ctrl+O` opens a saved level or a `.json` file, or starts a new one, and Export downloads the level as a file you can share or commit. |
 
 Press `?` in the editor for the full list of controls.
 
 Good to know:
 
 - Editor pieces and the running game share one set of objects and colliders (`src/level/customLevelObjects.ts`), so what you stand on while playing is what you placed.
-- Gameplay pieces are markers: they are saved as plain objects in the level file, and the coin, checkpoint, hazard and interaction systems turn them into the real thing when play starts. Add your own in `src/editor/brushes/gameplayBrushes.ts`.
+- Coins, flags, the goal, spikes and creatures are markers: they are saved as plain objects in the level file, and the matching game system puts the real thing on each one when play starts. Add your own in `src/editor/brushes/` (`gameplayBrushes.ts`, `sceneryBrushes.ts`): a piece declares its model, its collider shape (box, cylinder, its own triangles, or none), and whether it starts static or dynamic.
+- Creatures walk on a navmesh built from the level's solid pieces each time play starts, so they path around hedges, trees and blocks you place. A creature needs ground under it; one placed in mid-air is skipped.
+- Trees, rocks and gates are solid; bushes, flowers and balloons are decoration to walk through. Moving platforms, doors, ropes, ladders and vehicles are not editor pieces yet.
 - Trigger pieces are saved with the level for your own code to read; nothing in the demo reacts to them.
 - Undo covers placing, deleting, duplicating, moving, renaming, and inspector edits. Hiding, locking, and grouping in the scene list are not undoable, and hiding a piece only hides it while editing.
 - An imported GLB lasts for the session. Copy the file to `public/assets/models/` so a saved level can find it again.
