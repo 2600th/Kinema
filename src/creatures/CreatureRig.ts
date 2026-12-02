@@ -3,6 +3,7 @@ import { SquashStretch, volumePreservingScale } from "@juice/SquashStretch";
 import { applyRimLight } from "@level/style/rimLight";
 import { createToyMaterial, TOY_PALETTE } from "@level/style/toyStyle";
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 export type CreatureSpecies = "critter" | "chomper";
 
@@ -17,25 +18,88 @@ export interface CreatureLook {
 const HOP_GRAVITY = 24;
 
 // Shared unit geometries: every creature reuses them, scaled per part.
-let sharedGeometry: {
-  sphere: THREE.BufferGeometry;
-  smallSphere: THREE.BufferGeometry;
-  cone: THREE.BufferGeometry;
-  brow: THREE.BufferGeometry;
-  stalk: THREE.BufferGeometry;
-} | null = null;
+type SharedGeometry = Record<
+  | "smallSphere"
+  | "cone"
+  | "brow"
+  | "pear"
+  | "smile"
+  | "upperJaw"
+  | "lowerJaw"
+  | "mouthRoof"
+  | "mouthFloor"
+  | "upperTeeth"
+  | "lowerTeeth"
+  | "spikes",
+  THREE.BufferGeometry
+>;
+let sharedGeometry: SharedGeometry | null = null;
 const sharedMaterials = new Map<number, THREE.MeshStandardMaterial>();
 let alertTexture: THREE.CanvasTexture | null = null;
 
-function geometry() {
-  sharedGeometry ??= {
-    sphere: new THREE.IcosahedronGeometry(1, 3),
+/** Teeth around the front of a jaw rim (unit radius), pointing down (-1) or up (+1). */
+function createTeeth(count: number, direction: 1 | -1, height: number): THREE.BufferGeometry {
+  const teeth: THREE.BufferGeometry[] = [];
+  const spread = 1.15;
+  for (let i = 0; i < count; i++) {
+    const angle = count === 1 ? 0 : -spread + (i / (count - 1)) * spread * 2;
+    const tooth = new THREE.ConeGeometry(0.09, height, 8);
+    if (direction < 0) tooth.rotateX(Math.PI);
+    tooth.translate(Math.sin(angle) * 0.88, (direction * height) / 2, Math.cos(angle) * 0.88);
+    teeth.push(tooth);
+  }
+  return mergeGeometries(teeth, false);
+}
+
+/** A crest of three soft spikes over the top of a unit head. */
+function createSpikes(): THREE.BufferGeometry {
+  const spikes: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 3; i++) {
+    const lean = (i - 1) * 0.5;
+    const spike = new THREE.ConeGeometry(0.17, i === 1 ? 0.5 : 0.4, 12).translate(0, 0.2, 0);
+    spike.rotateX(-lean).translate(0, Math.cos(lean) * 0.9, -Math.sin(lean) * 0.9 - 0.05);
+    spikes.push(spike);
+  }
+  return mergeGeometries(spikes, false);
+}
+
+function geometry(): SharedGeometry {
+  if (sharedGeometry) return sharedGeometry;
+  // Pear silhouette for the friendly critter: a full belly narrowing to the head.
+  const pear = new THREE.SplineCurve(
+    [
+      [0, -0.98],
+      [0.55, -0.93],
+      [0.9, -0.62],
+      [1, -0.2],
+      [0.9, 0.28],
+      [0.7, 0.66],
+      [0.4, 0.93],
+      [0, 1],
+    ].map(([x, y]) => new THREE.Vector2(x, y)),
+  ).getPoints(26);
+  for (const point of pear) point.x = Math.max(0, point.x);
+  sharedGeometry = {
     smallSphere: new THREE.IcosahedronGeometry(1, 2),
     cone: new THREE.ConeGeometry(1, 1, 12).translate(0, 0.5, 0),
     brow: new THREE.CapsuleGeometry(0.5, 1, 4, 8).rotateZ(Math.PI / 2),
-    stalk: new THREE.CylinderGeometry(1, 1, 1, 8).translate(0, 0.5, 0),
+    pear: new THREE.LatheGeometry(pear, 28),
+    smile: new THREE.TorusGeometry(0.13, 0.032, 6, 14, Math.PI).rotateZ(Math.PI),
+    // The chomper's head is two half shells hinged at the back.
+    upperJaw: new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+    lowerJaw: new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+    mouthRoof: new THREE.CircleGeometry(0.98, 28).rotateX(Math.PI / 2),
+    mouthFloor: new THREE.CircleGeometry(0.98, 28).rotateX(-Math.PI / 2),
+    upperTeeth: createTeeth(7, -1, 0.24),
+    lowerTeeth: createTeeth(6, 1, 0.19),
+    spikes: createSpikes(),
   };
   return sharedGeometry;
+}
+
+/** A paler tint of a body colour, for bellies. */
+function lighten(color: number, amount = 0.55): number {
+  return new THREE.Color(color).lerp(new THREE.Color(0xffffff), amount).getHex();
 }
 
 function material(color: number, roughness = 0.34): THREE.MeshStandardMaterial {
@@ -113,7 +177,13 @@ export class CreatureRig {
   private readonly eyes: THREE.Group[] = [];
   private readonly pupils: THREE.Mesh[] = [];
   private readonly feet: THREE.Mesh[] = [];
-  private readonly antennaTip: THREE.Object3D | null = null;
+  private readonly ears: THREE.Object3D[] = [];
+  private readonly arms: THREE.Object3D[] = [];
+  private tail: THREE.Object3D | null = null;
+  private upperJaw: THREE.Object3D | null = null;
+  private lowerJaw: THREE.Object3D | null = null;
+  private jawOpen = 0;
+  private aggro = false;
   private readonly alert: THREE.Sprite;
   private readonly squash = new SquashStretch();
   private readonly lookLocal = new THREE.Vector3();
@@ -136,14 +206,85 @@ export class CreatureRig {
     const r = look.radius;
     this.root.add(this.bodyPivot);
 
-    const body = part(g.sphere, material(look.bodyColor, 0.3), [r, r * 0.92, r], [0, r * 0.98, 0]);
-    this.bodyPivot.add(body);
+    // Everything on the body is laid out on a unit head and scaled to the creature's radius.
+    const head = new THREE.Group();
+    head.position.set(0, r * 0.98, 0);
+    head.scale.set(r, r * 0.92, r);
+    this.bodyPivot.add(head);
+    const bodyMat = material(look.bodyColor, 0.3);
+    const chomper = look.species === "chomper";
+    /** What the eyes and brows ride on: the chomper's lift with its upper jaw. */
+    let face: THREE.Object3D = head;
 
-    // Eyes: white ball + dark pupil, grouped so blinking scales the whole eye.
-    const eyeR = r * (look.species === "chomper" ? 0.24 : 0.3);
+    if (chomper) {
+      // Hinged jaws: dark mouth, tongue and two rows of teeth. The hinge sits at the back.
+      const hinge: THREE.Vector3Tuple = [0, 0.04, -0.82];
+      const unhinge: THREE.Vector3Tuple = [0, -0.04, 0.82];
+      const mouthMat = material(0x4a1228, 0.6);
+      const toothMat = material(TOY_PALETTE.white, 0.3);
+      const upper = new THREE.Group();
+      upper.position.set(...hinge);
+      const upperParts = new THREE.Group();
+      upperParts.position.set(...unhinge);
+      upperParts.add(
+        part(g.upperJaw, bodyMat, [1, 1, 1], [0, 0, 0]),
+        part(g.mouthRoof, mouthMat, [1, 1, 1], [0, 0.01, 0]),
+        part(g.upperTeeth, toothMat, [1, 1, 1], [0, 0, 0]),
+        part(g.spikes, material(look.accentColor, 0.3), [1, 1, 1], [0, 0, 0]),
+      );
+      upper.add(upperParts);
+      const lower = new THREE.Group();
+      lower.position.set(...hinge);
+      const lowerParts = new THREE.Group();
+      lowerParts.position.set(...unhinge);
+      lowerParts.add(
+        part(g.lowerJaw, bodyMat, [1, 1, 1], [0, 0, 0]),
+        part(g.mouthFloor, mouthMat, [1, 1, 1], [0, -0.01, 0]),
+        part(g.lowerTeeth, toothMat, [1, 1, 1], [0, 0, 0]),
+        part(g.smallSphere, material(TOY_PALETTE.bubblegum, 0.45), [0.42, 0.1, 0.5], [0, 0.02, 0.22]),
+      );
+      lower.add(lowerParts);
+      head.add(lower, upper);
+      this.upperJaw = upper;
+      this.lowerJaw = lower;
+      face = upperParts;
+      for (const side of [-1, 1]) {
+        const brow = part(g.brow, material(TOY_PALETTE.charcoal, 0.5), [0.22, 0.09, 0.09], [side * 0.36, 0.76, 0.58]);
+        brow.rotation.z = side * 0.42;
+        upperParts.add(brow);
+      }
+    } else {
+      // Pear body with a pale belly, a smile, rosy cheeks, floppy ears, flippers and a tail.
+      head.add(part(g.pear, bodyMat, [1, 1, 1], [0, 0, 0]));
+      head.add(part(g.smallSphere, material(lighten(look.bodyColor), 0.4), [0.62, 0.58, 0.3], [0, -0.3, 0.7]));
+      head.add(part(g.smile, material(TOY_PALETTE.charcoal, 0.5), [1, 1, 1], [0, 0.02, 0.93]));
+      for (const side of [-1, 1]) {
+        head.add(
+          part(g.smallSphere, material(TOY_PALETTE.bubblegum, 0.6), [0.13, 0.08, 0.04], [side * 0.56, 0.02, 0.78]),
+        );
+        const ear = new THREE.Group();
+        ear.position.set(side * 0.4, 0.74, -0.04);
+        ear.rotation.z = side * -0.55;
+        ear.add(part(g.smallSphere, bodyMat, [0.17, 0.4, 0.1], [0, 0.34, 0]));
+        ear.add(part(g.smallSphere, material(look.accentColor, 0.35), [0.1, 0.27, 0.06], [0, 0.34, 0.06]));
+        head.add(ear);
+        this.ears.push(ear);
+        const arm = new THREE.Group();
+        arm.position.set(side * 0.88, -0.08, 0.12);
+        arm.add(part(g.smallSphere, bodyMat, [0.14, 0.3, 0.16], [0, -0.24, 0]));
+        head.add(arm);
+        this.arms.push(arm);
+      }
+      this.tail = part(g.smallSphere, material(look.accentColor, 0.3), [0.17, 0.17, 0.17], [0, -0.5, -0.92]);
+      head.add(this.tail);
+    }
+
+    // Eyes: white ball, dark pupil and a glint, grouped so blinking scales the whole eye.
+    const eyeR = chomper ? 0.24 : 0.3;
+    const eyeSpot: THREE.Vector3Tuple = chomper ? [0.37, 0.56, 0.66] : [0.32, 0.36, 0.7];
     for (const side of [-1, 1]) {
       const eye = new THREE.Group();
-      eye.position.set(side * r * 0.36, r * 1.22, r * 0.78);
+      eye.position.set(side * eyeSpot[0], eyeSpot[1], eyeSpot[2]);
       eye.add(part(g.smallSphere, material(TOY_PALETTE.white, 0.2), [eyeR, eyeR, eyeR * 0.8], [0, 0, 0]));
       const pupil = part(
         g.smallSphere,
@@ -151,74 +292,21 @@ export class CreatureRig {
         [eyeR * 0.5, eyeR * 0.56, eyeR * 0.4],
         [0, 0, eyeR * 0.62],
       );
+      // The glint is a child of the pupil (sized against its scale) so it follows the gaze.
+      const glint = part(g.smallSphere, material(TOY_PALETTE.white, 0.2), [0.32, 0.3, 0.3], [0.38, 0.42, 0.78]);
+      glint.castShadow = false;
+      pupil.add(glint);
       eye.add(pupil);
-      this.bodyPivot.add(eye);
+      face.add(eye);
       this.eyes.push(eye);
       this.pupils.push(pupil);
     }
 
-    const footMat = material(look.species === "chomper" ? TOY_PALETTE.charcoal : TOY_PALETTE.cream, 0.5);
+    const footMat = material(chomper ? TOY_PALETTE.charcoal : TOY_PALETTE.cream, 0.5);
     for (const side of [-1, 1]) {
       const foot = part(g.smallSphere, footMat, [r * 0.3, r * 0.18, r * 0.38], [side * r * 0.42, r * 0.14, 0]);
       this.root.add(foot);
       this.feet.push(foot);
-    }
-
-    if (look.species === "chomper") {
-      // Wide grin, two fangs, angry brows and a crown of soft spikes.
-      this.bodyPivot.add(
-        part(g.smallSphere, material(0x5a1830, 0.4), [r * 0.5, r * 0.2, r * 0.22], [0, r * 0.66, r * 0.84]),
-      );
-      for (const side of [-1, 1]) {
-        const fang = part(
-          g.cone,
-          material(TOY_PALETTE.white, 0.3),
-          [r * 0.08, r * 0.16, r * 0.08],
-          [side * r * 0.2, r * 0.78, r * 0.98],
-        );
-        fang.rotation.x = Math.PI;
-        this.bodyPivot.add(fang);
-        const brow = part(
-          g.brow,
-          material(TOY_PALETTE.charcoal, 0.5),
-          [r * 0.12, r * 0.12, r * 0.12],
-          [side * r * 0.34, r * 1.52, r * 0.86],
-        );
-        brow.scale.set(r * 0.22, r * 0.09, r * 0.09);
-        brow.rotation.z = side * -0.42;
-        this.bodyPivot.add(brow);
-      }
-      for (let i = 0; i < 3; i++) {
-        const angle = (i - 1) * 0.55;
-        const spike = part(
-          g.cone,
-          material(look.accentColor, 0.3),
-          [r * 0.16, r * 0.4, r * 0.16],
-          [Math.sin(angle) * r * 0.62, r * 1.6 + Math.cos(angle) * r * 0.1, -r * 0.1],
-        );
-        spike.rotation.z = -angle * 0.9;
-        this.bodyPivot.add(spike);
-      }
-    } else {
-      // Rosy cheeks and a springy antenna.
-      for (const side of [-1, 1]) {
-        this.bodyPivot.add(
-          part(
-            g.smallSphere,
-            material(TOY_PALETTE.bubblegum, 0.6),
-            [r * 0.13, r * 0.08, r * 0.04],
-            [side * r * 0.62, r * 0.96, r * 0.72],
-          ),
-        );
-      }
-      const antenna = new THREE.Group();
-      antenna.position.set(0, r * 1.82, 0);
-      antenna.add(part(g.stalk, material(look.bodyColor, 0.3), [r * 0.05, r * 0.55, r * 0.05], [0, 0, 0]));
-      antenna.add(
-        part(g.smallSphere, material(look.accentColor, 0.25), [r * 0.15, r * 0.15, r * 0.15], [0, r * 0.6, 0]),
-      );
-      this.bodyPivot.add(antenna);
-      this.antennaTip = antenna;
     }
 
     this.alert = new THREE.Sprite(
@@ -245,6 +333,11 @@ export class CreatureRig {
     this.alertTime = 0;
     this.alertDuration = seconds;
     this.alert.visible = true;
+  }
+
+  /** Chompers snap their jaws while aggravated (spotting or chasing the hero). */
+  setAggro(aggro: boolean): void {
+    this.aggro = aggro;
   }
 
   setFlattened(flattened: boolean): void {
@@ -332,11 +425,30 @@ export class CreatureRig {
       pupil.position.y = THREE.MathUtils.damp(pupil.position.y, lookY * eyeR * 0.35, 12, dt);
     }
 
-    // Antenna: a damped spring driven by changes in speed.
-    if (this.antennaTip) {
-      const accel = (speed - this.lastSpeed) / Math.max(dt, 1e-3);
-      stepSpring(this.antenna, 60, 6, dt, -accel * 0.08);
-      this.antennaTip.rotation.x = THREE.MathUtils.clamp(this.antenna.value, -0.7, 0.7);
+    // Ears and tail: a damped spring kicked by changes in speed and by hops.
+    const accel = (speed - this.lastSpeed) / Math.max(dt, 1e-3);
+    stepSpring(this.antenna, 60, 6, dt, -accel * 0.08 - this.hopVelocity * 0.6);
+    const flop = THREE.MathUtils.clamp(this.antenna.value, -0.7, 0.7);
+    for (const ear of this.ears) ear.rotation.x = flop - 0.12;
+    if (this.tail) this.tail.position.x = Math.sin(this.time * (lookTarget ? 11 : 3)) * (lookTarget ? 0.12 : 0.04);
+    // Flippers: flap with each step and fling up through a hop.
+    for (let i = 0; i < this.arms.length; i++) {
+      const side = i === 0 ? -1 : 1;
+      const swing = Math.sin(this.stepPhase + i * Math.PI) * 0.5 * moving;
+      const lift = THREE.MathUtils.clamp(this.hopY / Math.max(r, 0.1), 0, 1) * 1.5;
+      this.arms[i].rotation.z = side * (0.35 + lift) + flop * 0.3 * side;
+      this.arms[i].rotation.x = swing;
+    }
+
+    // Jaws: a lazy breath when calm, a wide gape on the alert, fast snapping on the chase.
+    if (this.upperJaw && this.lowerJaw) {
+      let open = 0.07 + Math.sin(this.time * 2.2) * 0.03;
+      if (this.flattened) open = 0;
+      else if (this.alertTime >= 0) open = 0.75;
+      else if (this.aggro) open = 0.18 + Math.max(0, Math.sin(this.time * 15)) * 0.5;
+      this.jawOpen = THREE.MathUtils.damp(this.jawOpen, open, 26, dt);
+      this.upperJaw.rotation.x = -this.jawOpen;
+      this.lowerJaw.rotation.x = this.jawOpen * 0.3;
     }
     this.lastSpeed = speed;
 

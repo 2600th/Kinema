@@ -314,6 +314,7 @@ export class CreatureSystem implements RuntimeSystem {
     if (!crowdInstance) return;
     const changed = stepChomperBrain(brain, { distanceToPlayer: dist, playerTargetable: this.playerTargetable }, dt);
     agent.maxSpeed = chomperSpeedFor(brain.mode);
+    c.rig.setAggro(brain.mode === "chase");
 
     if (changed) {
       if (brain.mode === "alert") {
