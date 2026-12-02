@@ -40,7 +40,10 @@ test("pause overlay click returns focus to gameplay and restores pointer lock", 
   await page.waitForTimeout(1_000);
   let pointerLockDebug = await page.evaluate(() => (window as any).__POINTER_LOCK_DEBUG__ ?? []);
   const initialRequestCount = pointerLockDebug.filter((entry: { type: string }) => entry.type === "request").length;
-  expect(initialRequestCount).toBeGreaterThanOrEqual(1);
+  // Play already asks for the lock (its click is the user gesture), so by now the pointer is
+  // usually captured and a further click has nothing to request. Either route is fine.
+  const lockedOnStart = await page.evaluate(() => document.pointerLockElement === document.querySelector("canvas"));
+  expect(lockedOnStart || initialRequestCount >= 1).toBe(true);
 
   await page.evaluate(() => {
     window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape", bubbles: true }));
