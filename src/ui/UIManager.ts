@@ -129,6 +129,7 @@ export class UIManager implements Disposable {
       // Let the beacon and the victory dance land before the card covers them.
       this.eventBus.on("level:cleared", (stats) => {
         this.hud.showStatus("Course clear!");
+        this.hud.hidePrompt();
         this.resultsTimer = setTimeout(() => {
           this.resultsTimer = null;
           exitPointerLockIfSupported();

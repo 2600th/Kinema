@@ -248,14 +248,14 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
           { duration: 0, onStart: () => this.hitstop.trigger(0.09) },
           { duration: 0, onStart: () => this.fovPunch.punch(3.2) },
           { duration: 0, onStart: () => this.camera.addTrauma(0.2) },
-          // Swing the camera round to the hero's front for the victory dance.
+          // Swing the camera round to the hero's side for the victory dance (clear of the beacon ahead).
           {
             duration: 1.5,
             onStart: () => {
               this.celebrateOrbitFrom = this.camera.getYaw();
             },
             onUpdate: (t) => {
-              const turn = easeInOutCubic(t) * Math.PI * 0.82;
+              const turn = easeInOutCubic(t) * Math.PI * 0.6;
               this.camera.snapToAngle(this.celebrateOrbitFrom + turn, 0.16);
             },
           },
