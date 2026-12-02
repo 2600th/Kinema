@@ -4,6 +4,7 @@ import { ObjectiveManager } from "@core/ObjectiveManager";
 import type { RuntimeSystem } from "@core/RuntimeSystem";
 import { ADVENTURE_CHECKPOINTS, ADVENTURE_OBJECTIVES, adventureToWorld } from "@level/AdventureLayout";
 import { CheckpointManager } from "@level/CheckpointManager";
+import type { LevelMarkerSource } from "@level/LevelManager";
 import {
   getShowcaseBayTopY,
   getShowcaseStationZ,
@@ -26,6 +27,7 @@ export class CheckpointObjectiveSystem implements RuntimeSystem {
     _physicsWorld: PhysicsWorld,
     private eventBus: EventBus,
     private playerController: PlayerController,
+    private markers: LevelMarkerSource,
   ) {
     this.checkpointManager = new CheckpointManager(renderer.scene, playerController, eventBus);
     this.objectiveManager = new ObjectiveManager(eventBus);
@@ -66,6 +68,19 @@ export class CheckpointObjectiveSystem implements RuntimeSystem {
       this.checkpointManager.addCheckpoint(checkpoint.id, new THREE.Vector3(world.x, world.y + 0.12, world.z), 2.2);
     }
     this.objectiveManager.setObjectives([...ADVENTURE_OBJECTIVES]);
+  }
+
+  /** A custom level gets a flag on each Checkpoint piece, and a goal to reach if it has one. */
+  setupCustomLevel(): void {
+    this.markers.getMarkers("checkpoint").forEach((marker, index) => {
+      const position = marker.position.clone().setY(marker.position.y + 0.12);
+      this.checkpointManager.addCheckpoint(`custom-checkpoint-${index + 1}`, position, 2.2);
+    });
+    this.objectiveManager.setObjectives(
+      this.markers.getMarkers("goal").length > 0
+        ? [{ id: "activate-beacon", text: "Reach the beacon and light it" }]
+        : [],
+    );
   }
 
   teardownLevel(): void {

@@ -1,3 +1,4 @@
+import type { LevelMarker } from "@level/LevelManager";
 import { getProceduralSpikePlacements } from "@level/SpikeLayout";
 import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
@@ -17,11 +18,47 @@ function createSystem() {
     applySpikeDamage: vi.fn(() => ({ accepted: true, deathTriggered: false, resolution: null })),
   };
 
-  const system = new SpikeHazardSystem(scene, playerController as any, vehicleManager as any, healthSystem as any);
-  return { scene, playerController, vehicleManager, healthSystem, system };
+  // Spikes pieces placed in the level editor, as LevelManager reports them.
+  const markers: LevelMarker[] = [];
+  const markerSource = { getMarkers: (brushId: string) => (brushId === "spikes" ? markers : []) };
+
+  const system = new SpikeHazardSystem(
+    scene,
+    playerController as any,
+    vehicleManager as any,
+    healthSystem as any,
+    markerSource,
+  );
+  return { scene, playerController, vehicleManager, healthSystem, markers, system };
 }
 
 describe("SpikeHazardSystem", () => {
+  it("puts a hazard on every Spikes piece of a custom level, sized by the piece's scale", () => {
+    const { markers, playerController, healthSystem, system } = createSystem();
+    markers.push({
+      id: "spikes-a",
+      position: new THREE.Vector3(5, 2, -3),
+      rotationY: Math.PI / 2,
+      scale: new THREE.Vector3(2, 1, 1),
+    });
+
+    system.setupCustomLevel();
+
+    const [hazard] = system.listHazards();
+    expect(hazard.station).toBe("custom");
+
+    // Turned a quarter, the 6 m side runs along z: 2.5 m down that side still hurts.
+    playerController.groundPosition.set(5, 2.1, -5.5);
+    system.fixedUpdate(1 / 60);
+    expect(healthSystem.applySpikeDamage).toHaveBeenCalledTimes(1);
+
+    // The same distance across the 1.5 m side is clear of it.
+    playerController.groundPosition.set(7.5, 2.1, -3);
+    system.fixedUpdate(1 / 60);
+    expect(healthSystem.applySpikeDamage).toHaveBeenCalledTimes(1);
+    system.dispose();
+  });
+
   it("filters station setup to the requested hazard subset", () => {
     const { system } = createSystem();
 

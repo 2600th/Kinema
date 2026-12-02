@@ -15,7 +15,8 @@ import * as THREE from "three";
 
 export interface CoinPlacement {
   id: string;
-  station: ShowcaseStationKey;
+  /** The showcase station a coin belongs to, or "custom" for one placed in the level editor. */
+  station: ShowcaseStationKey | "custom";
   value: number;
   position: THREE.Vector3;
 }

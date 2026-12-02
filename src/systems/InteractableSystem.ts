@@ -130,6 +130,13 @@ export class InteractableSystem implements RuntimeSystem {
   setupCustomLevel(): void {
     this.clearRuntimeInteractables();
     this.vehicleManager.clear();
+    // The first Goal piece becomes the beacon that finishes the level.
+    const goal = this.levelManager.getMarkers("goal")[0];
+    if (goal) {
+      const beacon = new ObjectiveBeacon("beacon1", goal.position, this.renderer.scene, this.physicsWorld);
+      this.interactionManager.register(beacon);
+      this.runtimeInteractables.push(beacon);
+    }
   }
 
   /** Setup only the interactables for a single showcase station (debug/test). */

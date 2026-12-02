@@ -1,5 +1,6 @@
 import { EventBus } from "@core/EventBus";
 import { getProceduralCoinPlacements } from "@level/CoinLayout";
+import type { LevelMarker } from "@level/LevelManager";
 import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
 import { CoinCollectibleSystem, coinPopCurve } from "./CoinCollectibleSystem";
@@ -15,11 +16,50 @@ function createSystem() {
     isActive: vi.fn(() => false),
   };
 
-  const system = new CoinCollectibleSystem(scene, eventBus, player as any, vehicleManager as any);
-  return { scene, eventBus, player, vehicleManager, system };
+  // Coin pieces placed in the level editor, as LevelManager reports them.
+  const markers: LevelMarker[] = [];
+  const markerSource = { getMarkers: (brushId: string) => (brushId === "coin" ? markers : []) };
+
+  const system = new CoinCollectibleSystem(scene, eventBus, player as any, vehicleManager as any, markerSource);
+  return { scene, eventBus, player, vehicleManager, markers, system };
 }
 
+const marker = (x: number, y: number, z: number): LevelMarker => ({
+  id: `m-${x}-${y}-${z}`,
+  position: new THREE.Vector3(x, y, z),
+  rotationY: 0,
+  scale: new THREE.Vector3(1, 1, 1),
+});
+
 describe("CoinCollectibleSystem", () => {
+  it("puts a coin on every Coin piece of a custom level", () => {
+    const { markers, player, system } = createSystem();
+    markers.push(marker(2, 1, 0), marker(8, 3, -4));
+
+    system.setupCustomLevel();
+
+    const coins = system.listRemainingCoins();
+    expect(coins.map((coin) => coin.position)).toEqual([
+      { x: 2, y: 1, z: 0 },
+      { x: 8, y: 3, z: -4 },
+    ]);
+    expect(system.getTotalValue()).toBe(2);
+
+    player.position.set(8, 3, -4);
+    system.fixedUpdate(1 / 60);
+    system.fixedUpdate(1 / 60);
+    expect(system.getCollectedCount()).toBe(1);
+    system.dispose();
+  });
+
+  it("leaves a custom level without Coin pieces empty", () => {
+    const { system } = createSystem();
+    system.setupStation("door");
+    system.setupCustomLevel();
+    expect(system.listRemainingCoins()).toHaveLength(0);
+    system.dispose();
+  });
+
   it("resets count to zero when a procedural level is set up", () => {
     const { eventBus, system } = createSystem();
     const changed = vi.fn();

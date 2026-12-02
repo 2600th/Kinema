@@ -9,7 +9,8 @@ import * as THREE from "three";
 
 export interface SpikePlacement {
   id: string;
-  station: ShowcaseStationKey;
+  /** The showcase station a hazard belongs to, or "custom" for one placed in the level editor. */
+  station: ShowcaseStationKey | "custom";
   position: THREE.Vector3;
   size: THREE.Vector3;
   rotationY: number;

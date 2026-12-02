@@ -1,5 +1,7 @@
 import type { PlayerController } from "@character/PlayerController";
 import type { RuntimeSystem } from "@core/RuntimeSystem";
+import { SPIKES_FOOTPRINT } from "@editor/brushes/gameplayBrushes";
+import type { LevelMarkerSource } from "@level/LevelManager";
 import type { ShowcaseStationKey } from "@level/ShowcaseLayout";
 import { getProceduralSpikePlacements, type SpikePlacement } from "@level/SpikeLayout";
 import type { PlayerHealthSystem } from "@systems/PlayerHealthSystem";
@@ -21,7 +23,7 @@ interface SpikeParticleState {
 
 interface SpikeHazardEntry {
   id: string;
-  station: ShowcaseStationKey;
+  station: SpikePlacement["station"];
   position: THREE.Vector3;
   size: THREE.Vector3;
   rotationY: number;
@@ -32,7 +34,7 @@ interface SpikeHazardEntry {
 
 export interface HazardDebugEntry {
   id: string;
-  station: ShowcaseStationKey;
+  station: SpikePlacement["station"];
   position: { x: number; y: number; z: number };
 }
 
@@ -93,14 +95,29 @@ export class SpikeHazardSystem implements RuntimeSystem {
     private readonly playerController: Pick<PlayerController, "isActive" | "groundPosition">,
     private readonly vehicleManager: Pick<VehicleManager, "isActive">,
     private readonly healthSystem: Pick<PlayerHealthSystem, "applySpikeDamage" | "isInvulnerable">,
+    private readonly markers: LevelMarkerSource,
   ) {}
 
   setupLevel(): void {
     this.spawnHazards(getProceduralSpikePlacements());
   }
 
+  /** A custom level has a hazard on each Spikes piece; scaling the piece widens the hazard. */
   setupCustomLevel(): void {
-    this.clearHazards();
+    this.spawnHazards(
+      this.markers.getMarkers("spikes").map((marker, index) => ({
+        id: `custom-spikes-${index + 1}`,
+        station: "custom",
+        position: marker.position.clone().setY(marker.position.y + 0.06),
+        size: new THREE.Vector3(
+          SPIKES_FOOTPRINT.x * Math.abs(marker.scale.x),
+          1.2,
+          SPIKES_FOOTPRINT.z * Math.abs(marker.scale.z),
+        ),
+        rotationY: marker.rotationY,
+        accentColor: 0xff7a38,
+      })),
+    );
   }
 
   setupStation(key: ShowcaseStationKey): void {

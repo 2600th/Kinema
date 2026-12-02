@@ -3,6 +3,7 @@ import type { EventBus } from "@core/EventBus";
 import type { RuntimeSystem } from "@core/RuntimeSystem";
 import { easeInCubic } from "@juice/easing";
 import { type CoinPlacement, getProceduralCoinPlacements } from "@level/CoinLayout";
+import type { LevelMarkerSource } from "@level/LevelManager";
 import type { ShowcaseStationKey } from "@level/ShowcaseLayout";
 import { createCoinBodyGeometry, createCoinTrimGeometry } from "@level/style/coinModel";
 import type { VehicleManager } from "@vehicle/VehicleManager";
@@ -27,7 +28,7 @@ export function coinPopCurve(t: number): { scale: number; rise: number } {
 
 interface CoinEntry {
   id: string;
-  station: ShowcaseStationKey;
+  station: CoinPlacement["station"];
   value: number;
   basePosition: THREE.Vector3;
   mesh: THREE.Group;
@@ -39,7 +40,7 @@ interface CoinEntry {
 
 export interface CoinDebugEntry {
   id: string;
-  station: ShowcaseStationKey;
+  station: CoinPlacement["station"];
   value: number;
   position: { x: number; y: number; z: number };
 }
@@ -100,6 +101,7 @@ export class CoinCollectibleSystem implements RuntimeSystem {
     private readonly eventBus: EventBus,
     private readonly playerController: Pick<PlayerController, "isActive" | "position">,
     private readonly vehicleManager: Pick<VehicleManager, "isActive">,
+    private readonly markers: LevelMarkerSource,
   ) {}
 
   setupLevel(): void {
@@ -110,8 +112,16 @@ export class CoinCollectibleSystem implements RuntimeSystem {
     this.spawnCoins(getProceduralCoinPlacements(key));
   }
 
+  /** A custom level has a coin wherever its author put a Coin piece. */
   setupCustomLevel(): void {
-    this.resetCoins();
+    this.spawnCoins(
+      this.markers.getMarkers("coin").map((marker, index) => ({
+        id: `custom-coin-${index + 1}`,
+        station: "custom",
+        value: 1,
+        position: marker.position,
+      })),
+    );
   }
 
   teardownLevel(): void {

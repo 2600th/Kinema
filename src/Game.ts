@@ -127,7 +127,13 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
     this.healthSystem = new PlayerHealthSystem(eventBus);
     this.registerSystem(this.healthSystem);
 
-    this.spikeHazardSystem = new SpikeHazardSystem(renderer.scene, playerController, vehicleManager, this.healthSystem);
+    this.spikeHazardSystem = new SpikeHazardSystem(
+      renderer.scene,
+      playerController,
+      vehicleManager,
+      this.healthSystem,
+      levelManager,
+    );
     this.registerSystem(this.spikeHazardSystem);
 
     this.creatureSystem = new CreatureSystem(
@@ -145,7 +151,13 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
     this.portalSystem = new PortalSystem(renderer, physicsWorld, eventBus, playerController, camera, vehicleManager);
     this.registerSystem(this.portalSystem);
 
-    this.coinSystem = new CoinCollectibleSystem(renderer.scene, eventBus, playerController, vehicleManager);
+    this.coinSystem = new CoinCollectibleSystem(
+      renderer.scene,
+      eventBus,
+      playerController,
+      vehicleManager,
+      levelManager,
+    );
     this.registerSystem(this.coinSystem);
 
     const particleSystem = new ParticleSystem(renderer, eventBus, playerController, vehicleManager);
@@ -155,7 +167,13 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
     this.debugSystem.setNavTargetProvider(this.creatureSystem);
     this.registerSystem(this.debugSystem);
 
-    const checkpointSystem = new CheckpointObjectiveSystem(renderer, physicsWorld, eventBus, playerController);
+    const checkpointSystem = new CheckpointObjectiveSystem(
+      renderer,
+      physicsWorld,
+      eventBus,
+      playerController,
+      levelManager,
+    );
     this.registerSystem(checkpointSystem);
     this.registerSystem(new LevelClearSystem(eventBus, () => this.coinSystem.getTotalValue()));
 
