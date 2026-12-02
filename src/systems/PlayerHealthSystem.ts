@@ -41,8 +41,10 @@ export class PlayerHealthSystem implements RuntimeSystem {
 
   constructor(private readonly eventBus: EventBus) {
     this.unsubs.push(
-      eventBus.on("collectible:collected", ({ count, position }) => {
-        if (count > 0 && count % COINS_PER_HEART === 0) this.heal(position);
+      eventBus.on("collectible:collected", ({ count, value, position }) => {
+        // A big coin can jump the count past a multiple; crossing one is what earns the heart.
+        const before = Math.floor((count - value) / COINS_PER_HEART);
+        if (Math.floor(count / COINS_PER_HEART) > before) this.heal(position);
       }),
     );
   }

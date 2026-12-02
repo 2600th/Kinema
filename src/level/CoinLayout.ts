@@ -1,4 +1,9 @@
-import { ADVENTURE_COINS, adventureToWorld } from "@level/AdventureLayout";
+import {
+  ADVENTURE_BIG_COIN_VALUE,
+  ADVENTURE_BIG_COINS,
+  ADVENTURE_COINS,
+  adventureToWorld,
+} from "@level/AdventureLayout";
 import {
   getShowcaseBayTopY,
   getShowcaseStationZ,
@@ -131,15 +136,16 @@ function toWorldPosition(station: ShowcaseStationKey, offset: readonly [number, 
 export function getProceduralCoinPlacements(station?: ShowcaseStationKey | null): CoinPlacement[] {
   if (station === SHOWCASE_COURSE_KEY) {
     const originZ = getShowcaseStationZ(station);
-    return ADVENTURE_COINS.map((local, index) => {
+    const place = (local: (typeof ADVENTURE_COINS)[number], id: string, value: number): CoinPlacement => {
       const world = adventureToWorld(local, originZ);
-      return {
-        id: `${station}-coin-${index + 1}`,
-        station,
-        value: 1,
-        position: new THREE.Vector3(world.x, world.y, world.z),
-      };
-    });
+      return { id, station, value, position: new THREE.Vector3(world.x, world.y, world.z) };
+    };
+    return [
+      ...ADVENTURE_COINS.map((local, index) => place(local, `${station}-coin-${index + 1}`, 1)),
+      ...ADVENTURE_BIG_COINS.map((local, index) =>
+        place(local, `${station}-big-coin-${index + 1}`, ADVENTURE_BIG_COIN_VALUE),
+      ),
+    ];
   }
   const stations = station ? [station] : (Object.keys(STATION_LOCAL_COIN_LAYOUTS) as ShowcaseBayKey[]);
   const placements: CoinPlacement[] = [];

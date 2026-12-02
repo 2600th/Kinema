@@ -12,6 +12,7 @@ interface PoppingCoin {
   mesh: THREE.Group;
   startY: number;
   time: number;
+  baseScale: number;
 }
 
 /** Scale/rise curve of the pickup pop for normalized time t in [0, 1]. */
@@ -54,6 +55,7 @@ const COIN_SPIN_SPEED = Math.PI * 1.8;
 const COIN_POP_SECONDS = 0.32;
 const COIN_POP_RISE = 0.9;
 const COIN_POP_PEAK_SCALE = 1.5;
+const BIG_COIN_SCALE = 1.8;
 
 const _eventPosition = new THREE.Vector3();
 const _playerPos = new THREE.Vector3();
@@ -160,7 +162,7 @@ export class CoinCollectibleSystem implements RuntimeSystem {
         continue;
       }
       const { scale, rise } = coinPopCurve(t);
-      pop.mesh.scale.setScalar(scale);
+      pop.mesh.scale.setScalar(scale * pop.baseScale);
       pop.mesh.position.y = pop.startY + rise;
       pop.mesh.rotation.y += dt * COIN_SPIN_SPEED * 4;
     }
@@ -214,6 +216,8 @@ export class CoinCollectibleSystem implements RuntimeSystem {
       const placement = placements[index];
       const mesh = this.createCoinMesh(index);
       mesh.position.copy(placement.position);
+      // Coins worth more are visibly bigger, so a hidden one reads as a prize.
+      if (placement.value > 1) mesh.scale.setScalar(BIG_COIN_SCALE);
       this.scene.add(mesh);
       this.totalValue += placement.value;
       this.coins.push({
@@ -238,7 +242,7 @@ export class CoinCollectibleSystem implements RuntimeSystem {
     }
 
     coin.mesh.getWorldPosition(_eventPosition);
-    this.popping.push({ mesh: coin.mesh, startY: coin.mesh.position.y, time: 0 });
+    this.popping.push({ mesh: coin.mesh, startY: coin.mesh.position.y, time: 0, baseScale: coin.mesh.scale.x });
     this.collectedCount += coin.value;
     this.eventBus.emit("collectible:changed", { count: this.collectedCount });
     this.eventBus.emit("collectible:collected", {
