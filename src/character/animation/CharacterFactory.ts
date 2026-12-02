@@ -6,7 +6,6 @@ import { CharacterModel } from "./CharacterModel";
 
 export interface CharacterCreateOptions {
   tint?: THREE.Color;
-  heroFinish?: boolean;
 }
 
 export async function createAnimatedCharacter(
@@ -16,8 +15,8 @@ export async function createAnimatedCharacter(
   options?: CharacterCreateOptions,
 ): Promise<{ model: CharacterModel; animator: AnimationController }> {
   const model = await CharacterModel.load(profile, parent, loader);
-  model.neutralize(); // Reset purple joints to neutral base
-  if (options?.heroFinish) model.applyHeroFinish();
+  // Styled profiles own their materials; plain mannequins start from a neutral base.
+  if (!profile.appearance) model.neutralize();
   if (options?.tint) model.tint(options.tint);
   const animator = new AnimationController(model, profile);
   return { model, animator };

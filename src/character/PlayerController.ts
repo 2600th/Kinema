@@ -243,9 +243,7 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
 
   private async initCharacter(): Promise<void> {
     try {
-      const { model, animator } = await createAnimatedCharacter(PLAYER_PROFILE, this.mesh, this.assetLoader, {
-        heroFinish: true,
-      });
+      const { model, animator } = await createAnimatedCharacter(PLAYER_PROFILE, this.mesh, this.assetLoader);
       this.characterModel = model;
       this.animator = animator;
       this.spikeDamageClipName =

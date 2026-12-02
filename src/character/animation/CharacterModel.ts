@@ -2,6 +2,7 @@ import type { Disposable } from "@core/types";
 import type { AssetLoader } from "@level/AssetLoader";
 import * as THREE from "three";
 import type { AnimationProfile } from "./AnimationProfile";
+import { applyRobotSkin } from "./robotSkin";
 
 export class CharacterModel implements Disposable {
   readonly root: THREE.Object3D;
@@ -24,6 +25,7 @@ export class CharacterModel implements Disposable {
     this.clips = clips;
     this.handBone = handBone;
     this.baseRootY = baseRootY;
+    this.captureBaseMaterialState();
   }
 
   static async load(profile: AnimationProfile, parent: THREE.Object3D, loader: AssetLoader): Promise<CharacterModel> {
@@ -69,6 +71,11 @@ export class CharacterModel implements Disposable {
     const capsule = parent.getObjectByName("PlayerCapsule");
     if (capsule) capsule.visible = false;
 
+    // 5b. Optional procedural restyle (accessories follow the head/chest bones).
+    if (profile.appearance === "robot") {
+      applyRobotSkin(root);
+    }
+
     // 6. Collect clips from all animation URLs (clone to avoid cache mutation)
     const clips = new Map<string, THREE.AnimationClip>();
     for (const clip of modelGltf.animations ?? []) {
@@ -94,6 +101,8 @@ export class CharacterModel implements Disposable {
     const rootBoneName = CharacterModel.findRootBoneName(root);
     for (const clip of clips.values()) {
       CharacterModel.stripRootMotion(clip, rootBoneName);
+      // Constant unit-scale tracks only cost CPU, and would reset bone scales a style applies.
+      CharacterModel.stripUnitScaleTracks(clip);
     }
 
     // Diagnostic: verify track targets match skeleton bones
@@ -168,7 +177,7 @@ export class CharacterModel implements Disposable {
     }
   }
 
-  /** Reset all materials to a neutral mannequin color (removes purple joints). */
+  /** Reset all materials to a neutral mannequin color (for profiles without an `appearance`). */
   neutralize(): void {
     const neutral = new THREE.Color(0xccbbaa);
     this.root.traverse((node) => {
@@ -185,27 +194,13 @@ export class CharacterModel implements Disposable {
     });
   }
 
-  /** Apply a stylized iridescent metallic finish for the player character. */
-  applyHeroFinish(): void {
-    let materialIndex = 0;
-
-    this.root.traverse((node) => {
-      if (!(node instanceof THREE.Mesh)) return;
-
-      const materials = Array.isArray(node.material) ? node.material : [node.material];
-      const upgraded = materials.map((material) => CharacterModel.createHeroMaterial(material, materialIndex++));
-      node.material = Array.isArray(node.material) ? upgraded : upgraded[0];
-    });
-    this.captureBaseMaterialState();
-  }
-
   /** Tint all materials by blending toward the given color. */
   tint(color: THREE.Color): void {
     this.root.traverse((node) => {
       if (node instanceof THREE.Mesh) {
         const materials = Array.isArray(node.material) ? node.material : [node.material];
         for (const mat of materials) {
-          if (mat instanceof THREE.MeshStandardMaterial) {
+          if (mat instanceof THREE.MeshStandardMaterial && !mat.userData.keepColor) {
             mat.color.copy(color);
             mat.emissive.copy(color);
             mat.emissiveIntensity = 0.15;
@@ -256,6 +251,12 @@ export class CharacterModel implements Disposable {
     return boneName || "root";
   }
 
+  private static stripUnitScaleTracks(clip: THREE.AnimationClip): void {
+    clip.tracks = clip.tracks.filter(
+      (track) => !track.name.endsWith(".scale") || track.values.some((value) => Math.abs(value - 1) > 1e-4),
+    );
+  }
+
   private static stripRootMotion(clip: THREE.AnimationClip, rootBoneName: string): void {
     for (const track of clip.tracks) {
       if (track.name === `${rootBoneName}.position`) {
@@ -283,128 +284,5 @@ export class CharacterModel implements Disposable {
         });
       }
     });
-  }
-
-  private static createHeroMaterial(material: THREE.Material, materialIndex: number): THREE.Material {
-    if (!(material instanceof THREE.MeshStandardMaterial)) {
-      return material;
-    }
-
-    const physical =
-      material instanceof THREE.MeshPhysicalMaterial ? material : CharacterModel.upgradeStandardToPhysical(material);
-
-    const basePalette = [
-      new THREE.Color(0x5a41c7),
-      new THREE.Color(0x37bb82),
-      new THREE.Color(0x7a52de),
-      new THREE.Color(0x4bd19a),
-    ];
-    const accentPalette = [
-      new THREE.Color(0xb688ff),
-      new THREE.Color(0x98ffd0),
-      new THREE.Color(0x7dffbf),
-      new THREE.Color(0xd39dff),
-    ];
-    // Bias the finish toward orchid and mint so the hero reads green-purple,
-    // while the physical response still catches iridescent highlights.
-    const baseColor = basePalette[materialIndex % basePalette.length].clone();
-    const accentColor = accentPalette[materialIndex % accentPalette.length].clone();
-    const emissiveColor = accentColor.clone().lerp(baseColor, 0.42);
-
-    physical.color.copy(baseColor).lerp(accentColor, 0.18);
-    physical.metalness = 0.42;
-    physical.roughness = 0.18 + (materialIndex % 3) * 0.025;
-    physical.clearcoat = 0.96;
-    physical.clearcoatRoughness = 0.08;
-    physical.iridescence = 0.95;
-    physical.iridescenceIOR = 1.18;
-    physical.iridescenceThicknessRange = [180, 760];
-    physical.sheen = 0.2;
-    physical.sheenColor.copy(emissiveColor);
-    physical.sheenRoughness = 0.42;
-    physical.specularIntensity = 1;
-    physical.specularColor.copy(emissiveColor);
-    physical.envMapIntensity = Math.max(physical.envMapIntensity, 1.7);
-    physical.emissive.copy(emissiveColor);
-    physical.emissiveIntensity = 0.06;
-
-    return physical;
-  }
-
-  private static upgradeStandardToPhysical(material: THREE.MeshStandardMaterial): THREE.MeshPhysicalMaterial {
-    const physical = new THREE.MeshPhysicalMaterial();
-
-    physical.name = material.name;
-    physical.color.copy(material.color);
-    physical.map = material.map;
-    physical.lightMap = material.lightMap;
-    physical.lightMapIntensity = material.lightMapIntensity;
-    physical.aoMap = material.aoMap;
-    physical.aoMapIntensity = material.aoMapIntensity;
-    physical.emissive.copy(material.emissive);
-    physical.emissiveMap = material.emissiveMap;
-    physical.emissiveIntensity = material.emissiveIntensity;
-    physical.bumpMap = material.bumpMap;
-    physical.bumpScale = material.bumpScale;
-    physical.normalMap = material.normalMap;
-    physical.normalMapType = material.normalMapType;
-    physical.normalScale.copy(material.normalScale);
-    physical.displacementMap = material.displacementMap;
-    physical.displacementScale = material.displacementScale;
-    physical.displacementBias = material.displacementBias;
-    physical.roughness = material.roughness;
-    physical.roughnessMap = material.roughnessMap;
-    physical.metalness = material.metalness;
-    physical.metalnessMap = material.metalnessMap;
-    physical.alphaMap = material.alphaMap;
-    physical.envMap = material.envMap;
-    physical.envMapRotation.copy(material.envMapRotation);
-    physical.envMapIntensity = material.envMapIntensity;
-    physical.wireframe = material.wireframe;
-    physical.wireframeLinewidth = material.wireframeLinewidth;
-    physical.flatShading = material.flatShading;
-    physical.fog = material.fog;
-
-    physical.side = material.side;
-    physical.shadowSide = material.shadowSide;
-    physical.opacity = material.opacity;
-    physical.transparent = material.transparent;
-    physical.alphaHash = material.alphaHash;
-    physical.blending = material.blending;
-    physical.blendSrc = material.blendSrc;
-    physical.blendDst = material.blendDst;
-    physical.blendEquation = material.blendEquation;
-    physical.blendSrcAlpha = material.blendSrcAlpha;
-    physical.blendDstAlpha = material.blendDstAlpha;
-    physical.blendEquationAlpha = material.blendEquationAlpha;
-    physical.depthFunc = material.depthFunc;
-    physical.depthTest = material.depthTest;
-    physical.depthWrite = material.depthWrite;
-    physical.colorWrite = material.colorWrite;
-    physical.stencilWrite = material.stencilWrite;
-    physical.stencilWriteMask = material.stencilWriteMask;
-    physical.stencilFunc = material.stencilFunc;
-    physical.stencilRef = material.stencilRef;
-    physical.stencilFuncMask = material.stencilFuncMask;
-    physical.stencilFail = material.stencilFail;
-    physical.stencilZFail = material.stencilZFail;
-    physical.stencilZPass = material.stencilZPass;
-    physical.clippingPlanes = material.clippingPlanes;
-    physical.clipIntersection = material.clipIntersection;
-    physical.clipShadows = material.clipShadows;
-    physical.clipShadows = material.clipShadows;
-    physical.polygonOffset = material.polygonOffset;
-    physical.polygonOffsetFactor = material.polygonOffsetFactor;
-    physical.polygonOffsetUnits = material.polygonOffsetUnits;
-    physical.dithering = material.dithering;
-    physical.alphaTest = material.alphaTest;
-    physical.alphaToCoverage = material.alphaToCoverage;
-    physical.premultipliedAlpha = material.premultipliedAlpha;
-    physical.forceSinglePass = material.forceSinglePass;
-    physical.toneMapped = material.toneMapped;
-    physical.visible = material.visible;
-
-    material.dispose();
-    return physical;
   }
 }

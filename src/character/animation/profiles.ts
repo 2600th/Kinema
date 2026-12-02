@@ -10,6 +10,7 @@ export const PLAYER_PROFILE: AnimationProfile = {
   id: "ual-mannequin-player",
   modelUrl: MANNEQUIN_URL,
   animationUrls: [MANNEQUIN_URL],
+  appearance: "robot",
   stateMap: {
     idle: { clip: "Idle_Loop", loop: true },
     jump: { clip: "Jump_Start", loop: false },
@@ -52,6 +53,7 @@ export const NPC_PROFILE: AnimationProfile = {
   id: "ual-mannequin-npc",
   modelUrl: MANNEQUIN_URL,
   animationUrls: [MANNEQUIN_URL],
+  appearance: "robot",
   stateMap: {
     idle: { clip: "Idle_Loop", loop: true },
     move: { clip: "Walk_Loop", loop: true },

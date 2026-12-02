@@ -30,6 +30,11 @@ export interface AnimationProfile {
   id: string;
   /** URL to the GLB containing the character mesh. */
   modelUrl: string;
+  /**
+   * Optional procedural look applied after load. "robot" restyles the UAL mannequin as a
+   * glossy toy robot (see robotSkin.ts); omit to keep the GLB's own materials.
+   */
+  appearance?: "robot";
   /** URLs to GLBs to extract animation clips from (can include modelUrl). */
   animationUrls: string[];
   /** FSM state → clip definition. */
