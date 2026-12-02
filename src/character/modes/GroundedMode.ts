@@ -400,9 +400,10 @@ export class GroundedMode implements CharacterMode {
   // ---------------------------------------------------------------------------
 
   private applyJumpImpulse(ctx: PlayerContext, run: boolean, airJump: boolean): void {
-    ctx.jumpActive = true;
-    ctx.motor.onJumpFired();
     const jumpBoostMultiplier = airJump ? 1 : getJumpBoostMultiplier(ctx.currentGroundBody);
+    // A boost pad throws the hero a set height: letting go of jump does not cut it short.
+    ctx.jumpActive = jumpBoostMultiplier === 1;
+    ctx.motor.onJumpFired(true);
     const jumpVel =
       (run ? ctx.config.sprintJumpMultiplier : 1) *
       ctx.config.jumpForce *

@@ -153,7 +153,7 @@ export class AirMode implements CharacterMode {
 
   private applyJumpImpulse(ctx: PlayerContext, run: boolean, airJump: boolean): void {
     ctx.jumpActive = true;
-    ctx.motor.onJumpFired();
+    ctx.motor.onJumpFired(true);
     const jumpVel =
       (run ? ctx.config.sprintJumpMultiplier : 1) *
       ctx.config.jumpForce *

@@ -43,7 +43,7 @@ const island = (name: string, size: CourseVec, top: CourseVec, color: AdventureC
   color,
 });
 
-export const ADVENTURE_LEDGE_TOP = 4.7;
+export const ADVENTURE_LEDGE_TOP = 5;
 export const ADVENTURE_GARDEN_TOP = 1;
 const BRIDGE_TOP = 4.6;
 const LOOKOUT_TOP = 7.2;

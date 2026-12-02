@@ -87,3 +87,93 @@ describe("CharacterMotor.queryGround after a jump", () => {
     expect(grounded).toBe(true);
   });
 });
+
+describe("CharacterMotor gravity shaping", () => {
+  const DT = 1 / 60;
+  const GRAVITY = 9.81;
+  const config = DEFAULT_PLAYER_CONFIG;
+  /** What a ground jump launches at on flat ground (see GroundedMode.applyJumpImpulse). */
+  const jumpSpeed = config.jumpForce * (1 + config.slopeJumpMultiplier);
+
+  /** Fly an arc tick by tick with nothing underfoot and report its shape. */
+  function fly(launch: (motor: CharacterMotor) => void, speed: number, releaseAfter = Number.POSITIVE_INFINITY) {
+    const state = { vy: speed };
+    const body = {
+      translation: () => ({ x: 0, y: 50, z: 0 }),
+      linvel: () => ({ x: 0, y: state.vy, z: 0 }),
+      setLinvel: (v: { y: number }) => {
+        state.vy = v.y;
+      },
+      setGravityScale: () => {},
+    } as unknown as RAPIER.RigidBody;
+    const physicsWorld = { castShape: () => null } as unknown as PhysicsWorld;
+    const motor = new CharacterMotor();
+    launch(motor);
+    let height = 0;
+    let peak = 0;
+    let riseTime = 0;
+    let time = 0;
+    let released = false;
+    while (height >= 0 && time < 10) {
+      motor.queryGround(body, 0.5, new THREE.Quaternion(), config, physicsWorld, 0.6, DT);
+      if (!released && time >= releaseAfter && state.vy > 0 && !motor.isJumpSuppressed) {
+        motor.applyJumpCut(body, config);
+        released = true;
+      }
+      motor.applyGravity(body, state.vy, false, config);
+      state.vy -= GRAVITY * motor.gravityScale * DT;
+      height += state.vy * DT;
+      time += DT;
+      if (height > peak) {
+        peak = height;
+        riseTime = time;
+      }
+    }
+    return { peak, riseTime, airTime: time };
+  }
+
+  it("a held jump leaves fast, peaks at about two metres in under half a second and hangs there", () => {
+    const arc = fly((motor) => motor.onJumpFired(true), jumpSpeed);
+    expect(jumpSpeed).toBeGreaterThan(8.5);
+    // Stepped at 60 Hz the arc tops out a little under the 2.0 m measured in the game.
+    expect(arc.peak).toBeGreaterThan(1.8);
+    expect(arc.peak).toBeLessThan(2.15);
+    expect(arc.riseTime).toBeLessThan(0.52);
+    // Air time is what gap sizes are built on: a running jump has to keep carrying about 5 m.
+    expect(arc.airTime * config.moveSpeed).toBeGreaterThan(4.8);
+  });
+
+  it("a jump let go at once rises less than half as far", () => {
+    const held = fly((motor) => motor.onJumpFired(true), jumpSpeed);
+    const tapped = fly((motor) => motor.onJumpFired(true), jumpSpeed, 0);
+    expect(tapped.peak).toBeGreaterThan(0.6);
+    expect(tapped.peak).toBeLessThan(held.peak * 0.5);
+  });
+
+  it("an air jump rises like a jump, not like a bounce, even when fired on the way down", () => {
+    const motor = new CharacterMotor();
+    const body = { setGravityScale: () => {} } as unknown as RAPIER.RigidBody;
+    motor.onJumpFired(true);
+    // The velocity handed to applyGravity on the tick a jump fires is the one from before it.
+    motor.applyGravity(body, -3, false, config);
+    motor.applyGravity(body, 5, false, config);
+    expect(motor.gravityScale).toBe(config.jumpRiseGravityScale);
+  });
+
+  it("a bounce or a knock-back rises under plain gravity, so pads keep the height they were built for", () => {
+    const speed = 12;
+    const arc = fly((motor) => motor.onJumpFired(), speed);
+    const ballistic = (speed * speed) / (2 * GRAVITY);
+    expect(arc.peak).toBeGreaterThan(ballistic - 0.2);
+    expect(arc.peak).toBeLessThan(ballistic + 0.4);
+  });
+
+  it("landing ends a jump's rise: the next thing to lift the hero is not treated as that jump", () => {
+    const motor = new CharacterMotor();
+    const body = { setGravityScale: () => {} } as unknown as RAPIER.RigidBody;
+    motor.onJumpFired(true);
+    motor.endAscent();
+    motor.applyGravity(body, 5, false, config);
+    expect(motor.gravityScale).toBe(1);
+  });
+});

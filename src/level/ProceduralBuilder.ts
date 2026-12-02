@@ -1317,7 +1317,8 @@ export class ProceduralBuilder {
 
     if (isTarget("platformsPhysics")) {
       // Platform stage B: readable physics interactions.
-      const boostPadJumpMultiplier = 6.0;
+      // A pad launches at 1.9 times a jump's speed: about 7 m up, whether or not jump is held.
+      const boostPadJumpMultiplier = 1.9;
       const boostPlatformMat = new THREE.MeshPhysicalMaterial({
         color: 0x6cf7c9,
         roughness: 0.22,

@@ -99,7 +99,8 @@ export class LadderMode implements CharacterMode {
       ctx.motor.setGravityScale(ctx.body, 1);
       ctx.jumpBufferRemaining = 0;
       ctx.remainingAirJumps = ctx.config.maxAirJumps;
-      ctx.body.setLinvel(_setRV(_rv3A, lv.x * 0.6, Math.max(ctx.config.jumpForce * 0.9, 3.2), lv.z * 0.6), true);
+      ctx.motor.beginJumpAscent();
+      ctx.body.setLinvel(_setRV(_rv3A, lv.x * 0.6, Math.max(ctx.config.jumpForce * 0.8, 3.2), lv.z * 0.6), true);
     }
   }
 }

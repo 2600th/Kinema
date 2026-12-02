@@ -16,10 +16,10 @@ import {
   platformGap,
 } from "./AdventureLayout";
 
-/** Measured on the hero: a running jump clears about 4 m; jumps rise 1.7 m, double jumps 2.6 m. */
+/** Measured on the hero: a running jump carries about 5 m; jumps rise 2.0 m, double jumps 2.9 m. */
 const MAX_JUMP_GAP = 3;
-const SINGLE_JUMP_RISE = 1.7;
-const DOUBLE_JUMP_RISE = 2.6;
+const SINGLE_JUMP_RISE = 2.0;
+const DOUBLE_JUMP_RISE = 2.9;
 
 function platform(name: string): AdventurePlatform {
   const found = ADVENTURE_PLATFORMS.find((entry) => entry.name === name);

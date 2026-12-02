@@ -69,6 +69,7 @@ export function refreshPlayerGroundState(ctx: PlayerContext, dt: number): Ground
     const impactSpeed = Math.max(0, Math.abs(ctx.prevVerticalVelocity - groundVy));
     ctx.eventBus.emit("player:landed", { impactSpeed });
     ctx.jumpActive = false;
+    ctx.motor.endAscent();
   }
 
   return groundInfo;

@@ -24,6 +24,8 @@ const _groundSphere = new RAPIER.Ball(GROUND_PROBE_RADIUS);
 
 /** Longest time after a jump during which a still-rising body is kept ungrounded. */
 const JUMP_ASCENT_SUPPRESS_SECONDS = 0.6;
+/** Added to the falling gravity scale while a jump that was let go early is still rising. */
+const JUMP_CUT_EXTRA_GRAVITY = 0.25;
 /** Upward speed relative to the ground above which a body counts as rising off it. */
 const JUMP_ASCENT_MIN_RISE_SPEED = 0.5;
 const _identityQuat = new RAPIER.Quaternion(0, 0, 0, 1);
@@ -146,6 +148,11 @@ export class CharacterMotor {
   private jumpAscentWindow = 0;
   private groundedGrace = 0;
   private currentGravityScale = 1;
+  /**
+   * What is carrying the hero upward: a jump still held, a jump let go early, or anything else
+   * (a bounce pad, a stomp, a knock-back), which rises under plain gravity.
+   */
+  private ascent: "free" | "jump" | "cut" = "free";
 
   /**
    * Run ground queries and return the result. Does NOT mutate PlayerController state.
@@ -334,10 +341,16 @@ export class CharacterMotor {
       const airborne = !canJump;
       const atApex = airborne && Math.abs(currentVelY) < config.apexHangThreshold;
       const falling = currentVelY < 0 && airborne;
+      // The velocity read here predates a jump fired this tick, so a fresh jump is never cleared.
+      if (falling && this.jumpSuppressGroundFrames <= 0) this.ascent = "free";
       if (atApex) {
         this.setGravityScale(body, config.apexGravityScale);
       } else if (falling) {
         this.setGravityScale(body, config.fallingGravityScale);
+      } else if (airborne && this.ascent === "jump") {
+        this.setGravityScale(body, config.jumpRiseGravityScale);
+      } else if (airborne && this.ascent === "cut") {
+        this.setGravityScale(body, config.fallingGravityScale + JUMP_CUT_EXTRA_GRAVITY);
       } else {
         this.setGravityScale(body, 1);
       }
@@ -350,13 +363,28 @@ export class CharacterMotor {
     const lv = body.linvel();
     const newVy = Math.min(lv.y, jumpCutCeiling);
     body.setLinvel(_setRV(_rv3A, lv.x, newVy, lv.z), true);
-    this.setGravityScale(body, config.fallingGravityScale + 0.25);
+    this.ascent = "cut";
+    this.setGravityScale(body, config.fallingGravityScale + JUMP_CUT_EXTRA_GRAVITY);
   }
 
-  /** Call when a jump fires to suppress ground detection. */
-  onJumpFired(): void {
+  /**
+   * Call when the hero leaves the ground upward, to suppress ground detection. `playerJump` marks
+   * a jump the player pressed: it rises under `jumpRiseGravityScale` and can be cut short.
+   */
+  onJumpFired(playerJump = false): void {
     this.jumpSuppressGroundFrames = 3;
     this.jumpAscentWindow = JUMP_ASCENT_SUPPRESS_SECONDS;
+    this.ascent = playerJump ? "jump" : "free";
+  }
+
+  /** A jump with no ground under it to suppress (off a ladder): rises like any other jump. */
+  beginJumpAscent(): void {
+    this.ascent = "jump";
+  }
+
+  /** The hero is back on something: whatever carried them up is over. */
+  endAscent(): void {
+    this.ascent = "free";
   }
 
   /** Whether jump suppression is active (needed for variable jump cut timing). */
@@ -380,6 +408,7 @@ export class CharacterMotor {
     this.jumpAscentWindow = 0;
     this.groundedGrace = 0;
     this.currentGravityScale = 1;
+    this.ascent = "free";
   }
 
   /** Directly set gravity scale (used by ladder, rope, etc.). */

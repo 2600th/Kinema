@@ -131,6 +131,8 @@ export interface PlayerConfig {
   slopeRayOriginOffset: number;
   slopeUpExtraForce: number;
   slopeDownExtraForce: number;
+  /** Gravity scale while rising under a held jump: a fast launch that still peaks at a modest height. */
+  jumpRiseGravityScale: number;
   fallingGravityScale: number;
   fallingMaxVelocity: number;
   apexHangThreshold: number;
