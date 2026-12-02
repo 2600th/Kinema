@@ -89,10 +89,10 @@ export class HierarchyPanel extends EditorPanel {
     el.className = "ke-panel ke-panel-hierarchy ke-hidden";
     Object.assign(el.style, {
       position: "fixed",
-      top: "60px",
+      top: "72px",
       left: "12px",
       width: "240px",
-      maxHeight: "calc(100vh - 80px)",
+      maxHeight: "calc(100vh - 92px)",
       zIndex: "10000",
       overflowY: "auto",
     });
