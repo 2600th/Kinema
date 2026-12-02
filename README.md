@@ -9,16 +9,30 @@ Kinema is a browser-native third-person platformer framework built with TypeScri
 - Runs across devices: graphics profile picked on first run, dynamic resolution, WebGL fallback, touch and gamepad input.
 - Modular runtime systems talk over a typed event bus, backed by unit tests, browser tests, linting, and a production build.
 
-![Kinema main menu](docs/readme/main-menu.webp)
+![Sky Garden Run: the hero at the first checkpoint, the creature garden beyond](docs/readme/sky-garden-landing.webp)
 
 ## In-Game Snapshots
 
-| Creature Garden | Warp Rings |
+Every image here is the running game, captured at 1600x900 on the WebGPU renderer.
+
+| Sky Garden Run | The creature garden |
+|---|---|
+| ![The start gate of Sky Garden Run](docs/readme/sky-garden-run.webp) | ![Chompers closing in on the hero in the meadow](docs/readme/sky-garden-meadow.webp) |
+| A designed three-act level: stepping stones, a crate puzzle, a rope swing, lifts, a ladder tower, and a chain of bounce pads up to the summit. | Chompers patrol and chase through meadows that roll with the wind and part around the hero's feet. |
+
+| Creature Garden station | Warp Rings |
 |---|---|
 | ![Creature Garden station](docs/readme/station-creature-garden.webp) | ![Warp Rings station](docs/readme/station-warp-rings.webp) |
-| Critters wander and flee on a navmesh, chompers patrol and chase. Stomp a chomper to flatten it, or bounce off the mushroom caps. | Paired rings render a live view of the other side. Walk, fall, or get launched through and your momentum carries over. |
+| Critters wander and flee on a navmesh. Stomp a chomper to flatten it, or bounce off the mushroom caps. | Paired rings render a live view of the other side. Walk, fall, or get launched through and your momentum carries over. |
 
-![Showcase corridor overview](docs/readme/showcase-overview.webp)
+| Vehicles | Level editor |
+|---|---|
+| ![Driving the wind-up buggy](docs/readme/station-vehicles.webp) | ![The level editor on its starter scene](docs/readme/level-editor.webp) |
+| A wind-up buggy and a hover drone, both driveable and both modelled in code. | A new level opens on a playable starter scene; the palette has build, play, nature, prop, and creature pieces. |
+
+![The showcase corridor from above: fourteen feature stations in a row](docs/readme/showcase-overview.webp)
+
+![Kinema main menu](docs/readme/main-menu.webp)
 
 ## Use Kinema when you want to...
 
@@ -61,7 +75,7 @@ flowchart LR
 | Portals | Warp ring pairs with off-axis live portal views, momentum-preserving transfer, a floor and ceiling loop, and a ball cannon |
 | Toys | Data-driven bounce pads (`userData.bouncePad`), springy mushrooms, a trampoline, boost pads, and moving platforms |
 | Vehicles | Driveable wind-up buggy and ring-guarded hover drone, both modelled in code (`vehicleModels.ts`) |
-| World | Sky Garden Run (a designed three-act level), a showcase corridor with 14 feature stations, and a garden kit of island undersides, swaying trees and flowers, gates and balloons |
+| World | Sky Garden Run (a designed three-act level), a showcase corridor with 14 feature stations, and a garden kit of island undersides, swaying trees and flowers, gates and balloons, lawns that roll with the wind and part around the hero, and sign plaques that stay sharp from across a station |
 | Game flow | Checkpoint flags, objectives, hearts that refill at the last flag, coin magnet, and a level-clear results card |
 | Juice | Particle pools, hitstop, FOV punch, camera trauma, spring-driven squash and stretch, shared easing curves, and a blob drop shadow |
 | Audio | Procedural Tone.js SFX and a layered music score that follows gameplay intensity |
@@ -121,7 +135,7 @@ The palette at the bottom has a tab per kind of piece:
 |---|---|
 | Build | Block, floor, pillar, stairs, ramp, door frame, spawn, trigger |
 | Play | Coin, checkpoint flag, goal beacon, bounce pad, spikes |
-| Nature | Tree, pine, bush, flowers, rock, bouncy mushroom |
+| Nature | Tree, pine, bush, flowers, grass, rock, bouncy mushroom |
 | Props | Pushable crate, hedge wall, gate, hot-air balloon |
 | Creatures | Chomper (an enemy that patrols, chases, and bites) and critter (friendly, bounce on it) |
 
@@ -141,7 +155,7 @@ Good to know:
 - Editor pieces and the running game share one set of objects and colliders (`src/level/customLevelObjects.ts`), so what you stand on while playing is what you placed.
 - Coins, flags, the goal, spikes and creatures are markers: they are saved as plain objects in the level file, and the matching game system puts the real thing on each one when play starts. Add your own in `src/editor/brushes/` (`gameplayBrushes.ts`, `sceneryBrushes.ts`): a piece declares its model, its collider shape (box, cylinder, its own triangles, or none), and whether it starts static or dynamic.
 - Creatures walk on a navmesh built from the level's solid pieces each time play starts, so they path around hedges, trees and blocks you place. A creature needs ground under it; one placed in mid-air is skipped.
-- Trees, rocks and gates are solid; bushes, flowers and balloons are decoration to walk through. Moving platforms, doors, ropes, ladders and vehicles are not editor pieces yet.
+- Trees, rocks and gates are solid; bushes, flowers, grass and balloons are decoration to walk through. A Grass piece is a 6 m patch of lawn with soft edges; lay several side by side for a meadow. Moving platforms, doors, ropes, ladders and vehicles are not editor pieces yet.
 - Trigger pieces are saved with the level for your own code to read; nothing in the demo reacts to them.
 - Undo covers placing, deleting, duplicating, moving, renaming, and inspector edits. Hiding, locking, and grouping in the scene list are not undoable, and hiding a piece only hides it while editing.
 - An imported GLB lasts for the session. Copy the file to `public/assets/models/` so a saved level can find it again.
@@ -258,6 +272,7 @@ Notes:
 | `Space` | Jump (press again in the air to double jump) |
 | `Shift` | Sprint or vehicle boost |
 | `F` | Interact, grab, or enter/exit vehicles |
+| Left mouse | Throw what the hero is carrying; a crosshair appears while something is in hand |
 | `C` / `Left Ctrl` | Crouch or handbrake |
 | `Escape` | Pause menu |
 | `` ` `` | Debug panel |
@@ -271,6 +286,7 @@ Use the in-app `Help` menu for the full control reference, including rope, vehic
 - Safari and Apple mobile browsers default to the compatibility renderer because that path is more reliable today.
 - On first run the graphics profile is picked from device hints (mobile, CPU cores, memory). Players can change it in Settings.
 - Dynamic resolution lowers the render scale when frames run long and raises it again when there is headroom. It can be turned off in Settings.
+- Lawns draw fewer tufts on lighter profiles: all of them on cinematic, three quarters on balanced, 40% on performance.
 - Live portal views need the WebGPU renderer on the balanced or cinematic profile; elsewhere the rings show an animated swirl.
 - Imported GLBs are session-local unless you add them under `public/assets/models/`.
 - The three.js WebGPU bundle is the largest download (about 470 KB gzipped); it loads once and is cached as its own chunk.
@@ -282,11 +298,11 @@ Use the in-app `Help` menu for the full control reference, including rope, vehic
 | Device class | Auto profile | Load | Start view (avg / 1% low) | Garden view (avg / 1% low) |
 | --- | --- | --- | --- | --- |
 | Desktop 1080p (1920x1080@1x) | balanced | 5.9 s | 60 / 60 fps | 60 / 60 fps |
-| Laptop 768p, CPU 4x slower (1366x768@1x) | balanced | 5.0 s | 51 / 30 fps | 55 / 30 fps |
-| Phone landscape, CPU 4x slower (844x390@3x) | performance | 6.1 s | 60 / 60 fps | 60 / 60 fps |
-| Budget phone, CPU 6x slower (740x360@2x) | performance | 7.0 s | 34 / 20 fps | 35 / 20 fps |
+| Laptop 768p, CPU 4x slower (1366x768@1x) | balanced | 5.0 s | 49 / 30 fps | 56 / 30 fps |
+| Phone landscape, CPU 4x slower (844x390@3x) | performance | 6.4 s | 60 / 60 fps | 59 / 30 fps |
+| Budget phone, CPU 6x slower (740x360@2x) | performance | 7.5 s | 35 / 20 fps | 32 / 15 fps |
 
-Only the CPU is slowed down; the GPU is not. The phone rows show that the auto quality tier picks the performance profile and how the game's CPU work scales, not what a phone's GPU delivers. The budget row is CPU-bound at about 35 fps. Test on real phones before you ship.
+Only the CPU is slowed down; the GPU is not. The phone rows show that the auto quality tier picks the performance profile and how the game's CPU work scales, not what a phone's GPU delivers. The budget row is CPU-bound at 32 to 35 fps. Test on real phones before you ship.
 - The editor is desktop-first; mobile support is focused on gameplay and validation rather than full editing workflows.
 
 ## Deploying
