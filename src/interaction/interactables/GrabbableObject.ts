@@ -9,8 +9,8 @@ const _grabOffset = new THREE.Vector3();
 
 export class GrabbableObject implements IInteractable {
   readonly id: string;
-  readonly label = "Grab";
   readonly position = new THREE.Vector3();
+  private holder: PlayerController | null = null;
 
   constructor(
     id: string,
@@ -21,6 +21,11 @@ export class GrabbableObject implements IInteractable {
   ) {
     this.id = id;
     this.syncPosition();
+  }
+
+  /** The prompt names what F does next: let go while this box is the one being held. */
+  get label(): string {
+    return this.holder?.grabCarry.grabbedRigidBody === this.body ? "Release" : "Grab";
   }
 
   update(_dt: number): void {
@@ -40,6 +45,7 @@ export class GrabbableObject implements IInteractable {
   }
 
   interact(player: PlayerController): void {
+    this.holder = player;
     const bodyPos = this.body.translation();
     _grabOffset.set(bodyPos.x, bodyPos.y, bodyPos.z).sub(player.position);
     const grabWeight = this.mesh?.userData?.grabWeight as number | undefined;
