@@ -2,7 +2,7 @@ import type { PlayerController } from "@character/PlayerController";
 import { COLLISION_GROUP_INTERACTABLE, COLLISION_GROUP_WORLD } from "@core/constants";
 import type { EventBus } from "@core/EventBus";
 import type { RuntimeSystem } from "@core/RuntimeSystem";
-import RAPIER from "@dimforge/rapier3d-compat";
+import RAPIER from "@dimforge/rapier3d";
 import type { InteractionManager } from "@interaction/InteractionManager";
 import { Door } from "@interaction/interactables/Door";
 import { GrabbableObject } from "@interaction/interactables/GrabbableObject";

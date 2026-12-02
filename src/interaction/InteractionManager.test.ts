@@ -1,6 +1,6 @@
 import type { PlayerController } from "@character/PlayerController";
 import type { EventBus } from "@core/EventBus";
-import type RAPIER from "@dimforge/rapier3d-compat";
+import type RAPIER from "@dimforge/rapier3d";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import * as THREE from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";

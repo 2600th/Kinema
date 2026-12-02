@@ -9,7 +9,7 @@ import {
   STATE,
   type Updatable,
 } from "@core/types";
-import RAPIER from "@dimforge/rapier3d-compat";
+import RAPIER from "@dimforge/rapier3d";
 import { SquashStretch } from "@juice/SquashStretch";
 import type { AssetLoader } from "@level/AssetLoader";
 import { ColliderFactory } from "@physics/ColliderFactory";

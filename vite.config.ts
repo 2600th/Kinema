@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
+import wasm from 'vite-plugin-wasm';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -13,7 +14,12 @@ const rapierPkg = JSON.parse(readFileSync(resolve(rapierPkgDir, 'package.json'),
 const rapierESM = resolve(rapierPkgDir, rapierPkg.module ?? rapierPkg.main);
 
 export default defineConfig({
-  plugins: [],
+  // Rapier ships its physics as a real .wasm module (ESM integration), streamed and compiled
+  // in parallel with the other boot chunks instead of base64-decoded from JS.
+  plugins: [wasm()],
+  optimizeDeps: {
+    exclude: ['@dimforge/rapier3d'],
+  },
   server: {
     strictPort: true,
   },
@@ -23,9 +29,10 @@ export default defineConfig({
     include: ['src/**/*.test.ts'],
     exclude: ['**/node_modules/**', '**/dist/**'],
     alias: {
-      // Rapier's CJS entry uses CommonJS exports which vitest can't load
-      // directly. Point to the ESM entry resolved from the package metadata.
+      // Node can't import the browser .wasm build, so unit tests run app modules against the
+      // compat build (same API, WASM inlined). Point both names at its ESM entry.
       '@dimforge/rapier3d-compat': rapierESM,
+      '@dimforge/rapier3d': rapierESM,
     },
   },
   resolve: {
@@ -67,7 +74,7 @@ export default defineConfig({
             },
             {
               name: 'vendor-rapier',
-              test: /node_modules[\\/]@dimforge[\\/]rapier3d-compat/,
+              test: /node_modules[\\/]@dimforge[\\/]rapier3d[\\/]/,
               priority: 10,
             },
           ],

@@ -1,6 +1,6 @@
 import type { PlayerController } from "@character/PlayerController";
 import { COLLISION_GROUP_INTERACTABLE, COLLISION_GROUP_WORLD } from "@core/constants";
-import RAPIER from "@dimforge/rapier3d-compat";
+import RAPIER from "@dimforge/rapier3d";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import * as THREE from "three";
 import type { IInteractable, InteractionAccess, InteractionSpec } from "../Interactable";

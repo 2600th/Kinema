@@ -2,7 +2,7 @@ import type { PlayerController } from "@character/PlayerController";
 import { COLLISION_GROUP_PLAYER, DEFAULT_CAMERA_CONFIG } from "@core/constants";
 import type { EventBus } from "@core/EventBus";
 import { type CameraConfig, type Disposable, type InputState, STATE, type StateId, type Updatable } from "@core/types";
-import RAPIER from "@dimforge/rapier3d-compat";
+import RAPIER from "@dimforge/rapier3d";
 import type { FOVPunch } from "@juice/FOVPunch";
 import { ScreenShake } from "@juice/ScreenShake";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";

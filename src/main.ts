@@ -1,6 +1,5 @@
 import { shouldUseCompatibilityRenderer } from "@core/mobilePlatform";
 import type { InputState } from "@core/types";
-import RAPIER from "@dimforge/rapier3d-compat";
 import { inject } from "@vercel/analytics";
 import * as THREE from "three";
 import "./ui/theme.css";
@@ -33,27 +32,8 @@ async function bootstrap(): Promise<void> {
   const forceWebGL = /^(1|true)$/i.test(bootstrapParams.get("forceWebGL") ?? "");
   const allowExperimentalRenderer = /^(1|true)$/i.test(bootstrapParams.get("experimentalRenderer") ?? "");
 
-  // Initialize Rapier WASM
-  // `@dimforge/rapier3d-compat@0.19.3` emits this deprecation from inside its bundled
-  // init wrapper and does not expose the newer object-form signature at the app layer.
-  const originalWarn = console.warn;
-  console.warn = (...args: unknown[]) => {
-    const first = args[0];
-    if (
-      typeof first === "string" &&
-      first.includes("using deprecated parameters for the initialization function; pass a single object instead")
-    ) {
-      return;
-    }
-    originalWarn(...args);
-  };
-  try {
-    await RAPIER.init();
-  } finally {
-    console.warn = originalWarn;
-  }
-  console.log("[Kinema] Rapier WASM initialized");
-
+  // Rapier's WASM streams in with the dynamic imports below (PhysicsWorld imports it), so it
+  // downloads and compiles in parallel with the renderer, level and UI chunks.
   // Dynamic imports — parallelized so bundler/browser can fetch all chunks concurrently.
   const [
     { RendererManager },
@@ -619,16 +599,16 @@ async function bootstrap(): Promise<void> {
       forceVehicleTransform(id: string, position: { x: number; y: number; z: number }, yaw = 0) {
         const vehicle = vehicleManager.getVehicle(id);
         if (!vehicle) return false;
-        vehicle.body.setTranslation(new RAPIER.Vector3(position.x, position.y, position.z), true);
-        vehicle.body.setRotation(new RAPIER.Quaternion(0, Math.sin(yaw * 0.5), 0, Math.cos(yaw * 0.5)), true);
-        vehicle.body.setLinvel(new RAPIER.Vector3(0, 0, 0), true);
-        vehicle.body.setAngvel(new RAPIER.Vector3(0, 0, 0), true);
+        vehicle.body.setTranslation({ x: position.x, y: position.y, z: position.z }, true);
+        vehicle.body.setRotation({ x: 0, y: Math.sin(yaw * 0.5), z: 0, w: Math.cos(yaw * 0.5) }, true);
+        vehicle.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        vehicle.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
         return true;
       },
       forceVehicleVelocity(id: string, velocity: { x: number; y: number; z: number }) {
         const vehicle = vehicleManager.getVehicle(id);
         if (!vehicle) return false;
-        vehicle.body.setLinvel(new RAPIER.Vector3(velocity.x, velocity.y, velocity.z), true);
+        vehicle.body.setLinvel({ x: velocity.x, y: velocity.y, z: velocity.z }, true);
         return true;
       },
       enterVehicle(id: string) {
@@ -696,9 +676,9 @@ async function bootstrap(): Promise<void> {
         return game.teleportPlayer(new THREE.Vector3(position.x, position.y, position.z));
       },
       forcePlayerPosition(position: { x: number; y: number; z: number }) {
-        playerController.body.setTranslation(new RAPIER.Vector3(position.x, position.y, position.z), true);
-        playerController.body.setLinvel(new RAPIER.Vector3(0, 0, 0), true);
-        playerController.body.setAngvel(new RAPIER.Vector3(0, 0, 0), true);
+        playerController.body.setTranslation({ x: position.x, y: position.y, z: position.z }, true);
+        playerController.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        playerController.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
         return true;
       },
       /** Wait for a condition on player state, polling at physics rate. */

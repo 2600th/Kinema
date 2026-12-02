@@ -7,7 +7,7 @@ import type {
   SpawnPointData,
   Updatable,
 } from "@core/types";
-import type RAPIER from "@dimforge/rapier3d-compat";
+import type RAPIER from "@dimforge/rapier3d";
 import type * as THREE from "three";
 
 export type VehicleDriftState = "none" | "light" | "drift" | "slide";

@@ -1,5 +1,5 @@
 import type { PlayerController } from "@character/PlayerController";
-import type RAPIER from "@dimforge/rapier3d-compat";
+import type RAPIER from "@dimforge/rapier3d";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";

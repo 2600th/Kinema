@@ -1,4 +1,4 @@
-import RAPIER from "@dimforge/rapier3d-compat";
+import RAPIER from "@dimforge/rapier3d";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import {

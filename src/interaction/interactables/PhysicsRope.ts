@@ -1,7 +1,7 @@
 import type { PlayerController } from "@character/PlayerController";
 import { COLLISION_GROUP_INTERACTABLE } from "@core/constants";
 import type { InputState } from "@core/types";
-import RAPIER from "@dimforge/rapier3d-compat";
+import RAPIER from "@dimforge/rapier3d";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import * as THREE from "three";
 import type { IInteractable, InteractionAccess, InteractionSpec } from "../Interactable";

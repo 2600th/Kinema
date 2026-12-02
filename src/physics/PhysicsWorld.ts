@@ -1,9 +1,9 @@
 import type { Disposable } from "@core/types";
-import RAPIER from "@dimforge/rapier3d-compat";
+import RAPIER from "@dimforge/rapier3d";
 
 /**
  * Wraps Rapier world.
- * Uses static factory — RAPIER.init() must be called before construction.
+ * Uses a static factory; the Rapier WASM module is ready as soon as this module has loaded.
  */
 export class PhysicsWorld implements Disposable {
   public readonly world: RAPIER.World;
@@ -19,7 +19,7 @@ export class PhysicsWorld implements Disposable {
     this.world.step(this.eventQueue);
   }
 
-  /** Synchronous factory — call only after RAPIER.init() has resolved. */
+  /** Synchronous factory (Rapier initialises when its module is imported). */
   static create(): PhysicsWorld {
     return new PhysicsWorld();
   }

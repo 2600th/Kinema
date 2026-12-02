@@ -1,6 +1,6 @@
 import { COLLISION_GROUP_WORLD_ONLY } from "@core/constants";
 import type { EventBus } from "@core/EventBus";
-import RAPIER from "@dimforge/rapier3d-compat";
+import RAPIER from "@dimforge/rapier3d";
 import * as THREE from "three";
 
 // Pre-allocated vectors used only by grab/carry logic.

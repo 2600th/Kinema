@@ -1,4 +1,4 @@
-import type RAPIER from "@dimforge/rapier3d-compat";
+import type RAPIER from "@dimforge/rapier3d";
 import type * as THREE from "three";
 
 export interface EditorObject {

@@ -2,7 +2,7 @@ import { COLLISION_GROUP_WORLD } from "@core/constants";
 import type { EventBus } from "@core/EventBus";
 import type { Disposable, SpawnPointData } from "@core/types";
 import type { GraphicsProfile, ShadowQualityTier } from "@core/UserSettings";
-import RAPIER from "@dimforge/rapier3d-compat";
+import RAPIER from "@dimforge/rapier3d";
 import { getBrushById } from "@editor/brushes/index";
 import type { LevelDataV2, SerializedObjectV2 } from "@editor/LevelSerializer";
 import type { ShowcaseStationKey } from "@level/ShowcaseLayout";

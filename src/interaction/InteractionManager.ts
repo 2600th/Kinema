@@ -2,7 +2,7 @@ import type { PlayerController } from "@character/PlayerController";
 import { INTERACTION_SENSOR_HALF_HEIGHT, INTERACTION_SENSOR_RADIUS } from "@core/constants";
 import type { EventBus } from "@core/EventBus";
 import type { Disposable, FixedUpdatable } from "@core/types";
-import type RAPIER from "@dimforge/rapier3d-compat";
+import type RAPIER from "@dimforge/rapier3d";
 import { ColliderFactory } from "@physics/ColliderFactory";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import type { IInteractable } from "./Interactable";

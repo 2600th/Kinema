@@ -1,6 +1,6 @@
 import { COLLISION_GROUP_WORLD } from "@core/constants";
 import type { SpawnPointData } from "@core/types";
-import RAPIER from "@dimforge/rapier3d-compat";
+import RAPIER from "@dimforge/rapier3d";
 import type { AssetLoader } from "@level/AssetLoader";
 import { GrassEffect } from "@level/GrassEffect";
 import { createBush, createFlower, createRock, createTree, scatterProps } from "@level/ProceduralProps";

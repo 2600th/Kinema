@@ -1,5 +1,5 @@
 import { COLLISION_GROUP_PLAYER, COLLISION_GROUP_PLAYER_SENSOR, COLLISION_GROUP_WORLD } from "@core/constants";
-import RAPIER from "@dimforge/rapier3d-compat";
+import RAPIER from "@dimforge/rapier3d";
 import * as THREE from "three";
 import type { PhysicsWorld } from "./PhysicsWorld";
 

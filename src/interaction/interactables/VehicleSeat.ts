@@ -1,6 +1,6 @@
 import type { PlayerController } from "@character/PlayerController";
 import type { EventBus } from "@core/EventBus";
-import type RAPIER from "@dimforge/rapier3d-compat";
+import type RAPIER from "@dimforge/rapier3d";
 import type { VehicleController } from "@vehicle/VehicleController";
 import * as THREE from "three";
 import { setMeshHighlight } from "../highlightMesh";

@@ -1,5 +1,5 @@
 import { type InputState, STATE } from "@core/types";
-import RAPIER from "@dimforge/rapier3d-compat";
+import RAPIER from "@dimforge/rapier3d";
 import * as THREE from "three";
 import type { CharacterMode, PlayerContext } from "./CharacterMode";
 

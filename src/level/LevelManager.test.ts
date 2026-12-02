@@ -83,7 +83,7 @@ describe("LevelManager rotated body creation", () => {
     vi.spyOn(manager as any, "addLighting").mockImplementation(() => {});
 
     // Mock RAPIER module at the instance level
-    const RAPIER = await import("@dimforge/rapier3d-compat");
+    const RAPIER = await import("@dimforge/rapier3d");
     const fixedSpy = vi.spyOn(RAPIER.RigidBodyDesc, "fixed").mockReturnValue(bodyDesc as any);
     const cuboidSpy = vi.spyOn(RAPIER.ColliderDesc, "cuboid").mockReturnValue({
       setCollisionGroups: vi.fn().mockReturnThis(),
@@ -142,7 +142,7 @@ describe("LevelManager rotated body creation", () => {
     const manager = new LevelManager(scene, physicsWorld as any, eventBus as any);
     vi.spyOn(manager as any, "addLighting").mockImplementation(() => {});
 
-    const RAPIER = await import("@dimforge/rapier3d-compat");
+    const RAPIER = await import("@dimforge/rapier3d");
     const fixedSpy = vi.spyOn(RAPIER.RigidBodyDesc, "fixed").mockReturnValue({
       setTranslation: vi.fn(),
       setRotation: vi.fn(),
@@ -215,7 +215,7 @@ describe("LevelManager rotated body creation", () => {
       new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1).translate(1, 0, 0), new THREE.MeshBasicMaterial()),
     );
 
-    const RAPIER = await import("@dimforge/rapier3d-compat");
+    const RAPIER = await import("@dimforge/rapier3d");
     const fixedSpy = vi.spyOn(RAPIER.RigidBodyDesc, "fixed").mockReturnValue({
       setTranslation: vi.fn(),
       setRotation: vi.fn(),

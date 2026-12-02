@@ -1,6 +1,6 @@
 import { COLLISION_GROUP_VEHICLE, VEHICLE_DOMINANCE_GROUP } from "@core/constants";
 import type { InputState, SpawnPointData } from "@core/types";
-import RAPIER from "@dimforge/rapier3d-compat";
+import RAPIER from "@dimforge/rapier3d";
 import { toRapierQuat } from "@physics/PhysicsHelpers";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import * as THREE from "three";

@@ -1,6 +1,6 @@
 import type { EventBus } from "@core/EventBus";
 import type { InputState, PlayerConfig } from "@core/types";
-import type * as RAPIER from "@dimforge/rapier3d-compat";
+import type * as RAPIER from "@dimforge/rapier3d";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import type * as THREE from "three";
 import type { CharacterFSM } from "../CharacterFSM";

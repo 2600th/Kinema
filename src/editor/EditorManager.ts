@@ -1,7 +1,7 @@
 import type { PlayerController } from "@character/PlayerController";
 import type { EventBus } from "@core/EventBus";
 import type { GameLoop } from "@core/GameLoop";
-import RAPIER from "@dimforge/rapier3d-compat";
+import RAPIER from "@dimforge/rapier3d";
 import { exitPointerLockIfSupported } from "@input/pointerLock";
 import type { InteractionManager } from "@interaction/InteractionManager";
 import type { LevelManager } from "@level/LevelManager";

@@ -1,4 +1,4 @@
-import type * as RAPIER from "@dimforge/rapier3d-compat";
+import type * as RAPIER from "@dimforge/rapier3d";
 import type { ThrowableObject } from "@interaction/interactables/ThrowableObject";
 import type { VehicleController, VehicleHandlingFeelState } from "@vehicle/VehicleController";
 import type * as THREE from "three";
