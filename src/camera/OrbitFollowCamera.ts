@@ -1,6 +1,7 @@
 import type { PlayerController } from "@character/PlayerController";
 import { COLLISION_GROUP_PLAYER, DEFAULT_CAMERA_CONFIG } from "@core/constants";
 import type { EventBus } from "@core/EventBus";
+import { type SpringState, stepSpring } from "@core/spring";
 import { type CameraConfig, type Disposable, type InputState, STATE, type StateId, type Updatable } from "@core/types";
 import RAPIER from "@dimforge/rapier3d";
 import type { FOVPunch } from "@juice/FOVPunch";
@@ -49,8 +50,8 @@ export class OrbitFollowCamera implements Updatable, Disposable {
   private inputProvider: (() => InputState | null) | null = null;
   private collisionShape: RAPIER.Ball | null = null;
   private collisionShapeRadius = 0;
-  private landingDip = 0;
-  private landingDipVelocity = 0;
+  /** Pivot dip after landings: a spring whose value offsets the pivot height. */
+  private readonly landingDip: SpringState = { value: 0, velocity: 0 };
   private lookAheadOffset = new THREE.Vector3();
   private lateralDriftCurrent = 0;
   private verticalFraming = new VerticalFraming();
@@ -92,7 +93,7 @@ export class OrbitFollowCamera implements Updatable, Disposable {
     this.baseFov = this.camera.fov;
     this.unsubs.push(
       this.eventBus.on("player:landed", ({ impactSpeed }) => {
-        this.landingDipVelocity -= Math.min(impactSpeed * 0.18, 1.25);
+        this.landingDip.velocity -= Math.min(impactSpeed * 0.18, 1.25);
       }),
     );
     this.unsubs.push(
@@ -167,8 +168,8 @@ export class OrbitFollowCamera implements Updatable, Disposable {
     // Clear transient state so the camera doesn't smear from previous framing
     this.lookAheadOffset.set(0, 0, 0);
     this.lateralDriftCurrent = 0;
-    this.landingDip = 0;
-    this.landingDipVelocity = 0;
+    this.landingDip.value = 0;
+    this.landingDip.velocity = 0;
     this.verticalFraming.reset(targetPos.y);
     this.lookIdleTime = 0;
 
@@ -341,12 +342,9 @@ export class OrbitFollowCamera implements Updatable, Disposable {
 
     const pivotY = Math.min(framedY + heightOffset - crouchCameraOffset, ceilingCapY);
     _pivotPos.set(targetPos.x, pivotY, targetPos.z);
-    // Landing dip: critically-damped spring drives pivot back to neutral.
-    const landingK = 150;
-    const landingC = 22;
-    this.landingDipVelocity += (-landingK * this.landingDip - landingC * this.landingDipVelocity) * dt;
-    this.landingDip += this.landingDipVelocity * dt;
-    _pivotPos.y += this.landingDip;
+    // Landing dip: a near-critically damped spring drives the pivot back to neutral.
+    stepSpring(this.landingDip, 150, 22, dt);
+    _pivotPos.y += this.landingDip.value;
 
     // Velocity-aware camera: look-ahead + lateral drift
     const body = this.targetBody ?? this.player.body;

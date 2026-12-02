@@ -1,3 +1,4 @@
+import { type SpringState, stepSpring } from "@core/spring";
 import { SquashStretch, volumePreservingScale } from "@juice/SquashStretch";
 import { createToyMaterial, TOY_PALETTE } from "@level/style/toyStyle";
 import * as THREE from "three";
@@ -123,8 +124,7 @@ export class CreatureRig {
   private alertDuration = 0;
   private flatten = 0;
   private flattened = false;
-  private antennaSwing = 0;
-  private antennaVelocity = 0;
+  private readonly antenna: SpringState = { value: 0, velocity: 0 };
   private lastSpeed = 0;
 
   constructor(look: CreatureLook) {
@@ -332,9 +332,8 @@ export class CreatureRig {
     // Antenna: a damped spring driven by changes in speed.
     if (this.antennaTip) {
       const accel = (speed - this.lastSpeed) / Math.max(dt, 1e-3);
-      this.antennaVelocity += (-60 * this.antennaSwing - 6 * this.antennaVelocity - accel * 0.08) * dt;
-      this.antennaSwing += this.antennaVelocity * dt;
-      this.antennaTip.rotation.x = THREE.MathUtils.clamp(this.antennaSwing, -0.7, 0.7);
+      stepSpring(this.antenna, 60, 6, dt, -accel * 0.08);
+      this.antennaTip.rotation.x = THREE.MathUtils.clamp(this.antenna.value, -0.7, 0.7);
     }
     this.lastSpeed = speed;
 
