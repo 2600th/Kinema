@@ -1,5 +1,5 @@
 import { shouldUseCompatibilityRenderer } from "@core/mobilePlatform";
-import type { EventMap, InputState } from "@core/types";
+import { type EventMap, type InputState, NULL_INPUT } from "@core/types";
 import { detectGraphicsProfile, readDeviceHints } from "@renderer/qualityTier";
 import * as THREE from "three";
 import "./ui/theme.css";
@@ -486,6 +486,11 @@ async function bootstrap(): Promise<void> {
           mouseWheelDelta: 0,
         };
         game.testInputOverride = moveInput;
+        game.testInputFrames = frames;
+      },
+      /** Hold any mix of inputs for `frames` render frames; fields left out stay released. */
+      simulateInput(partial: Partial<InputState>, frames = 30) {
+        game.testInputOverride = { ...NULL_INPUT, ...partial };
         game.testInputFrames = frames;
       },
       /** Simulate an interact hold: press on the first frames, then keep holding. */
