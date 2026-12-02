@@ -1,8 +1,8 @@
 import { shouldUseCompatibilityRenderer } from "@core/mobilePlatform";
 import type { InputState } from "@core/types";
 import RAPIER from "@dimforge/rapier3d-compat";
-import * as THREE from "three";
 import { inject } from "@vercel/analytics";
+import * as THREE from "three";
 
 function showBootstrapError(err: unknown): void {
   const message = err instanceof Error ? `${err.name}: ${err.message}` : String(err);

@@ -830,7 +830,10 @@
   .hud-objective-region {
     top: max(env(safe-area-inset-top), clamp(70px, 11dvh, 104px));
     right: max(env(safe-area-inset-right), 12px);
-    width: min(320px, calc(100dvw - max(env(safe-area-inset-left), 12px) - max(env(safe-area-inset-right), 12px) - 24px));
+    width: min(
+      320px,
+      calc(100dvw - max(env(safe-area-inset-left), 12px) - max(env(safe-area-inset-right), 12px) - 24px)
+    );
   }
 
   .hud-prompt {
