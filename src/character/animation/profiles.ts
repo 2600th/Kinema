@@ -1,12 +1,15 @@
 import type { AnimationProfile } from "./AnimationProfile";
 
-const UAL1_URL = "./assets/models/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb";
-const UAL2_URL = "./assets/models/Universal Animation Library 2[Standard]/Unreal-Godot/UAL2_Standard.glb";
+/**
+ * Mannequin mesh, skeleton and a curated clip set merged from the Universal Animation Library
+ * 1 + 2 packs (Quaternius, CC0). Rebuild with `npm run assets:models`.
+ */
+const MANNEQUIN_URL = "./assets/models/characters/mannequin.glb";
 
 export const PLAYER_PROFILE: AnimationProfile = {
   id: "ual-mannequin-player",
-  modelUrl: UAL1_URL,
-  animationUrls: [UAL1_URL, UAL2_URL],
+  modelUrl: MANNEQUIN_URL,
+  animationUrls: [MANNEQUIN_URL],
   stateMap: {
     idle: { clip: "Idle_Loop", loop: true },
     jump: { clip: "Jump_Start", loop: false },
@@ -47,8 +50,8 @@ export const PLAYER_PROFILE: AnimationProfile = {
 
 export const NPC_PROFILE: AnimationProfile = {
   id: "ual-mannequin-npc",
-  modelUrl: UAL1_URL,
-  animationUrls: [UAL1_URL],
+  modelUrl: MANNEQUIN_URL,
+  animationUrls: [MANNEQUIN_URL],
   stateMap: {
     idle: { clip: "Idle_Loop", loop: true },
     move: { clip: "Walk_Loop", loop: true },

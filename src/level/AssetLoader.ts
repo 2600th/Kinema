@@ -3,12 +3,15 @@ import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 import type { WebGPURenderer } from "three/webgpu";
 
 /**
  * GLTF/GLB loader with caching.
- * Configures DRACO + KTX2 decoders so compressed assets work out of the box.
+ * Configures meshopt, DRACO and KTX2 decoders so compressed assets work out of the box.
+ * Decoders are self-hosted: three r187 resolves its bundled DRACO/Basis binaries via
+ * import.meta.url, so nothing is fetched from a third-party CDN.
  */
 export class AssetLoader {
   private static sharedRenderer: THREE.WebGLRenderer | WebGPURenderer | undefined;
@@ -25,13 +28,12 @@ export class AssetLoader {
 
   constructor(renderer?: THREE.WebGLRenderer | WebGPURenderer) {
     this.loader = new GLTFLoader();
+    this.loader.setMeshoptDecoder(MeshoptDecoder);
 
     this.dracoLoader = new DRACOLoader();
-    this.dracoLoader.setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.7/");
     this.loader.setDRACOLoader(this.dracoLoader);
 
     this.ktx2Loader = new KTX2Loader();
-    this.ktx2Loader.setTranscoderPath("https://www.gstatic.com/basis-universal/versioned/2021-04-15-ba1c3e4/");
     const effectiveRenderer = renderer ?? AssetLoader.sharedRenderer;
     if (effectiveRenderer) {
       this.ktx2Loader.detectSupport(effectiveRenderer);

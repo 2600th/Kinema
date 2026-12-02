@@ -448,11 +448,14 @@ export async function createVfxShowcase(
     // Lightning bolts flash on/off. Rain drops animate falling downward.
     // =====================================================================
     {
-      const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
-      const loader = new GLTFLoader();
+      const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+        import("three/addons/loaders/GLTFLoader.js"),
+        import("three/addons/libs/meshopt_decoder.module.js"),
+      ]);
+      const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
       try {
         const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
-          loader.load("assets/models/cloud_lightning.glb", resolve as (gltf: unknown) => void, undefined, reject);
+          loader.load("assets/models/props/cloud_lightning.glb", resolve as (gltf: unknown) => void, undefined, reject);
         });
         const model = gltf.scene;
         const posX = base.x + 5;
