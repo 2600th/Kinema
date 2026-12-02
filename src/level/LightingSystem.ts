@@ -1,9 +1,11 @@
 import type { Disposable } from "@core/types";
 import type { GraphicsProfile, ShadowQualityTier } from "@core/UserSettings";
 import { getShadowMapSizeForProfile } from "@renderer/pipelineProfile";
+import { TOYBOX_FOG_COLOR, TOYBOX_SUN_DIRECTION } from "@renderer/toyboxSky";
 import * as THREE from "three";
 
 const _lightGoalPos = new THREE.Vector3();
+const SUN_DISTANCE = Math.hypot(10, 30, 8);
 const _lightGoalTarget = new THREE.Vector3();
 
 /**
@@ -35,30 +37,24 @@ export class LightingSystem implements Disposable {
   addLighting(): THREE.Object3D[] {
     this.ownedObjects = [];
 
-    // Minimal ambient to prevent pitch-black shadows.
-    const ambientLight = new THREE.AmbientLight(0xf0f0ff, 0.15);
-    ambientLight.name = "__kinema_ambient";
-    this.scene.add(ambientLight);
-    this.ownedObjects.push(ambientLight);
-
-    // Gentle hemisphere fill — sky white, ground blue-gray.
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x8899aa, 0.3);
+    // Sky/ground bounce: cool sky above, warm floor bounce below — keeps shadows colourful
+    // instead of grey, which is most of the "toy-box" read.
+    const hemiLight = new THREE.HemisphereLight(0xcfe6ff, 0xffdcb8, 0.75);
     hemiLight.name = "__kinema_hemilight";
     this.scene.add(hemiLight);
     this.ownedObjects.push(hemiLight);
 
-    // Clean sky-blue fog — pushed far back so foreground stays vibrant.
-    this.scene.fog = new THREE.Fog(0xdcf2ff, 60, 200);
+    // Light haze that fades into the sky's horizon band (no hard horizon line).
+    this.scene.fog = new THREE.Fog(TOYBOX_FOG_COLOR, 90, 360);
 
-    // Balanced environment intensity — enough for reflections without washout.
-    this.scene.environmentIntensity = 0.68;
-    // Clear sunrise sky visible through open ceiling — sharp HDR, no blur.
+    // The procedural sky doubles as the reflection environment.
+    this.scene.environmentIntensity = 0.7;
     this.scene.backgroundIntensity = 1.0;
-    this.scene.backgroundBlurriness = 0.15;
+    this.scene.backgroundBlurriness = 0;
 
-    // Warm directional key — main shadow caster.
-    const dirLight = new THREE.DirectionalLight(0xfff5e0, 2.0);
-    dirLight.position.set(10, 30, 8);
+    // Warm sun key — the only shadow caster. Placed along the sky's sun direction.
+    const dirLight = new THREE.DirectionalLight(0xfff0d6, 3.1);
+    dirLight.position.copy(TOYBOX_SUN_DIRECTION).multiplyScalar(SUN_DISTANCE);
     dirLight.castShadow = this.shadowsEnabled;
     const shadowSize = this.getShadowMapSize();
     dirLight.shadow.mapSize.set(shadowSize, shadowSize);
@@ -107,7 +103,10 @@ export class LightingSystem implements Disposable {
     const snappedX = Math.round(playerPos.x / texelSize) * texelSize;
     const snappedZ = Math.round(playerPos.z / texelSize) * texelSize;
 
-    _lightGoalPos.set(snappedX + 10, playerPos.y + 30, snappedZ + 8);
+    _lightGoalPos
+      .copy(TOYBOX_SUN_DIRECTION)
+      .multiplyScalar(SUN_DISTANCE)
+      .add(_lightGoalTarget.set(snappedX, playerPos.y, snappedZ));
     _lightGoalTarget.set(snappedX, playerPos.y + 1, snappedZ);
     this.lightFollowPos.lerp(_lightGoalPos, 0.08);
     this.lightTargetPos.lerp(_lightGoalTarget, 0.1);

@@ -4,7 +4,8 @@ import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 import { LUT3dlLoader } from "three/addons/loaders/LUT3dlLoader.js";
 import { LUTCubeLoader } from "three/addons/loaders/LUTCubeLoader.js";
 import { LUTImageLoader } from "three/addons/loaders/LUTImageLoader.js";
-import { ENV_PRESETS, LUT_PRESETS, type LutPresetFormat } from "./rendererPresets";
+import { ENV_PRESETS, LUT_PRESETS, type LutPresetFormat, PROCEDURAL_ENV_NAMES } from "./rendererPresets";
+import { createToyboxSkyScene, disposeToyboxSkyScene } from "./toyboxSky";
 
 export interface EnvironmentTargetLike {
   texture: THREE.Texture;
@@ -66,21 +67,29 @@ export class RendererAssetLibrary {
     return this.envCache.get(name) ?? null;
   }
 
-  getOrCreateRoomEnvironment(): EnvironmentTargetLike | null {
-    const cached = this.envCache.get("Room Environment");
+  /** Bake a procedural environment (no download). Returns null for HDR-backed presets. */
+  getOrCreateProceduralEnvironment(name: string): EnvironmentTargetLike | null {
+    const cached = this.envCache.get(name);
     if (cached) return cached;
-    if (!this.pmrem) return null;
+    if (!this.pmrem || !PROCEDURAL_ENV_NAMES.includes(name)) return null;
 
-    const target = this.pmrem.fromScene(new RoomEnvironment(), 0.04);
-    this.envCache.set("Room Environment", target);
+    let target: EnvironmentTargetLike;
+    if (name === "Room Environment") {
+      target = this.pmrem.fromScene(new RoomEnvironment(), 0.04);
+    } else {
+      const sky = createToyboxSkyScene();
+      target = this.pmrem.fromScene(sky, 0);
+      disposeToyboxSkyScene(sky);
+    }
+    this.envCache.set(name, target);
     return target;
   }
 
   async ensureEnvironment(name: string): Promise<EnvironmentTargetLike | null> {
     const cached = this.envCache.get(name);
     if (cached) return cached;
-    if (name === "Room Environment") {
-      return this.getOrCreateRoomEnvironment();
+    if (PROCEDURAL_ENV_NAMES.includes(name)) {
+      return this.getOrCreateProceduralEnvironment(name);
     }
     if (!this.pmrem) return null;
 

@@ -27,7 +27,7 @@ import {
   type RendererLutPassNode,
   type RendererPostFxUniforms,
 } from "./rendererPipelineBuilder";
-import { ENV_PRESETS } from "./rendererPresets";
+import { DEFAULT_ENV_NAME, ENV_PRESETS, PROCEDURAL_ENV_NAMES } from "./rendererPresets";
 import { getEffectiveCasStrength, syncCasTexelSize, syncGtaoSettings, syncRuntimePostFxState } from "./rendererQuality";
 import {
   type DenoiseNodeLike,
@@ -43,6 +43,7 @@ import {
   applyShadowToggle,
 } from "./rendererSceneState";
 import { buildRendererDebugFlags, getGraphicsProfileDefaults, type RendererDebugFlags } from "./rendererState";
+import { TOYBOX_FOG_COLOR } from "./toyboxSky";
 
 /**
  * Renderer notes for the r183 WebGPU path.
@@ -87,17 +88,17 @@ export class RendererManager implements Disposable {
   private ssrResolutionScale = 0.5;
   private bloomEnabled = true;
   private vignetteEnabled = true;
-  private lutEnabled = true;
+  private lutEnabled = false;
   private lutStrength = 0.42;
   private lutName = "Cubicle 99";
   private lutReady = false;
   private readonly assetLibrary = new RendererAssetLibrary();
   private graphicsProfile: GraphicsProfile = "cinematic";
-  private envName = "Sunrise";
+  private envName = DEFAULT_ENV_NAME;
   private postProcessingEnabled = true;
   private shadowsEnabled = true;
   private shadowQualityTier: ShadowQualityTier = "auto";
-  private toneExposure = 0.85;
+  private toneExposure = 1.0;
   private resolutionScale = 1;
   private envRotationDegrees = 0;
   private aoOnlyView = false;
@@ -138,8 +139,8 @@ export class RendererManager implements Disposable {
     this.forceWebGL = options.forceWebGL ?? false;
     this.preferCompatibilityRenderer = options.preferCompatibilityRenderer ?? false;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0xe8d8c8);
-    this.scene.fog = new THREE.Fog(0xe8d8c8, 140, 400);
+    this.scene.background = new THREE.Color(TOYBOX_FOG_COLOR);
+    this.scene.fog = new THREE.Fog(TOYBOX_FOG_COLOR, 140, 400);
     applyEnvironmentRotation(this.scene, this.envRotationDegrees);
 
     const initialViewport = resolveViewportMetrics(window);
@@ -154,7 +155,6 @@ export class RendererManager implements Disposable {
 
     this.renderer = createFallbackRenderer(this.toneExposure);
 
-    void this.loadSingleLut(this.lutName);
     this.setGraphicsProfile("balanced");
   }
 
@@ -166,7 +166,7 @@ export class RendererManager implements Disposable {
    */
   async init(): Promise<void> {
     document.body.style.margin = "0";
-    document.body.style.background = "#d8dce8";
+    document.body.style.background = `#${new THREE.Color(TOYBOX_FOG_COLOR).getHexString()}`;
     document.body.style.backgroundAttachment = "fixed";
 
     if (this.preferCompatibilityRenderer) {
@@ -195,14 +195,7 @@ export class RendererManager implements Disposable {
         const pmrem = new PMREMGenerator(bootstrapRenderer);
         pmrem.compileEquirectangularShader();
         this.assetLibrary.setPmremGenerator(pmrem);
-        const bootstrapEnvTarget = this.assetLibrary.getOrCreateRoomEnvironment();
-        if (!bootstrapEnvTarget) {
-          throw new Error("Failed to build room environment during WebGPU bootstrap");
-        }
-        applyEnvironmentTarget(this.scene, bootstrapEnvTarget, this.envRotationDegrees);
-        this.scene.environmentIntensity = 0.68;
-        this.scene.backgroundIntensity = 1.0;
-        this.scene.backgroundBlurriness = 0.15;
+        this.applyBootstrapEnvironment();
 
         const fallbackRenderer = this.renderer as THREE.WebGLRenderer;
         fallbackRenderer.dispose();
@@ -234,8 +227,8 @@ export class RendererManager implements Disposable {
     this.handleResize();
     console.log("[RendererManager] Initialized");
 
-    // Load the default HDR environment if it's not the procedural Room Environment
-    if (this.envName !== "Room Environment") {
+    // HDR presets load after boot; procedural ones were applied synchronously above.
+    if (!PROCEDURAL_ENV_NAMES.includes(this.envName)) {
       const defaultEnv = this.envName;
       this.envName = ""; // Reset to bypass setEnvironment guard
       void this.setEnvironment(defaultEnv);
@@ -246,14 +239,24 @@ export class RendererManager implements Disposable {
     const pmrem = new THREE.PMREMGenerator(this.renderer as THREE.WebGLRenderer);
     pmrem.compileEquirectangularShader();
     this.assetLibrary.setPmremGenerator(pmrem);
-    const envTarget = this.assetLibrary.getOrCreateRoomEnvironment();
+    this.applyBootstrapEnvironment();
+  }
+
+  /**
+   * Apply the selected environment if it is procedural, otherwise the procedural default,
+   * so the first frame is lit without waiting for an HDR download.
+   */
+  private applyBootstrapEnvironment(): void {
+    const envTarget =
+      this.assetLibrary.getOrCreateProceduralEnvironment(this.envName) ??
+      this.assetLibrary.getOrCreateProceduralEnvironment(DEFAULT_ENV_NAME);
     if (!envTarget) {
-      throw new Error("Failed to build room environment during fallback bootstrap");
+      throw new Error("Failed to build the procedural environment during bootstrap");
     }
     applyEnvironmentTarget(this.scene, envTarget, this.envRotationDegrees);
-    this.scene.environmentIntensity = 0.68;
+    this.scene.environmentIntensity = 1.0;
     this.scene.backgroundIntensity = 1.0;
-    this.scene.backgroundBlurriness = 0.15;
+    this.scene.backgroundBlurriness = 0;
   }
 
   get canvas(): HTMLCanvasElement {
@@ -620,6 +623,8 @@ export class RendererManager implements Disposable {
   }
 
   setLutEnabled(enabled: boolean): void {
+    // LUTs are optional grades; fetch the selected one only once it is actually enabled.
+    if (enabled) void this.loadSingleLut(this.lutName);
     this.applyStructuralToggleChange(this.lutEnabled, enabled, (value) => {
       this.lutEnabled = value;
     });

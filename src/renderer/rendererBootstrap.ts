@@ -18,7 +18,7 @@ export function createFallbackRenderer(exposure: number): THREE.WebGLRenderer {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = exposure;
   renderer.info.autoReset = true;
   renderer.shadowMap.enabled = true;
@@ -44,7 +44,7 @@ export async function createWebGpuRenderer(options: {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, getRendererMaxPixelRatio(options.profile)));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = options.exposure;
   renderer.shadowMap.enabled = options.shadowsEnabled;
   renderer.shadowMap.type = THREE.PCFShadowMap;

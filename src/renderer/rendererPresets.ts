@@ -27,7 +27,11 @@ export const LUT_PRESETS: ReadonlyArray<LutPreset> = [
 
 export const LUT_NAMES: readonly string[] = LUT_PRESETS.map((preset) => preset.name);
 
+/** Default look: procedural gradient sky baked through PMREM (see toyboxSky.ts). */
+export const DEFAULT_ENV_NAME = "Toybox Sky";
+
 export const ENV_PRESETS: ReadonlyArray<EnvironmentPreset> = [
+  { name: DEFAULT_ENV_NAME, file: null },
   { name: "Room Environment", file: null },
   { name: "Sunrise", file: "blouberg_sunrise_2_1k.hdr" },
   { name: "Partly Cloudy", file: "kloofendal_48d_partly_cloudy_1k.hdr" },
@@ -38,3 +42,8 @@ export const ENV_PRESETS: ReadonlyArray<EnvironmentPreset> = [
 ];
 
 export const ENV_NAMES: readonly string[] = ENV_PRESETS.map((preset) => preset.name);
+
+/** Presets built in code rather than loaded from an HDR file. */
+export const PROCEDURAL_ENV_NAMES: readonly string[] = ENV_PRESETS.filter((preset) => !preset.file).map(
+  (preset) => preset.name,
+);
