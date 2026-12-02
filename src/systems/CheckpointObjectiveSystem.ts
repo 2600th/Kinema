@@ -2,7 +2,7 @@ import type { PlayerController } from "@character/PlayerController";
 import type { EventBus } from "@core/EventBus";
 import { ObjectiveManager } from "@core/ObjectiveManager";
 import type { RuntimeSystem } from "@core/RuntimeSystem";
-import { ADVENTURE_CHECKPOINTS, adventureToWorld } from "@level/AdventureLayout";
+import { ADVENTURE_CHECKPOINTS, ADVENTURE_OBJECTIVES, adventureToWorld } from "@level/AdventureLayout";
 import { CheckpointManager } from "@level/CheckpointManager";
 import {
   getShowcaseBayTopY,
@@ -36,11 +36,15 @@ export class CheckpointObjectiveSystem implements RuntimeSystem {
           this.objectiveManager.complete("activate-beacon");
         }
       }),
-      this.eventBus.on("checkpoint:activated", ({ position }) => {
+      this.eventBus.on("checkpoint:activated", ({ id, position }) => {
         this.playerController.setRespawnPoint({
           position: new THREE.Vector3(position.x, position.y, position.z),
         });
         this.objectiveManager.complete("reach-checkpoint");
+        // On the course a flag ticks off its own objective and any the hero skipped past.
+        const reached = ADVENTURE_CHECKPOINTS.find((checkpoint) => checkpoint.id === id)?.objective;
+        const upTo = ADVENTURE_OBJECTIVES.findIndex((objective) => objective.id === reached);
+        for (let i = 0; i <= upTo; i++) this.objectiveManager.complete(ADVENTURE_OBJECTIVES[i].id);
       }),
     );
   }
@@ -61,10 +65,7 @@ export class CheckpointObjectiveSystem implements RuntimeSystem {
       const world = adventureToWorld(checkpoint.position, originZ);
       this.checkpointManager.addCheckpoint(checkpoint.id, new THREE.Vector3(world.x, world.y + 0.12, world.z), 2.2);
     }
-    this.objectiveManager.setObjectives([
-      { id: "reach-checkpoint", text: "Hop the stones to the first checkpoint" },
-      { id: "activate-beacon", text: "Light the beacon on the summit" },
-    ]);
+    this.objectiveManager.setObjectives([...ADVENTURE_OBJECTIVES]);
   }
 
   teardownLevel(): void {

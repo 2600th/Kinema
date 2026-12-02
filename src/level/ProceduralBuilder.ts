@@ -2,11 +2,18 @@ import { COLLISION_GROUP_WORLD } from "@core/constants";
 import type { SpawnPointData } from "@core/types";
 import RAPIER from "@dimforge/rapier3d";
 import {
+  ADVENTURE_BALLOONS,
   ADVENTURE_CRATE,
   ADVENTURE_GARDEN_CENTER,
+  ADVENTURE_GATES,
+  ADVENTURE_LADDER,
   ADVENTURE_PLATFORMS,
+  ADVENTURE_RAMP,
+  ADVENTURE_SCENERY,
+  ADVENTURE_SECRET_ISLAND,
   ADVENTURE_SIGNS,
-  ADVENTURE_TRAMPOLINE,
+  ADVENTURE_TRAMPOLINES,
+  ADVENTURE_TUNNEL,
   type AdventurePlatform,
   adventureToWorld,
   type CourseVec,
@@ -25,6 +32,16 @@ import {
   STATION_SPAWN_OVERRIDES,
 } from "@level/ShowcaseLayout";
 import { SparkleParticles } from "@level/SparkleParticles";
+import {
+  createBalloon,
+  createFlowerPatch,
+  createBush as createGardenBush,
+  createGate,
+  createIslandRim,
+  createIslandUnderside,
+  createPineTree,
+  createRoundTree,
+} from "@level/style/gardenKit";
 import { createToyboxClouds } from "@level/style/ToyboxClouds";
 import { createToyboxIslands } from "@level/style/ToyboxIslands";
 import { applyBoxProjectedUVs, createToyMaterial, TOY_PALETTE } from "@level/style/toyStyle";
@@ -1448,12 +1465,12 @@ export class ProceduralBuilder {
     } // end buildAll visual polish
 
     // Cotton-ball cloud sea + sky puffs so the walkway reads as a floating toy island.
-    // The course runs ~105 m onward (-Z) from its origin, so its clouds centre on its middle.
-    const cloudCenterZ = buildAll ? showcaseCenterZ : getShowcaseStationZ(this.stationFilterKey!) - (course ? 50 : 0);
+    // The course runs ~195 m onward (-Z) from its origin, so its clouds centre on its middle.
+    const cloudCenterZ = buildAll ? showcaseCenterZ : getShowcaseStationZ(this.stationFilterKey!) - (course ? 96 : 0);
     const cloudHalf = buildAll
       ? new THREE.Vector2(hallWidth / 2, hallLength / 2)
       : course
-        ? new THREE.Vector2(34, 66)
+        ? new THREE.Vector2(38, 116)
         : new THREE.Vector2(stationFloorSize.x / 2, stationFloorSize.z / 2);
     const clouds = createToyboxClouds({
       bounds: new THREE.Box2(
@@ -1470,7 +1487,7 @@ export class ProceduralBuilder {
     // station gets a lighter ring so its demo still sits in the same world, not a void.
     {
       // Islands ring a wider box around one station so they stay distant backdrop.
-      const islandHalf = buildAll ? cloudHalf : course ? new THREE.Vector2(80, 110) : new THREE.Vector2(70, 70);
+      const islandHalf = buildAll ? cloudHalf : course ? new THREE.Vector2(86, 158) : new THREE.Vector2(70, 70);
       const islands = createToyboxIslands({
         bounds: new THREE.Box2(
           new THREE.Vector2(-islandHalf.x, cloudCenterZ - islandHalf.y),
@@ -1506,19 +1523,54 @@ export class ProceduralBuilder {
       return material;
     };
 
-    for (const platform of ADVENTURE_PLATFORMS) {
+    const dress = (object: THREE.Object3D, position: THREE.Vector3): void => {
+      object.position.copy(position);
+      this.scene.add(object);
+      this.meshes.push(object);
+    };
+
+    [...ADVENTURE_PLATFORMS, ADVENTURE_SECRET_ISLAND].forEach((platform, index) => {
       const size = new THREE.Vector3(...platform.size);
-      const center = at(platform.top);
+      const top = at(platform.top);
+      const center = top.clone();
       center.y -= size.y / 2;
       const name = `Adventure${platform.name}`;
       if (platform.ride) {
         const { axis, speed, amplitude } = platform.ride;
         this.createKinematicPlatform(name, size, center, axis, speed, amplitude, materialFor(platform.color));
-      } else {
-        this.createFixedStaticBox(name, size, center, new THREE.Euler(), materialFor(platform.color));
+        return;
       }
-    }
+      this.createFixedStaticBox(name, size, center, new THREE.Euler(), materialFor(platform.color));
+      if (platform.dressing === "plain") return;
+      // A soft rim and a rock underneath turn the slab into a floating island.
+      dress(createIslandRim(size.x, size.z, TOY_PALETTE[platform.color]), top);
+      dress(createIslandUnderside(size.x, size.z, 31 + index * 7), new THREE.Vector3(top.x, top.y - size.y, top.z));
+    });
     await this.yieldProgress(0.8);
+
+    // The run down from the lookout.
+    {
+      const from = at(ADVENTURE_RAMP.from);
+      const to = at(ADVENTURE_RAMP.to);
+      const slope = Math.atan2(from.y - to.y, from.z - to.z);
+      const center = from.clone().add(to).multiplyScalar(0.5);
+      center.y -= (ADVENTURE_RAMP.thickness / 2) * Math.cos(slope);
+      center.z += (ADVENTURE_RAMP.thickness / 2) * Math.sin(slope);
+      this.createStaticRamp(
+        "AdventureRamp",
+        new THREE.Vector3(ADVENTURE_RAMP.width, ADVENTURE_RAMP.thickness, from.distanceTo(to)),
+        center,
+        new THREE.Euler(-slope, 0, 0),
+        materialFor("sunny"),
+      );
+    }
+    this.createCrouchCourse(at(ADVENTURE_TUNNEL), materialFor("coral"));
+    this.createLadder(
+      "AdventureLadder",
+      at(ADVENTURE_LADDER.base),
+      ADVENTURE_LADDER.height,
+      createToyMaterial(TOY_PALETTE.white, { roughness: 0.4 }),
+    );
 
     const crateMat = new THREE.MeshPhysicalMaterial({
       color: 0x4fa8d8,
@@ -1540,10 +1592,28 @@ export class ProceduralBuilder {
         angularDamping: 1.2,
       },
     );
-    this.createTrampoline(at(ADVENTURE_TRAMPOLINE));
+    for (const trampoline of ADVENTURE_TRAMPOLINES) this.createTrampoline(at(trampoline));
     for (const sign of ADVENTURE_SIGNS) {
       this.createSectionLabel(sign.text, at(sign.position), sign.width, 2.25);
     }
+
+    // Planting, gates and balloons.
+    ADVENTURE_SCENERY.forEach(([kind, position, size], index) => {
+      const where = at(position);
+      const seed = 101 + index * 13;
+      if (kind === "tree" || kind === "pine") {
+        dress(kind === "tree" ? createRoundTree(size, seed) : createPineTree(size, seed), where);
+        this.addFixedCylinder(new THREE.Vector3(where.x, where.y + size * 0.22, where.z), size * 0.07, size * 0.22);
+      } else if (kind === "bush") {
+        dress(createGardenBush(size, seed), where);
+      } else {
+        dress(createFlowerPatch(size, Math.round(10 + size * 12), seed), where);
+      }
+    });
+    for (const gate of ADVENTURE_GATES) dress(createGate(gate.width, 3.3, TOY_PALETTE.coral), at(gate.position));
+    ADVENTURE_BALLOONS.forEach(([position, color], index) => {
+      dress(createBalloon(TOY_PALETTE[color], index + 1), at(position));
+    });
 
     // The garden is the creature bay's navmesh platform; its walking surface sits 0.07 m
     // above the height the bay builder is given.
