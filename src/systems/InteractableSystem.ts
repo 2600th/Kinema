@@ -13,6 +13,9 @@ import { VehicleSeat } from "@interaction/interactables/VehicleSeat";
 import { ADVENTURE_BEACON, ADVENTURE_ROPE_ANCHOR, adventureToWorld, type CourseVec } from "@level/AdventureLayout";
 import type { LevelManager } from "@level/LevelManager";
 import { getShowcaseBayTopY, getShowcaseStationZ, type ShowcaseStationKey } from "@level/ShowcaseLayout";
+import { createPaintMaterial } from "@level/style/paint";
+import { createBandBall, createCanGeometry, createToyBlock } from "@level/style/sandboxKit";
+import { TOY_PALETTE } from "@level/style/toyStyle";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import type { RendererManager } from "@renderer/RendererManager";
 import { CAR_SPAWN_Y_OFFSET, CarController } from "@vehicle/CarController";
@@ -89,10 +92,11 @@ export class InteractableSystem implements RuntimeSystem {
   private unsubs: (() => void)[] = [];
 
   // Shared throwable geometries (reused across all throwable objects)
+  // Modelled one unit in size: a ball of radius 1, a block 2 across, a can 1.2 tall.
   private readonly throwableGeometries = {
-    sphere: new THREE.SphereGeometry(1, 8, 6),
-    box: new THREE.BoxGeometry(2, 2, 2),
-    cylinder: new THREE.CylinderGeometry(0.6, 0.6, 1.2, 12),
+    sphere: createBandBall(1, TOY_PALETTE.coral, "ThrowableBall").geometry,
+    box: createToyBlock(new THREE.Vector3(2, 2, 2), TOY_PALETTE.sky, TOY_PALETTE.sunny, "ThrowableBlock").geometry,
+    cylinder: createCanGeometry(0.6, 1.2, TOY_PALETTE.mint),
   };
 
   constructor(
@@ -281,34 +285,6 @@ export class InteractableSystem implements RuntimeSystem {
   }
 
   private spawnThrowableObjects(): void {
-    const materialsByShape: Record<ThrowableShape, THREE.Material> = {
-      sphere: new THREE.MeshPhysicalMaterial({
-        color: 0xf0a35f,
-        roughness: 0.24,
-        metalness: 0.0,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.08,
-        emissive: 0x5a2208,
-        emissiveIntensity: 0.1,
-      }),
-      box: new THREE.MeshStandardMaterial({
-        color: 0xc78f62,
-        roughness: 0.58,
-        metalness: 0.08,
-        emissive: 0x2a1408,
-        emissiveIntensity: 0.05,
-      }),
-      cylinder: new THREE.MeshPhysicalMaterial({
-        color: 0xd9dce2,
-        roughness: 0.18,
-        metalness: 0.78,
-        clearcoat: 0.38,
-        clearcoatRoughness: 0.18,
-        emissive: 0x12151c,
-        emissiveIntensity: 0.03,
-      }),
-    };
-    this.throwableMaterials = Object.values(materialsByShape);
     const zThrow = getShowcaseStationZ("throw");
     const bayTopY = getShowcaseBayTopY();
     this.throwableRecycleCenter.set(0, bayTopY, zThrow - 0.15);
@@ -387,7 +363,10 @@ export class InteractableSystem implements RuntimeSystem {
 
       for (let poolIndex = 0; poolIndex < THROWABLE_POOL_SIZE; poolIndex++) {
         const id = `throw-${slotIndex}-${poolIndex}`;
-        const mesh = this.createThrowableMesh(entry.shape, entry.size, materialsByShape[entry.shape]);
+        // Its own material: a throwable glows when it can be picked up, and only it should.
+        const material = createPaintMaterial();
+        this.throwableMaterials.push(material);
+        const mesh = this.createThrowableMesh(entry.shape, entry.size, material);
         mesh.position.copy(spawnPosition);
         mesh.castShadow = true;
         mesh.receiveShadow = true;
