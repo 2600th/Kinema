@@ -4,6 +4,7 @@ import { SPIKES_FOOTPRINT } from "@editor/brushes/gameplayBrushes";
 import type { LevelMarkerSource } from "@level/LevelManager";
 import type { ShowcaseStationKey } from "@level/ShowcaseLayout";
 import { getProceduralSpikePlacements, type SpikePlacement } from "@level/SpikeLayout";
+import { createSpikeStripModel } from "@level/style/spikeModel";
 import type { PlayerHealthSystem } from "@systems/PlayerHealthSystem";
 import type { VehicleManager } from "@vehicle/VehicleManager";
 import * as THREE from "three";
@@ -28,6 +29,8 @@ interface SpikeHazardEntry {
   size: THREE.Vector3;
   rotationY: number;
   mesh: THREE.Group;
+  /** The spikes themselves, which swell and settle with the hazard's pulse. */
+  spikes: THREE.Object3D;
   particles: SpikeParticleState[];
   pulseOffset: number;
 }
@@ -76,16 +79,7 @@ function createSpikeParticleTexture(): THREE.CanvasTexture {
 export class SpikeHazardSystem implements RuntimeSystem {
   readonly id = "spike-hazards";
 
-  private readonly baseGeometry = new THREE.BoxGeometry(1, 0.14, 1);
-  private readonly spikeGeometry = new THREE.ConeGeometry(0.18, 0.72, 4);
   private readonly particleTexture = createSpikeParticleTexture();
-  private readonly baseMaterial = new THREE.MeshStandardMaterial({
-    color: 0x1c2431,
-    roughness: 0.42,
-    metalness: 0.78,
-    emissive: 0x080d14,
-    emissiveIntensity: 0.2,
-  });
   private readonly particleColor = new THREE.Color();
   private hazards: SpikeHazardEntry[] = [];
   private animationTime = 0;
@@ -156,6 +150,7 @@ export class SpikeHazardSystem implements RuntimeSystem {
 
     for (const hazard of this.hazards) {
       const pulse = 0.72 + 0.28 * Math.sin(this.animationTime * 2.4 + hazard.pulseOffset);
+      hazard.spikes.scale.y = 0.9 + pulse * 0.1;
 
       for (const particle of hazard.particles) {
         const t = this.animationTime * particle.driftSpeed + particle.phase;
@@ -194,9 +189,6 @@ export class SpikeHazardSystem implements RuntimeSystem {
 
   dispose(): void {
     this.clearHazards();
-    this.baseGeometry.dispose();
-    this.spikeGeometry.dispose();
-    this.baseMaterial.dispose();
     this.particleTexture.dispose();
   }
 
@@ -216,6 +208,7 @@ export class SpikeHazardSystem implements RuntimeSystem {
         size: placement.size.clone(),
         rotationY: placement.rotationY,
         mesh: visual.mesh,
+        spikes: visual.spikes,
         particles: visual.particles,
         pulseOffset: Math.random() * Math.PI * 2,
       });
@@ -225,16 +218,10 @@ export class SpikeHazardSystem implements RuntimeSystem {
   private clearHazards(): void {
     for (const hazard of this.hazards) {
       this.scene.remove(hazard.mesh);
+      // The strip's materials are shared between strips; its geometry and its motes are its own.
       hazard.mesh.traverse((child) => {
-        const mesh = child as THREE.Mesh;
-        if (!mesh.material) return;
-        if (Array.isArray(mesh.material)) {
-          mesh.material.forEach((material) => {
-            material.dispose();
-          });
-        } else if (mesh.material !== this.baseMaterial) {
-          mesh.material.dispose();
-        }
+        if (child instanceof THREE.Mesh) child.geometry.dispose();
+        if (child instanceof THREE.Sprite) child.material.dispose();
       });
     }
     this.hazards.length = 0;
@@ -242,43 +229,18 @@ export class SpikeHazardSystem implements RuntimeSystem {
 
   private createHazardMesh(placement: SpikePlacement): {
     mesh: THREE.Group;
+    spikes: THREE.Object3D;
     particles: SpikeParticleState[];
   } {
     const root = new THREE.Group();
     root.name = `SpikeHazard_${placement.id}`;
 
-    const base = new THREE.Mesh(this.baseGeometry, this.baseMaterial);
-    base.scale.set(placement.size.x, 1, placement.size.z);
-    base.castShadow = true;
-    base.receiveShadow = true;
-    base.raycast = _noRaycast;
-    root.add(base);
-
-    const accentMaterial = new THREE.MeshStandardMaterial({
-      color: placement.accentColor,
-      emissive: placement.accentColor,
-      emissiveIntensity: 0.95,
-      roughness: 0.28,
-      metalness: 0.08,
+    const model = createSpikeStripModel(placement.size.x, placement.size.z, placement.accentColor);
+    model.traverse((child) => {
+      child.raycast = _noRaycast;
     });
-    const spikeCount = Math.max(3, Math.round(placement.size.x / 1.3));
-    const rowOffsets = [-0.28, 0, 0.28];
-    for (let rowIndex = 0; rowIndex < rowOffsets.length; rowIndex += 1) {
-      for (let i = 0; i < spikeCount; i += 1) {
-        const spike = new THREE.Mesh(this.spikeGeometry, accentMaterial);
-        const xT = spikeCount === 1 ? 0 : i / (spikeCount - 1) - 0.5;
-        spike.position.set(
-          xT * Math.max(placement.size.x - 0.8, 0.2),
-          0.38 + rowIndex * 0.04,
-          rowOffsets[rowIndex] * Math.max(placement.size.z - 0.55, 0.35),
-        );
-        spike.rotation.y = ((i + rowIndex) % 2) * (Math.PI * 0.25);
-        spike.castShadow = true;
-        spike.receiveShadow = false;
-        spike.raycast = _noRaycast;
-        root.add(spike);
-      }
-    }
+    root.add(model);
+    const spikes = model.getObjectByName("Spikes") ?? model;
 
     const particles: SpikeParticleState[] = [];
     const particleCount = Math.max(7, Math.min(14, Math.round((placement.size.x + placement.size.z) * 0.8)));
@@ -315,6 +277,6 @@ export class SpikeHazardSystem implements RuntimeSystem {
       });
     }
 
-    return { mesh: root, particles };
+    return { mesh: root, spikes, particles };
   }
 }

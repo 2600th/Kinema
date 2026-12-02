@@ -1,4 +1,5 @@
 import { createCoinBodyGeometry, createCoinTrimGeometry } from "@level/style/coinModel";
+import { createSpikeStripModel } from "@level/style/spikeModel";
 import { createToyMaterial, TOY_PALETTE } from "@level/style/toyStyle";
 import { createTrampolineModel } from "@level/style/trampolineModel";
 import * as THREE from "three";
@@ -85,27 +86,9 @@ function createGoalMarker(): THREE.Object3D {
 
 function createSpikesMarker(): THREE.Object3D {
   const root = new THREE.Group();
-  const base = new THREE.Mesh(
-    new THREE.BoxGeometry(SPIKES_FOOTPRINT.x, 0.14, SPIKES_FOOTPRINT.z),
-    new THREE.MeshStandardMaterial({ color: 0x1c2431, roughness: 0.42, metalness: 0.78 }),
-  );
-  base.position.y = 0.07;
-  root.add(base);
-  const accent = new THREE.MeshStandardMaterial({
-    color: 0xff7a38,
-    emissive: 0xff7a38,
-    emissiveIntensity: 0.6,
-    roughness: 0.28,
-  });
-  const cone = new THREE.ConeGeometry(0.18, 0.72, 4);
-  for (let row = -1; row <= 1; row++) {
-    for (let i = 0; i < 3; i++) {
-      const spike = new THREE.Mesh(cone, accent);
-      spike.position.set((i - 1) * 1.1, 0.44, row * 0.28 * (SPIKES_FOOTPRINT.z - 0.55));
-      spike.rotation.y = ((i + row + 1) % 2) * (Math.PI / 4);
-      root.add(spike);
-    }
-  }
+  const model = createSpikeStripModel(SPIKES_FOOTPRINT.x, SPIKES_FOOTPRINT.z, 0xff7a38);
+  model.position.y = 0.07;
+  root.add(model);
   return root;
 }
 
