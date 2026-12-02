@@ -3,7 +3,8 @@ import { volumePreservingScale } from "@juice/SquashStretch";
 import type { AssetLoader } from "@level/AssetLoader";
 import * as THREE from "three";
 import type { AnimationProfile } from "./AnimationProfile";
-import { applyRobotSkin } from "./robotSkin";
+import type { RobotFace } from "./robotFace";
+import { buildRobotRig, type RobotRig } from "./robotRig";
 
 /**
  * Model feet height relative to the body centre. The floating spring holds the body centre at
@@ -15,6 +16,7 @@ export class CharacterModel implements Disposable {
   readonly root: THREE.Object3D;
   readonly clips: Map<string, THREE.AnimationClip>;
   readonly handBone: THREE.Object3D | null;
+  private readonly rig: RobotRig | null;
   private readonly baseRootY: number;
   private readonly baseScale: number;
   private visualLift = 0;
@@ -30,8 +32,10 @@ export class CharacterModel implements Disposable {
     clips: Map<string, THREE.AnimationClip>,
     handBone: THREE.Object3D | null,
     baseRootY: number,
+    rig: RobotRig | null,
   ) {
     this.root = root;
+    this.rig = rig;
     this.clips = clips;
     this.handBone = handBone;
     this.baseRootY = baseRootY;
@@ -59,6 +63,9 @@ export class CharacterModel implements Disposable {
       }
     });
 
+    // 2b. Styled profiles swap the drawn mannequin for their own body on the same skeleton.
+    const rig = profile.appearance === "robot" ? buildRobotRig(root) : null;
+
     // 3. Scale model to match capsule height
     const box = new THREE.Box3().setFromObject(root);
     const modelHeight = box.max.y - box.min.y;
@@ -77,11 +84,6 @@ export class CharacterModel implements Disposable {
     parent.add(root);
     const capsule = parent.getObjectByName("PlayerCapsule");
     if (capsule) capsule.visible = false;
-
-    // 5b. Optional procedural restyle (accessories follow the head/chest bones).
-    if (profile.appearance === "robot") {
-      applyRobotSkin(root);
-    }
 
     // 6. Collect clips from all animation URLs (clone to avoid cache mutation)
     const clips = new Map<string, THREE.AnimationClip>();
@@ -110,6 +112,7 @@ export class CharacterModel implements Disposable {
       CharacterModel.stripRootMotion(clip, rootBoneName);
       // Constant unit-scale tracks only cost CPU, and would reset bone scales a style applies.
       CharacterModel.stripUnitScaleTracks(clip);
+      rig?.adaptClip(clip);
     }
 
     // Diagnostic: verify track targets match skeleton bones
@@ -149,7 +152,17 @@ export class CharacterModel implements Disposable {
       }
     });
 
-    return new CharacterModel(root, clips, handBone, root.position.y);
+    return new CharacterModel(root, clips, handBone, root.position.y, rig);
+  }
+
+  /** The styled character's face, if it has one. */
+  get face(): RobotFace | null {
+    return this.rig?.face ?? null;
+  }
+
+  /** Advance the model's own secondary motion (face, wind-up key). `speed` is planar m/s. */
+  update(dt: number, speed: number): void {
+    this.rig?.update(dt, speed);
   }
 
   /** Get the right hand bone's world position (for grab/carry attachment). */
@@ -193,6 +206,11 @@ export class CharacterModel implements Disposable {
     this.root.rotation.z = angle;
     // Feet sit (FEET_OFFSET_Y - baseRootY) from the root origin; slide the root so they stay put.
     this.root.position.x = (FEET_OFFSET_Y - this.baseRootY) * Math.sin(angle);
+  }
+
+  /** Shift the model back along its facing (m), e.g. to hang behind a rope it is holding. */
+  setHangBack(distance: number): void {
+    this.root.position.z = -distance;
   }
 
   setDamagePulse(weight: number): void {

@@ -3,6 +3,7 @@ import {
   GRAB_CAMERA_CONFIG,
   PLAYER_DOMINANCE_GROUP,
   ROPE_GRIP_ABOVE_CENTER,
+  ROPE_HANG_BACK,
 } from "@core/constants";
 import type { EventBus } from "@core/EventBus";
 import {
@@ -25,6 +26,7 @@ import type { AnimationController } from "./animation/AnimationController";
 import { createAnimatedCharacter } from "./animation/CharacterFactory";
 import { type CharacterModel, FEET_OFFSET_Y } from "./animation/CharacterModel";
 import { PLAYER_PROFILE } from "./animation/profiles";
+import { baseMoodFor } from "./animation/robotFace";
 import { CharacterFSM } from "./CharacterFSM";
 import { CharacterMotor, GROUND_PROBE_RADIUS, type GroundInfo } from "./CharacterMotor";
 import { type CarryableObject, GrabCarryController } from "./GrabCarryController";
@@ -176,6 +178,8 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
   private turnRate = 0;
   private turnRateBaseYaw = 0;
   private runLean = 0;
+  /** Eased 0..ROPE_HANG_BACK: how far the model sits behind a rope it is holding. */
+  private ropeHangBack = 0;
   private grabScrapeTimer = 0;
   private readonly dropShadow = new DropShadow();
   private readonly shadowRayOrigin = new THREE.Vector3();
@@ -249,6 +253,7 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     });
     this.eventBus.on("player:damaged", ({ reason }) => {
       this.damagePulse = 1;
+      this.characterModel?.face?.mood.flash("hurt", 0.9);
       if (reason !== "fall" && this.spikeDamageClipName && this.animator) {
         this.animator.playOneShot(this.spikeDamageClipName, 0.08);
       }
@@ -260,11 +265,18 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
         this.applyDamageVisual(this.damagePulse);
       }
     });
+    // Face reactions: brief expressions over whatever the hero's activity already shows.
+    this.eventBus.on("collectible:collected", () => this.characterModel?.face?.mood.flash("happy", 0.7));
+    this.eventBus.on("player:healed", () => this.characterModel?.face?.mood.flash("happy", 1.2));
+    this.eventBus.on("checkpoint:activated", () => this.characterModel?.face?.mood.flash("happy", 1.2));
+    this.eventBus.on("objective:completed", () => this.characterModel?.face?.mood.flash("happy", 1.6));
+    this.eventBus.on("creature:stomped", () => this.characterModel?.face?.mood.flash("happy", 0.6));
     this.eventBus.on("player:jumped", ({ airJump }) => {
       this.squashStretch.impulse(airJump ? 2.4 : 3.2);
     });
     this.eventBus.on("player:landed", ({ impactSpeed }) => {
       if (impactSpeed > 1) this.squashStretch.impulse(-Math.min(impactSpeed * 0.75, 5.5));
+      if (impactSpeed > 7) this.characterModel?.face?.mood.flash("squint", 0.32);
     });
     this.eventBus.on("player:respawned", () => {
       this.damagePulse = 0;
@@ -332,6 +344,7 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     this.turnRateBaseYaw = this.mesh.rotation.y;
     this.turnRate = 0;
     this.runLean = 0;
+    this.ropeHangBack = 0;
 
     this.verticalVelocity = 0;
     this.prevVerticalVelocity = 0;
@@ -732,6 +745,12 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     const leanTarget = running ? computeRunLean(this.cachedHorizontalSpeed, this.turnRate) : 0;
     this.runLean += (leanTarget - this.runLean) * (1 - Math.exp(-10 * _dt));
     this.characterModel?.setLean(this.runLean);
+    const hangTarget = this.ropeAttached ? ROPE_HANG_BACK : 0;
+    this.ropeHangBack += (hangTarget - this.ropeHangBack) * (1 - Math.exp(-12 * _dt));
+    this.characterModel?.setHangBack(this.ropeHangBack);
+    const sprinting = this.cachedHorizontalSpeed > this.config.moveSpeed * 1.12;
+    this.characterModel?.face?.mood.setBase(baseMoodFor(this.fsm.current, fallSpeed, sprinting));
+    this.characterModel?.update(_dt, this.cachedHorizontalSpeed);
     this.damagePulse += (0 - this.damagePulse) * (1 - Math.exp(-18 * _dt));
     if (this.damageBlinkActive) {
       this.damageBlinkTime += _dt;

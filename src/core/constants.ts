@@ -135,5 +135,10 @@ export const COLLISION_GROUP_VEHICLE = (16 << 16) | 0x3; // membership vehicle(b
 export const PLAYER_DOMINANCE_GROUP = 0;
 export const VEHICLE_DOMINANCE_GROUP = 10;
 
-/** While hanging on a rope the hands grip this far above the capsule centre (m). */
-export const ROPE_GRIP_ABOVE_CENTER = 0.95;
+/**
+ * While hanging on a rope the hands grip this far above the capsule centre (m). The hero's
+ * head is too big to reach past, so it clings to the rope at chest height instead.
+ */
+export const ROPE_GRIP_ABOVE_CENTER = 0.2;
+/** On a rope the model hangs this far behind the rope (m), so the rope runs in front of its face. */
+export const ROPE_HANG_BACK = 0.36;

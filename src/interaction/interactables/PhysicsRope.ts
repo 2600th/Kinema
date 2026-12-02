@@ -7,7 +7,7 @@ import * as THREE from "three";
 import type { IInteractable, InteractionAccess, InteractionSpec } from "../Interactable";
 import { type PendulumState, stepPendulum, VerletRope } from "./ropeSim";
 
-const ROPE_LENGTH = 4.2;
+const ROPE_LENGTH = 4.95;
 const ROPE_NODES = 15;
 const ROPE_RADIUS = 0.06;
 const GRIP_ABOVE_CENTER = ROPE_GRIP_ABOVE_CENTER;

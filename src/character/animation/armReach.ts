@@ -36,7 +36,7 @@ export class ArmReach {
   constructor(private readonly root: THREE.Object3D) {
     for (const [side, lift] of [
       ["r", 0],
-      ["l", 0.16],
+      ["l", 0.1],
     ] as const) {
       const upper = root.getObjectByName(`upperarm_${side}`) as THREE.Bone | undefined;
       const lower = root.getObjectByName(`lowerarm_${side}`) as THREE.Bone | undefined;
