@@ -53,15 +53,17 @@ test.describe("Procedural Hazards", () => {
 
     await page.evaluate((hazardId) => (window as any).__KINEMA__.teleportToHazard(hazardId), initialHazards[0].id);
     await page.waitForFunction(() => (window as any).__KINEMA__.getHealth().current === 2, undefined, { timeout: 10_000 });
+    // Invulnerability counts down in simulation time, which SwiftShader runs at ~0.15x real
+    // time on this full station, so these waits need room well beyond its 2.5 s length.
     await page.waitForFunction(() => {
       const health = (window as any).__KINEMA__.getHealth();
       return health.current === 2 && health.invulnerable === true && health.invulnerabilityRemaining < 0.6;
-    }, undefined, { timeout: 10_000 });
+    }, undefined, { timeout: 30_000 });
     expect((await getHealth(page)).current).toBe(2);
 
     await moveToSafeStationSpawn(page);
     await page.waitForFunction(() => (window as any).__KINEMA__.getHealth().invulnerable === false, undefined, {
-      timeout: 10_000,
+      timeout: 30_000,
     });
 
     await page.evaluate((hazardId) => (window as any).__KINEMA__.teleportToHazard(hazardId), initialHazards[1].id);
@@ -69,7 +71,7 @@ test.describe("Procedural Hazards", () => {
 
     await moveToSafeStationSpawn(page);
     await page.waitForFunction(() => (window as any).__KINEMA__.getHealth().invulnerable === false, undefined, {
-      timeout: 10_000,
+      timeout: 30_000,
     });
 
     await page.evaluate((hazardId) => (window as any).__KINEMA__.teleportToHazard(hazardId), initialHazards[2].id);
