@@ -3,6 +3,7 @@ import type { EventBus } from "@core/EventBus";
 import type { RuntimeSystem } from "@core/RuntimeSystem";
 import { type CoinPlacement, getProceduralCoinPlacements } from "@level/CoinLayout";
 import type { ShowcaseStationKey } from "@level/ShowcaseLayout";
+import { createCoinBodyGeometry, createCoinTrimGeometry } from "@level/style/coinModel";
 import type { VehicleManager } from "@vehicle/VehicleManager";
 import * as THREE from "three";
 
@@ -55,21 +56,25 @@ const _noRaycast: THREE.Object3D["raycast"] = () => {};
 export class CoinCollectibleSystem implements RuntimeSystem {
   readonly id = "coin-collectibles";
 
-  private readonly coinBodyGeometry = new THREE.CylinderGeometry(0.42, 0.42, 0.08, 32);
-  private readonly rimGeometry = new THREE.TorusGeometry(0.43, 0.04, 10, 40);
-  private readonly coinBodyMaterial = new THREE.MeshStandardMaterial({
-    color: 0xf7c948,
-    emissive: 0xa45f00,
-    emissiveIntensity: 0.65,
-    metalness: 0.92,
-    roughness: 0.24,
+  private readonly coinBodyGeometry = createCoinBodyGeometry();
+  private readonly rimGeometry = createCoinTrimGeometry();
+  // Toy gold: part metal so the face keeps its warm colour under a blue sky, with a clear
+  // coat that throws a sharp sun highlight across the domed faces as the coin spins.
+  private readonly coinBodyMaterial = new THREE.MeshPhysicalMaterial({
+    color: 0xffbf1f,
+    emissive: 0x8a4600,
+    emissiveIntensity: 0.4,
+    metalness: 0.55,
+    roughness: 0.32,
+    clearcoat: 1,
+    clearcoatRoughness: 0.12,
   });
   private readonly rimMaterial = new THREE.MeshStandardMaterial({
-    color: 0xffe38a,
-    emissive: 0xc88700,
-    emissiveIntensity: 0.8,
-    metalness: 1,
-    roughness: 0.18,
+    color: 0xffe9a8,
+    emissive: 0xc07a00,
+    emissiveIntensity: 0.5,
+    metalness: 0.5,
+    roughness: 0.22,
   });
 
   private coins: CoinEntry[] = [];
@@ -244,7 +249,7 @@ export class CoinCollectibleSystem implements RuntimeSystem {
     root.add(body);
 
     const rim = new THREE.Mesh(this.rimGeometry, this.rimMaterial);
-    rim.rotation.y = Math.PI * 0.5;
+    rim.rotation.z = Math.PI * 0.5;
     rim.castShadow = false;
     rim.receiveShadow = false;
     rim.raycast = _noRaycast;
