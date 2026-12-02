@@ -155,6 +155,7 @@ export class PortalSystem implements RuntimeSystem {
   private hasPlayerPrev = false;
   private time = 0;
   private warpCount = 0;
+  private playerWarpCount = 0;
   private launchTimer = 1;
   private launcher: { position: THREE.Vector3; velocity: THREE.Vector3; barrel: THREE.Object3D } | null = null;
   private readonly ballMaterials = [TOY_PALETTE.coral, TOY_PALETTE.sunny, TOY_PALETTE.aqua, TOY_PALETTE.lime].map(
@@ -166,7 +167,10 @@ export class PortalSystem implements RuntimeSystem {
     private readonly physicsWorld: PhysicsWorld,
     private readonly eventBus: EventBus,
     private readonly player: PortalPlayer,
-    private readonly camera: { applyPortalTurn(yawDelta: number): void },
+    private readonly camera: {
+      applyPortalTurn(yawDelta: number): void;
+      applyPortalTransfer(transfer: (point: THREE.Vector3) => void, yawDelta: number): void;
+    },
     private readonly vehicles: { isActive(): boolean },
   ) {}
 
@@ -187,10 +191,15 @@ export class PortalSystem implements RuntimeSystem {
     for (const material of this.ballMaterials) material.dispose();
   }
 
-  /** Portal frames and a running warp count, for debugging and tests. */
-  getDebugState(): { warps: number; portals: Array<{ position: THREE.Vector3; normal: THREE.Vector3 }> } {
+  /** Portal frames and running warp counts (all travellers, and the hero alone), for debugging and tests. */
+  getDebugState(): {
+    warps: number;
+    playerWarps: number;
+    portals: Array<{ position: THREE.Vector3; normal: THREE.Vector3 }>;
+  } {
     return {
       warps: this.warpCount,
+      playerWarps: this.playerWarpCount,
       portals: this.portals.map((p) => ({ position: p.frame.position.clone(), normal: portalNormal(p.frame) })),
     };
   }
@@ -446,10 +455,18 @@ export class PortalSystem implements RuntimeSystem {
     const turned = transferDirection(facing, src.frame, dst.frame, _v3);
     const turn = yawDelta(facing, turned);
     this.player.portalWarp(center, velocity, turn);
-    this.camera.applyPortalTurn(turn);
+    // Upright pairs (and floor/ceiling pairs) only turn the world about up, so the camera can
+    // ride through rigidly; anything that tilts the world re-frames from scratch instead.
+    const rotation = portalRotation(src.frame, dst.frame, _q1);
+    if (_v3.set(0, 1, 0).applyQuaternion(rotation).y > 0.999) {
+      this.camera.applyPortalTransfer((point) => transferPoint(point, src.frame, dst.frame, point), turn);
+    } else {
+      this.camera.applyPortalTurn(turn);
+    }
     this.playerPrev.copy(center);
     this.playerCooldown = 0.1;
     this.warpCount++;
+    this.playerWarpCount++;
     this.eventBus.emit("portal:warped", { position: center, player: true });
   }
 

@@ -20,6 +20,7 @@ const _velDir = new THREE.Vector3();
 const _camRight = new THREE.Vector3();
 const _worldUp = new THREE.Vector3(0, 1, 0);
 const _zeroVec = new THREE.Vector3();
+const _portalTurn = new THREE.Quaternion();
 const AIRBORNE_STATES: ReadonlySet<StateId> = new Set([STATE.jump, STATE.air, STATE.airJump]);
 /** Look deltas (mouse pixels or scaled stick units) below this count as no input for auto-recenter. */
 const LOOK_INPUT_EPSILON = 0.5;
@@ -184,12 +185,32 @@ export class OrbitFollowCamera implements Updatable, Disposable {
 
   /**
    * Follow the hero through a portal: turn the orbit by the portal's yaw change and cut to the
-   * new position, so the view keeps looking the way the hero is travelling.
+   * new position, so the view keeps looking the way the hero is travelling. Use this when the
+   * portal also tilts the world (the camera re-frames from scratch).
    */
   applyPortalTurn(yawDelta: number): void {
     this.targetYaw += yawDelta;
     this.yaw += yawDelta;
     this.snapToTarget();
+  }
+
+  /**
+   * Carry the camera through a portal whose rotation is a pure turn about world up. Every piece
+   * of follow state (pivot, smoothed position, look-ahead, distance, framing anchor) moves
+   * rigidly with the hero, so the first frame after the warp matches the view that was showing
+   * through the ring: the transition is seamless instead of a cut.
+   */
+  applyPortalTransfer(transfer: (point: THREE.Vector3) => void, yawDelta: number): void {
+    this.targetYaw += yawDelta;
+    this.yaw += yawDelta;
+    const pivotYBefore = this.pivotPosition.y;
+    transfer(this.pivotPosition);
+    transfer(this.camera.position);
+    this.camera.quaternion.premultiply(_portalTurn.setFromAxisAngle(_worldUp, yawDelta));
+    this.lookAheadOffset.applyAxisAngle(_worldUp, yawDelta);
+    this.verticalFraming.shift(this.pivotPosition.y - pivotYBefore);
+    // Cached collision distances describe the old side of the ring.
+    this.collisionQueryTimer = 0;
   }
 
   /** Set yaw and pitch directly (for headless screenshot capture). */

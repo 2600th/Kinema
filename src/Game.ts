@@ -210,9 +210,6 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
           { duration: 0, onStart: () => this.camera.addTrauma(0.06) },
         ]);
       }),
-      this.eventBus.on("portal:warped", ({ player }) => {
-        if (player) this.fovPunch.punch(4);
-      }),
       // Interaction + lifecycle feedback presets
       this.eventBus.on("interaction:grabStart", () => {
         this.feedbackPlayer.play([

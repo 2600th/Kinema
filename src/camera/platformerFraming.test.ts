@@ -34,6 +34,17 @@ describe("VerticalFraming", () => {
     expect(framed).toBeCloseTo(1.5, 2);
   });
 
+  it("shifts its anchor with a teleport so framing carries on without a jump", () => {
+    const framing = new VerticalFraming();
+    framing.update(0, false, DT);
+    for (let i = 0; i < 30; i++) framing.update(-2, true, DT);
+    const before = framing.update(-2, true, DT);
+
+    framing.shift(7.5);
+
+    expect(framing.update(5.5, true, DT)).toBeCloseTo(before + 7.5, 1);
+  });
+
   it("chases a long fall so the player stays in frame", () => {
     const framing = new VerticalFraming();
     framing.update(10, false, DT);

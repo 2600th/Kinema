@@ -42,6 +42,11 @@ export class VerticalFraming {
     this.anchorY = y ?? null;
   }
 
+  /** Move the anchor with a rigid teleport (e.g. a portal) so framing continues unchanged. */
+  shift(dy: number): void {
+    if (this.anchorY !== null) this.anchorY += dy;
+  }
+
   /**
    * @param playerY current player height
    * @param airborne true only for jump/fall states (not ladders, ropes or vehicles)

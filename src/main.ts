@@ -676,6 +676,15 @@ async function bootstrap(): Promise<void> {
       getPortals() {
         return game.getPortalDebugState();
       },
+      /** World-space pose of the gameplay camera (position and look direction). */
+      getCameraPose() {
+        const cam = renderer.camera;
+        const forward = cam.getWorldDirection(new THREE.Vector3());
+        return {
+          position: { x: cam.position.x, y: cam.position.y, z: cam.position.z },
+          forward: { x: forward.x, y: forward.y, z: forward.z },
+        };
+      },
       forcePlayerVelocity(velocity: { x: number; y: number; z: number }) {
         playerController.body.setLinvel({ x: velocity.x, y: velocity.y, z: velocity.z }, true);
         return true;
