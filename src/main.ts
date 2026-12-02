@@ -695,6 +695,9 @@ async function bootstrap(): Promise<void> {
       getCollectibleCount() {
         return game.getCollectibleCount();
       },
+      listInteractables() {
+        return interactionManager.list();
+      },
       getHealth() {
         return game.getHealthState();
       },

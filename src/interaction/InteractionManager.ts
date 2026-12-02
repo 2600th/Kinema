@@ -47,6 +47,15 @@ export class InteractionManager implements FixedUpdatable, Disposable {
   }
 
   /** Register an interactable object. */
+  /** Every registered interactable (id, prompt and where it is), for tools and tests. */
+  list(): Array<{ id: string; label: string; position: { x: number; y: number; z: number } }> {
+    return [...this.interactables.values()].map(({ id, label, position }) => ({
+      id,
+      label,
+      position: { x: position.x, y: position.y, z: position.z },
+    }));
+  }
+
   register(interactable: IInteractable): void {
     this.interactables.set(interactable.id, interactable);
   }
