@@ -792,3 +792,30 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Phone landscape: the objective card shares the top band with both HUD chips, so it slims down. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .hud-objective-region {
+    width: min(340px, 40dvw);
+  }
+
+  .hud-objective-card {
+    padding: 5px 16px 7px;
+    border-radius: 20px;
+  }
+
+  .hud-card-eyebrow {
+    margin-bottom: 0;
+    font-size: 9px;
+    letter-spacing: 1.3px;
+  }
+
+  .hud-objective-text {
+    font-size: 14px;
+  }
+}
+
+/* With touch controls up, the pause button takes the top-right corner and hearts sit beside it. */
+.touch-ui .hud-health-chip {
+  right: calc(max(env(safe-area-inset-right), clamp(12px, 2dvw, 20px)) + 62px);
+}

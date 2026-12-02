@@ -476,7 +476,7 @@ export class InputManager implements Disposable {
       .then(({ TouchControlsManager }) => {
         const overlay = document.getElementById("ui-overlay");
         if (!overlay || this.touchControls) return;
-        this.touchControls = new TouchControlsManager(overlay);
+        this.touchControls = new TouchControlsManager(overlay, () => this.eventBus.emit("menu:toggle", undefined));
         this.applyTouchControlsVisibility(this.desiredTouchEnabled);
       })
       .finally(() => {

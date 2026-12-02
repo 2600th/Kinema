@@ -1,7 +1,8 @@
 import type { Disposable } from "@core/types";
 
 export interface TouchButtonOptions {
-  icon: string; // unicode or text label
+  icon: string; // inline SVG markup (a trusted constant)
+  label: string; // accessible name
   size?: number; // diameter in px (default 56)
   className?: string; // extra CSS class
   hold?: boolean; // hint for manager — button supports hold behavior
@@ -34,7 +35,8 @@ export class TouchButton implements Disposable {
     const size = options.size ?? DEFAULT_SIZE;
 
     this.button = document.createElement("button");
-    this.button.textContent = options.icon;
+    this.button.innerHTML = options.icon;
+    this.button.setAttribute("aria-label", options.label);
     this.button.style.width = `${size}px`;
     this.button.style.height = `${size}px`;
     this.button.style.touchAction = "none";
