@@ -1,3 +1,5 @@
+import { createBeaconModel } from "@level/style/beaconModel";
+import { CHECKPOINT_FLAG_HIGH, createCheckpointModel, createCheckpointParts } from "@level/style/checkpointModel";
 import { createCoinBodyGeometry, createCoinTrimGeometry } from "@level/style/coinModel";
 import { createSpikeStripModel } from "@level/style/spikeModel";
 import { createToyMaterial, TOY_PALETTE } from "@level/style/toyStyle";
@@ -40,48 +42,20 @@ function createCoinMarker(): THREE.Object3D {
   return root;
 }
 
+/** The checkpoint as it looks once reached: pennant raised, star lit. */
 function createCheckpointMarker(): THREE.Object3D {
-  const root = new THREE.Group();
-  const white = createToyMaterial(TOY_PALETTE.white);
-  const mint = createToyMaterial(TOY_PALETTE.mint, { emissive: TOY_PALETTE.mint, emissiveIntensity: 0.25 });
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.16, 24), white);
-  base.position.y = 0.08;
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 10), white);
-  pole.position.y = 1.36;
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), mint);
-  knob.position.y = 2.6;
-  const pennantShape = new THREE.Shape();
-  pennantShape.moveTo(0, 0);
-  pennantShape.lineTo(0.9, 0);
-  pennantShape.lineTo(0.66, -0.26);
-  pennantShape.lineTo(0.9, -0.52);
-  pennantShape.lineTo(0, -0.52);
-  pennantShape.closePath();
-  const pennant = new THREE.Mesh(new THREE.ExtrudeGeometry(pennantShape, { depth: 0.03, bevelEnabled: false }), mint);
-  pennant.position.set(0.05, 2.48, -0.015);
-  root.add(base, pole, knob, pennant);
-  return root;
+  const model = createCheckpointModel(createCheckpointParts(), 0);
+  model.flag.position.y = CHECKPOINT_FLAG_HIGH;
+  model.flag.rotation.z = 0;
+  model.flag.scale.x = 1;
+  model.flagMaterial.color.setHex(TOY_PALETTE.mint);
+  model.starMaterial.color.setHex(TOY_PALETTE.sunny);
+  model.ring.visible = false;
+  return model.root;
 }
 
 function createGoalMarker(): THREE.Object3D {
-  const root = new THREE.Group();
-  const pedestal = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.5, 0.6, 0.8, 16),
-    new THREE.MeshStandardMaterial({ color: 0x5e6779, roughness: 0.8 }),
-  );
-  pedestal.position.y = 0.4;
-  const glow = new THREE.MeshStandardMaterial({
-    color: 0x9be8ff,
-    emissive: 0x46d6e8,
-    emissiveIntensity: 0.8,
-    roughness: 0.3,
-  });
-  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 16), glow);
-  orb.position.y = 1.1;
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.05, 12, 40), glow);
-  ring.position.y = 1.1;
-  root.add(pedestal, orb, ring);
-  return root;
+  return createBeaconModel().root;
 }
 
 function createSpikesMarker(): THREE.Object3D {
@@ -111,7 +85,7 @@ export const CheckpointBrush: BrushDefinition = {
   hint: "A flag the hero returns to after a fall.",
   marker: true,
   icon: "M6 21V4M6 4h11l-3 4 3 4H6",
-  ...proxy(TOY_PALETTE.mint, [1, 2.7, 1]),
+  ...proxy(TOY_PALETTE.mint, [1.1, 3.7, 1.1]),
   createObject: createCheckpointMarker,
 };
 
@@ -122,7 +96,7 @@ export const GoalBrush: BrushDefinition = {
   hint: "The beacon that finishes the level. The level uses the first one.",
   marker: true,
   icon: "M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9 6.6 19.8l1.1-6.1L3.2 9.4l6.1-.8z",
-  ...proxy(TOY_PALETTE.aqua, [1.2, 1.6, 1.2]),
+  ...proxy(TOY_PALETTE.aqua, [1.44, 2.5, 1.44]),
   createObject: createGoalMarker,
 };
 

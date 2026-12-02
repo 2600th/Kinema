@@ -1,11 +1,12 @@
 import type { PlayerController } from "@character/PlayerController";
 import { COLLISION_GROUP_INTERACTABLE } from "@core/constants";
 import RAPIER from "@dimforge/rapier3d";
+import { BEACON_IDLE_COLOR, BEACON_ORB_HEIGHT, createBeaconModel } from "@level/style/beaconModel";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import * as THREE from "three";
 import type { IInteractable, InteractionAccess, InteractionSpec } from "../Interactable";
 
-const IDLE_COLOR = new THREE.Color(0x9be8ff);
+const IDLE_COLOR = new THREE.Color(BEACON_IDLE_COLOR);
 const CHARGING_COLOR = new THREE.Color(0xbeffcc);
 const ACTIVE_COLOR = new THREE.Color(0x8cff9b);
 const IDLE_EMISSIVE = new THREE.Color(0x123247);
@@ -32,6 +33,13 @@ export class ObjectiveBeacon implements IInteractable {
   private readonly haloMesh: THREE.Mesh;
   private readonly ringMesh: THREE.Mesh;
   private readonly beaconLight: THREE.PointLight;
+  private readonly crown: THREE.Group;
+  private readonly star: THREE.Mesh;
+  private readonly starMaterial: THREE.MeshStandardMaterial;
+  private readonly beam: THREE.Mesh;
+  private readonly beamMaterial: THREE.MeshBasicMaterial;
+  /** 0..1: how far the beam of light has risen since the beacon was lit. */
+  private beamRise = 0;
   private activated = false;
   private focused = false;
   private holdProgress = 0;
@@ -44,58 +52,23 @@ export class ObjectiveBeacon implements IInteractable {
     this.scene = scene;
     this.physicsWorld = physicsWorld;
 
-    this.root = new THREE.Group();
+    const model = createBeaconModel();
+    this.root = model.root;
     this.root.position.copy(position);
-
-    const pedestal = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.5, 0.6, 0.8, 16),
-      new THREE.MeshStandardMaterial({ color: 0x5e6779, roughness: 0.8 }),
-    );
-    pedestal.position.y = 0.4;
-    pedestal.castShadow = true;
-    pedestal.receiveShadow = true;
-    this.root.add(pedestal);
-
-    this.ringMaterial = new THREE.MeshBasicMaterial({
-      color: 0x9ef7cf,
-      transparent: true,
-      opacity: 0.12,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      toneMapped: false,
-    });
-    this.ringMesh = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.05, 12, 48), this.ringMaterial);
-    this.ringMesh.position.y = 1.05;
-    this.ringMesh.rotation.x = Math.PI / 2;
-    this.root.add(this.ringMesh);
-
-    this.haloMaterial = new THREE.MeshBasicMaterial({
-      color: 0xa5ffe8,
-      transparent: true,
-      opacity: 0.08,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      toneMapped: false,
-    });
-    this.haloMesh = new THREE.Mesh(new THREE.SphereGeometry(0.44, 20, 16), this.haloMaterial);
-    this.haloMesh.position.y = 1.05;
-    this.root.add(this.haloMesh);
-
-    this.beaconMaterial = new THREE.MeshStandardMaterial({
-      color: IDLE_COLOR.clone(),
-      emissive: IDLE_EMISSIVE.clone(),
-      emissiveIntensity: 0.25,
-      roughness: 0.28,
-      metalness: 0.05,
-    });
-    this.beaconMesh = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 16), this.beaconMaterial);
-    this.beaconMesh.position.y = 1.05;
-    this.beaconMesh.castShadow = true;
-    this.beaconMesh.receiveShadow = true;
-    this.root.add(this.beaconMesh);
+    this.beaconMesh = model.orb;
+    this.beaconMaterial = model.orbMaterial;
+    this.haloMesh = model.halo;
+    this.haloMaterial = model.haloMaterial;
+    this.ringMesh = model.ring;
+    this.ringMaterial = model.ringMaterial;
+    this.crown = model.crown;
+    this.star = model.star;
+    this.starMaterial = model.starMaterial;
+    this.beam = model.beam;
+    this.beamMaterial = model.beamMaterial;
 
     this.beaconLight = new THREE.PointLight(0x92ffe1, 0.4, 4.5, 2);
-    this.beaconLight.position.set(0, 1.1, 0);
+    this.beaconLight.position.set(0, BEACON_ORB_HEIGHT, 0);
     this.root.add(this.beaconLight);
 
     this.scene.add(this.root);
@@ -145,6 +118,18 @@ export class ObjectiveBeacon implements IInteractable {
 
     this.beaconLight.intensity = this.activated ? 3.1 + pulse * 0.35 : 0.4 + focusBoost * 0.6 + charge * 2.4;
     this.beaconLight.distance = 4.5 + charge * 3.8 + (this.activated ? 1.6 : 0);
+
+    // Crown: the cage turns slowly, the star faster the more charge there is, and both lift once lit.
+    this.crown.rotation.y += dt * (0.35 + charge * 1.4);
+    this.crown.position.y = BEACON_ORB_HEIGHT + charge * 0.06 + Math.sin(this.time * 1.7) * 0.012;
+    this.star.rotation.y += dt * (0.9 + charge * 5);
+    this.starMaterial.emissiveIntensity = charge * (0.5 + pulse * 0.25);
+
+    // Beam: rises once the beacon is lit and breathes, so the goal reads from across the level.
+    this.beamRise = THREE.MathUtils.damp(this.beamRise, this.activated ? 1 : 0, 3.2, dt);
+    this.beam.visible = this.beamRise > 0.002;
+    this.beam.scale.set(1, Math.max(0.001, this.beamRise), 1);
+    this.beamMaterial.opacity = this.beamRise * (0.3 + pulse * 0.06);
   }
 
   onFocus(): void {
