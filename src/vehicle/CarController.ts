@@ -1501,6 +1501,7 @@ export class CarController implements VehicleController {
         const solverContacts = manifold.numSolverContacts();
         for (let i = 0; i < solverContacts; i++) {
           const solverPoint = manifold.solverContactPoint(i);
+          if (!solverPoint) continue;
           _contactPoint.set(solverPoint.x, solverPoint.y, solverPoint.z);
           _impactDirection.set(_contactPoint.x - carTranslation.x, 0, _contactPoint.z - carTranslation.z);
 

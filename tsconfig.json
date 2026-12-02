@@ -31,8 +31,7 @@
       "@navigation/*": ["./src/navigation/*"],
       "@juice/*": ["./src/juice/*"],
       "@systems/*": ["./src/systems/*"]
-    },
-    "baseUrl": "."
+    }
   },
   "include": ["src"]
 }

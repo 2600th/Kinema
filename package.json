@@ -14,19 +14,19 @@
     "lint:fix": "biome check --fix src/"
   },
   "dependencies": {
-    "@dimforge/rapier3d-compat": "^0.19.3",
+    "@dimforge/rapier3d-compat": "^0.21.0",
     "@vercel/analytics": "^2.0.1",
-    "navcat": "0.2.0",
-    "three": "~0.183.0",
+    "navcat": "^0.4.1",
+    "three": "^0.187.0",
     "tone": "^15.1.22"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.4.7",
-    "@playwright/test": "^1.58.2",
-    "@types/node": "^22.0.0",
-    "@types/three": "~0.183.0",
-    "typescript": "^5.9.3",
-    "vite": "^8.0.0",
-    "vitest": "^4.1.0"
+    "@biomejs/biome": "^2.6.9",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }

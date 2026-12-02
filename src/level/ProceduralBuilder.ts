@@ -3198,10 +3198,7 @@ export class ProceduralBuilder {
           const pos = vec3(pos_immutable).toVar();
           const angle = atan(pos.z, pos.x).toVar();
           const elevation = pos.y;
-          const radius = parabolStr
-            .mul(elevation.sub(parabolOff).pow(float(2)))
-            .add(parabolAmp)
-            .toVar();
+          const radius = float(parabolStr.mul(elevation.sub(parabolOff).pow(float(2))).add(parabolAmp)).toVar();
           radius.addAssign(
             sin(
               elevation
