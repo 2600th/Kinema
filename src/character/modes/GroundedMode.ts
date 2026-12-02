@@ -5,6 +5,8 @@ import { shouldApplyGroundReaction } from "../CharacterMotor";
 import type { CharacterMode, PlayerContext } from "./CharacterMode";
 
 // Pre-allocated vectors for movement, step assist, and crouch logic.
+/** How far a grabbed box may run ahead or lag behind (m) before it holds the player back. */
+const GRAB_HOLD_SLACK = 0.12;
 const _movingDirection = new THREE.Vector3();
 const _actualSlopeNormal = new THREE.Vector3(0, 1, 0);
 const _standingForcePoint = new THREE.Vector3();
@@ -200,12 +202,19 @@ export class GroundedMode implements CharacterMode {
     const grabAxis = ctx.grabCarry.grabAxis;
     if (ctx.fsm.current === STATE.grab && grabAxis && desiredInputDir.lengthSq() > 0.0001) {
       const dot = desiredInputDir.x * grabAxis.x + desiredInputDir.z * grabAxis.z;
-      desiredInputDir.set(grabAxis.x * dot, 0, grabAxis.z * dot);
+      // The grabbed face normal points at the player: dot < 0 pushes, dot > 0 pulls. A box
+      // that is stuck (pushing) or dragging behind (pulling) holds the player back, so it
+      // feels heavy and the player never walks into it or away from it.
+      const slack = ctx.grabCarry.grabSlack;
+      const held = (dot < 0 && slack < -GRAB_HOLD_SLACK) || (dot > 0 && slack > GRAB_HOLD_SLACK);
+      const along = held ? 0 : dot;
+      desiredInputDir.set(grabAxis.x * along, 0, grabAxis.z * along);
     }
     const run = ctx.fsm.current !== STATE.grab && input.sprint && !ctx.isCrouched;
 
     this.applyMoveVelocity(ctx, desiredInputDir, run, hasMovement, dt, input);
-    if (hasMovement) {
+    // No step-ups while holding a box: the box itself would read as a step to climb.
+    if (hasMovement && ctx.fsm.current !== STATE.grab) {
       this.applyStepAssist(ctx, desiredInputDir, run, dt);
     }
 

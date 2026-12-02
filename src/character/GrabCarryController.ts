@@ -1,11 +1,8 @@
-import { COLLISION_GROUP_WORLD_ONLY } from "@core/constants";
 import type { EventBus } from "@core/EventBus";
 import RAPIER from "@dimforge/rapier3d";
 import * as THREE from "three";
 
 // Pre-allocated vectors used only by grab/carry logic.
-const _grabTarget = new THREE.Vector3();
-const _grabForward = new THREE.Vector3();
 const _carryTarget = new THREE.Vector3();
 const _toPlayer = new THREE.Vector3();
 
@@ -13,6 +10,22 @@ const _toPlayer = new THREE.Vector3();
 const _rv3A = new RAPIER.Vector3(0, 0, 0);
 const _rv3B = new RAPIER.Vector3(0, 0, 0);
 const _rqA = new RAPIER.Quaternion(0, 0, 0, 1);
+
+/** Gap kept between the player capsule and the grabbed face, so the two never touch. */
+const GRAB_FACE_GAP = 0.06;
+/** How hard the box chases its rest spot (1/s) and the speed cap of that chase (m/s). */
+const GRAB_FOLLOW_GAIN = 12;
+const GRAB_MAX_SPEED = 5;
+/** The grab lets go when the box drops this far (off a ledge) or falls this far behind. */
+const GRAB_DROP_RELEASE = 0.25;
+const GRAB_SEPARATION_RELEASE = 0.9;
+
+/** Outcome of one grab step: how far the box sits from its rest spot, and whether to let go. */
+export interface GrabStepResult {
+  /** Axial distance the player sits beyond the rest spot: < 0 the box is stuck ahead, > 0 it lags behind. */
+  gap: number;
+  release: boolean;
+}
 
 type CuboidColliderLike = RAPIER.Collider & {
   halfExtents?: () => { x: number; y: number; z: number };
@@ -51,15 +64,12 @@ export interface CarryableObject {
 export class GrabCarryController {
   // -- Grab state --
   private grabbedBody: RAPIER.RigidBody | null = null;
-  private grabbedBodyType: number | null = null;
-  private grabbedGravityScale: number | null = null;
-  private grabbedCollisionGroups: number | null = null;
-  private grabbedActiveCollisionTypes: number | null = null;
   private grabDistance = 1.2;
   private grabOriginalY = 0;
   private grabFaceNormal: THREE.Vector3 | null = null;
   private grabAnchorPerp = 0; // perpendicular position component at grab time
   private grabWeightMult = 1.0;
+  private grabGap = 0;
 
   // -- Carry state --
   private carriedObject: CarryableObject | null = null;
@@ -91,6 +101,11 @@ export class GrabCarryController {
     return this.grabWeightMult;
   }
 
+  /** Last grab step's gap (see GrabStepResult.gap); 0 when not grabbing. */
+  get grabSlack(): number {
+    return this.grabGap;
+  }
+
   /** The currently grabbed physics body (for reading velocity). */
   get grabbedRigidBody(): RAPIER.RigidBody | null {
     return this.grabbedBody;
@@ -98,44 +113,46 @@ export class GrabCarryController {
 
   // ── Grab ────────────────────────────────────────────────────────────
 
-  startGrab(body: RAPIER.RigidBody, playerPosition: THREE.Vector3, offset?: THREE.Vector3, grabWeight?: number): void {
+  /**
+   * Take hold of a box. It stays a dynamic body, so walls stop it and ledges drop it; each
+   * step its velocity chases a rest spot just outside the player's capsule along the grabbed
+   * face's axis (see updateGrab). Rotation is locked so the box slides instead of tumbling.
+   */
+  startGrab(
+    body: RAPIER.RigidBody,
+    playerPosition: THREE.Vector3,
+    playerRadius: number,
+    _offset?: THREE.Vector3,
+    grabWeight?: number,
+  ): void {
     if (this.grabbedBody || this.carriedObject) return;
     this.grabbedBody = body;
-    this.grabbedBodyType = body.bodyType();
-    this.grabbedGravityScale = body.gravityScale();
     this.grabWeightMult = grabWeight ?? 1.0;
-    const collider = body.collider(0);
-    if (collider) {
-      const cg = collider as unknown as { collisionGroups?: () => number };
-      this.grabbedCollisionGroups = cg.collisionGroups ? cg.collisionGroups() : null;
-      this.grabbedActiveCollisionTypes = collider.activeCollisionTypes();
-      collider.setCollisionGroups(COLLISION_GROUP_WORLD_ONLY);
-      // Enable kinematic-vs-fixed collisions so the held object doesn't ghost through walls
-      collider.setActiveCollisionTypes(
-        RAPIER.ActiveCollisionTypes.DEFAULT | RAPIER.ActiveCollisionTypes.KINEMATIC_FIXED,
-      );
-    } else {
-      this.grabbedCollisionGroups = null;
-      this.grabbedActiveCollisionTypes = null;
-    }
-    const bodyPos = body.translation();
-    const sourceOffset = offset ?? new THREE.Vector3(bodyPos.x, bodyPos.y, bodyPos.z).sub(playerPosition);
-    // Keep grab distance short for natural push/pull feel (arm's length)
-    this.grabDistance = Math.min(1.0, Math.max(0.6, Math.sqrt(sourceOffset.x ** 2 + sourceOffset.z ** 2)));
-    this.grabOriginalY = bodyPos.y;
-    body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
-    body.setGravityScale(0, true);
+    this.grabGap = 0;
+    this.grabOriginalY = body.translation().y;
+    body.setAngvel(_setRV(_rv3B, 0, 0, 0), true);
+    body.lockRotations(true, true);
 
-    // Compute nearest horizontal box face for axis-locked grab
-    this.computeGrabFace(body, playerPosition);
+    const faceExtent = this.computeGrabFace(body, playerPosition);
+    if (this.grabFaceNormal) {
+      const n = this.grabFaceNormal;
+      const bodyPos = body.translation();
+      const current = n.x * (playerPosition.x - bodyPos.x) + n.z * (playerPosition.z - bodyPos.z);
+      const rest = faceExtent + playerRadius + GRAB_FACE_GAP;
+      // Hold from where the player stands, but never inside the box and never far off.
+      this.grabDistance = Math.min(Math.max(current, rest), rest + 0.25);
+    }
   }
 
-  /** Find which horizontal box face the player is closest to and lock the grab axis. */
-  private computeGrabFace(body: RAPIER.RigidBody, playerPosition: THREE.Vector3): void {
+  /**
+   * Find which horizontal box face the player is closest to and lock the grab axis.
+   * Returns the box's half-extent along that axis (0 when there is no cuboid to read).
+   */
+  private computeGrabFace(body: RAPIER.RigidBody, playerPosition: THREE.Vector3): number {
     const collider = body.collider(0);
     if (!collider) {
       this.grabFaceNormal = null;
-      return;
+      return 0;
     }
 
     const bodyPos = body.translation();
@@ -146,7 +163,7 @@ export class GrabCarryController {
     const he = (collider as CuboidColliderLike).halfExtents?.();
     if (!he) {
       this.grabFaceNormal = null;
-      return;
+      return 0;
     }
 
     // Test 4 horizontal face normals rotated by body orientation
@@ -174,63 +191,58 @@ export class GrabCarryController {
     // (perpendicular to the face normal in the XZ plane)
     const perp = this.grabFaceNormal.z * bodyPos.x - this.grabFaceNormal.x * bodyPos.z;
     this.grabAnchorPerp = perp;
+    return bestIdx < 2 ? he.x : he.z;
   }
 
-  endGrab(cameraForward: THREE.Vector3, eventBus: EventBus): void {
+  endGrab(eventBus: EventBus): void {
     if (!this.grabbedBody) return;
-    const body = this.grabbedBody;
-    const collider = body.collider(0);
-    if (collider) {
-      if (this.grabbedCollisionGroups != null) collider.setCollisionGroups(this.grabbedCollisionGroups);
-      if (this.grabbedActiveCollisionTypes != null) collider.setActiveCollisionTypes(this.grabbedActiveCollisionTypes);
-    }
-    const bodyType = this.grabbedBodyType ?? RAPIER.RigidBodyType.Dynamic;
-    body.setBodyType(bodyType, true);
-    body.setGravityScale(this.grabbedGravityScale ?? 1, true);
-    if (bodyType === RAPIER.RigidBodyType.Dynamic) {
-      const forward = cameraForward.clone().setY(0).normalize();
-      body.applyImpulse(_setRV(_rv3A, forward.x * 0.25, 0, forward.z * 0.25), true);
-    }
-    this.grabbedBody = null;
-    this.grabbedBodyType = null;
-    this.grabbedGravityScale = null;
-    this.grabbedActiveCollisionTypes = null;
-    this.grabbedCollisionGroups = null;
-    this.grabFaceNormal = null;
-    this.grabWeightMult = 1.0;
+    this.releaseGrabBody();
     eventBus.emit("interaction:grabEnd", undefined);
   }
 
-  updateGrab(playerPosition: THREE.Vector3, cameraForward: THREE.Vector3): void {
-    if (!this.grabbedBody) return;
-
-    if (this.grabFaceNormal) {
-      // Axis-locked grab: constrain box to move only along the face normal axis.
-      // Project player position onto the grab axis to get the push/pull component.
-      const n = this.grabFaceNormal;
-      const axisPos = n.x * playerPosition.x + n.z * playerPosition.z - this.grabDistance;
-      // Reconstruct position: axis component from player, perpendicular from anchor
-      // Given n = (nx, 0, nz), perp = (nz, 0, -nx)
-      // pos = axisPos * n + anchorPerp * perp
-      _grabTarget.set(
-        axisPos * n.x + this.grabAnchorPerp * n.z,
-        this.grabOriginalY,
-        axisPos * n.z - this.grabAnchorPerp * n.x,
-      );
-    } else {
-      // Fallback: camera-forward positioning (original behavior)
-      _grabForward.copy(cameraForward).setY(0);
-      if (_grabForward.lengthSq() < 0.0001) {
-        _grabForward.set(0, 0, -1);
-      } else {
-        _grabForward.normalize();
-      }
-      _grabTarget
-        .set(playerPosition.x, this.grabOriginalY, playerPosition.z)
-        .addScaledVector(_grabForward, this.grabDistance);
+  /**
+   * Drive the grabbed box for one fixed step. Its horizontal velocity chases the rest spot
+   * on the grab axis (and back onto the axis sideways); vertical velocity is left to gravity.
+   */
+  updateGrab(playerPosition: THREE.Vector3, playerVelocity: THREE.Vector3, dt: number): GrabStepResult {
+    const body = this.grabbedBody;
+    if (!body) return { gap: 0, release: false };
+    const n = this.grabFaceNormal;
+    const pos = body.translation();
+    const vel = body.linvel();
+    if (!n) {
+      // Not a cuboid: hold it in place in front of the player without an axis lock.
+      body.setLinvel(_setRV(_rv3A, 0, vel.y, 0), true);
+      return { gap: 0, release: pos.y < this.grabOriginalY - GRAB_DROP_RELEASE };
     }
 
-    this.grabbedBody.setNextKinematicTranslation(_setRV(_rv3A, _grabTarget.x, _grabTarget.y, _grabTarget.z));
+    const playerAxis = n.x * playerPosition.x + n.z * playerPosition.z;
+    const boxAxis = n.x * pos.x + n.z * pos.z;
+    const gap = playerAxis - boxAxis - this.grabDistance;
+    this.grabGap = gap;
+
+    const reach = Math.max(dt, 1e-3);
+    // Feed the player's own axial speed forward so the box keeps pace without lagging,
+    // and let the gain close whatever gap remains.
+    const playerAxialSpeed = n.x * playerVelocity.x + n.z * playerVelocity.z;
+    const axial = THREE.MathUtils.clamp(playerAxialSpeed + gap * GRAB_FOLLOW_GAIN, -GRAB_MAX_SPEED, GRAB_MAX_SPEED);
+    // perp axis (nz, 0, -nx): pull the box back onto the line it was grabbed on.
+    const perpError = this.grabAnchorPerp - (n.z * pos.x - n.x * pos.z);
+    const lateral = THREE.MathUtils.clamp(perpError / reach, -GRAB_MAX_SPEED, GRAB_MAX_SPEED) * 0.5;
+    body.setLinvel(_setRV(_rv3A, n.x * axial + n.z * lateral, vel.y, n.z * axial - n.x * lateral), true);
+
+    const dropped = pos.y < this.grabOriginalY - GRAB_DROP_RELEASE;
+    return { gap, release: dropped || Math.abs(gap) > GRAB_SEPARATION_RELEASE };
+  }
+
+  private releaseGrabBody(): void {
+    const body = this.grabbedBody;
+    if (!body) return;
+    body.lockRotations(false, true);
+    this.grabbedBody = null;
+    this.grabFaceNormal = null;
+    this.grabWeightMult = 1.0;
+    this.grabGap = 0;
   }
 
   // ── Carry ───────────────────────────────────────────────────────────
@@ -337,24 +349,7 @@ export class GrabCarryController {
 
   /** Force-release any grab or carry state (used on respawn). */
   forceRelease(): void {
-    if (this.grabbedBody) {
-      const body = this.grabbedBody;
-      const collider = body.collider(0);
-      if (collider) {
-        if (this.grabbedCollisionGroups != null) collider.setCollisionGroups(this.grabbedCollisionGroups);
-        if (this.grabbedActiveCollisionTypes != null)
-          collider.setActiveCollisionTypes(this.grabbedActiveCollisionTypes);
-      }
-      body.setBodyType(this.grabbedBodyType ?? RAPIER.RigidBodyType.Dynamic, true);
-      body.setGravityScale(this.grabbedGravityScale ?? 1, true);
-      this.grabbedBody = null;
-      this.grabbedBodyType = null;
-      this.grabbedGravityScale = null;
-      this.grabbedCollisionGroups = null;
-      this.grabbedActiveCollisionTypes = null;
-      this.grabFaceNormal = null;
-      this.grabWeightMult = 1.0;
-    }
+    this.releaseGrabBody();
     if (this.carriedObject) {
       this.releaseCarryBody();
     }

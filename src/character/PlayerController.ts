@@ -39,6 +39,7 @@ const _movingObjectVelocity = new THREE.Vector3();
 const _carryForward = new THREE.Vector3();
 const _carryRight = new THREE.Vector3();
 const _carryTargetPos = new THREE.Vector3();
+const _grabPlayerVel = new THREE.Vector3();
 const _carryHandPos = new THREE.Vector3();
 const _worldUp = new THREE.Vector3(0, 1, 0);
 const _ladderProbePoint = new THREE.Vector3();
@@ -573,7 +574,10 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
 
     // -- Grab/carry updates (mode-independent) --
     if (this.grabCarry.isGrabbing) {
-      this.grabCarry.updateGrab(_currentPos, this.getCameraForward());
+      const v = this.body.linvel();
+      const step = this.grabCarry.updateGrab(_currentPos, _grabPlayerVel.set(v.x, v.y, v.z), dt);
+      // The box dropped off a ledge or got left behind: let go (GrabState.exit ends the grab).
+      if (step.release) this.fsm.requestState(STATE.idle);
     }
     if (this.grabCarry.isCarrying) {
       if (this.hasCarrySocket) {
@@ -754,7 +758,7 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
   }
 
   startGrab(body: RAPIER.RigidBody, offset?: THREE.Vector3, grabWeight?: number): void {
-    this.grabCarry.startGrab(body, this.currPosition, offset, grabWeight);
+    this.grabCarry.startGrab(body, this.currPosition, this.config.capsuleRadius, offset, grabWeight);
     if (this.grabCarry.isGrabbing) {
       this.fsm.requestState(STATE.grab);
       this.eventBus.emit("camera:applyConfig", GRAB_CAMERA_CONFIG);
@@ -762,7 +766,7 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
   }
 
   endGrab(): void {
-    this.grabCarry.endGrab(this.getCameraForward(), this.eventBus);
+    this.grabCarry.endGrab(this.eventBus);
     this.eventBus.emit("camera:resetConfig", undefined);
   }
 
