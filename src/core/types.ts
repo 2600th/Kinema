@@ -278,6 +278,8 @@ export interface EventMap {
   "editor:toggle": undefined;
   "editor:opened": undefined;
   "editor:closed": undefined;
+  /** F1 was pressed on a built-in level: the editor only edits custom levels. */
+  "editor:unavailable": undefined;
   "editor:objectSelected": { id: string } | null;
   "editor:objectAdded": { id: string };
   "editor:objectRemoved": { id: string };

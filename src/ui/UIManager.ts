@@ -26,6 +26,7 @@ export class UIManager implements Disposable {
   private resultsTimer: ReturnType<typeof setTimeout> | null = null;
 
   private unsubscribers: (() => void)[] = [];
+  private editorOpen = false;
   private overlayEl: HTMLElement | null = null;
   private hintEl: HTMLDivElement | null = null;
   private orientationHintEl: HTMLDivElement | null = null;
@@ -177,7 +178,22 @@ export class UIManager implements Disposable {
 
     this.unsubscribers.push(
       this.eventBus.on("level:loaded", () => {
+        if (!this.editorOpen) this.hud.showGameHUD();
+      }),
+      // The level editor has its own interface; the game's steps aside while it is open.
+      this.eventBus.on("editor:opened", () => {
+        this.editorOpen = true;
+        document.body.classList.add("is-editing");
+        this.hideResults();
+        this.hud.hideGameHUD();
+      }),
+      this.eventBus.on("editor:closed", () => {
+        this.editorOpen = false;
+        document.body.classList.remove("is-editing");
         this.hud.showGameHUD();
+      }),
+      this.eventBus.on("editor:unavailable", () => {
+        this.hud.showStatus("The level editor works on your own levels: Main menu, then Create Level", 4200);
       }),
     );
 

@@ -64,7 +64,7 @@ export class HelpMenu {
       { key: "Scroll", description: "Zoom camera" },
       { key: "Escape", description: "Pause menu" },
       { key: "`", description: "Debug panel" },
-      { key: "F1", description: "Level editor" },
+      { key: "F1", description: "Level editor (in your own levels)" },
       { key: "F6", description: "Cycle graphics profile" },
     ];
 

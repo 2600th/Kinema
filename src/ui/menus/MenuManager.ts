@@ -50,6 +50,7 @@ export class MenuManager {
     private onPlayStation: (key: ShowcaseStationKey) => Promise<void>,
     private onReturnToMainMenu: () => Promise<void>,
     private onCreateLevel?: () => Promise<void>,
+    private onEditLevel?: (key: string) => Promise<void>,
   ) {
     this.overlay = document.createElement("div");
     this.overlay.className = "menu-overlay";
@@ -85,6 +86,7 @@ export class MenuManager {
     });
     this.levelSelectMenu = new LevelSelectMenu({
       onSelectLevel: (key) => void this.handleStartRun(() => this.onPlayLevel(key)),
+      onEditLevel: (key) => void this.handleOpenEditor(() => this.onEditLevel?.(key)),
       onSelectStation: (key) => void this.handleStartRun(() => this.onPlayStation(key)),
       onPlayProcedural: () => void this.handleStartRun(this.onPlay),
       onBack: () => this.pop(),
@@ -192,13 +194,16 @@ export class MenuManager {
   }
 
   private async handleCreateLevel(): Promise<void> {
-    if (this.onCreateLevel) {
-      await this.onCreateLevel();
-    }
+    await this.handleOpenEditor(() => this.onCreateLevel?.());
+  }
+
+  /** Start a level that opens in the editor: menus close first, and the cursor stays free. */
+  private async handleOpenEditor(start: () => Promise<void> | undefined): Promise<void> {
     while (this.stack.length) {
       this.pop();
     }
     this.resumeOnClose = false;
+    await start();
     if (!this.gameLoop.isRunning()) {
       this.gameLoop.start();
     }

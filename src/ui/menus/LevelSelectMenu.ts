@@ -8,6 +8,7 @@ import {
 
 interface LevelSelectOptions {
   onSelectLevel: (key: string) => void;
+  onEditLevel: (key: string) => void;
   onSelectStation: (key: ShowcaseStationKey) => void;
   onPlayProcedural: () => void;
   onBack: () => void;
@@ -151,6 +152,12 @@ export class LevelSelectMenu {
     playBtn.textContent = "Play";
     playBtn.addEventListener("click", () => this.options.onSelectLevel(meta.key));
     actions.appendChild(playBtn);
+
+    const editBtn = document.createElement("button");
+    editBtn.className = "menu-button-small";
+    editBtn.textContent = "Edit";
+    editBtn.addEventListener("click", () => this.options.onEditLevel(meta.key));
+    actions.appendChild(editBtn);
 
     const deleteBtn = document.createElement("button");
     deleteBtn.className = "menu-button-small menu-button-danger";

@@ -819,3 +819,12 @@
 .touch-ui .hud-health-chip {
   right: calc(max(env(safe-area-inset-right), clamp(12px, 2dvw, 20px)) + 62px);
 }
+
+/* The level editor brings its own interface: the game's reticle, objective and prompts step aside. */
+body.is-editing .hud-crosshair,
+body.is-editing .hud-objective-region,
+body.is-editing .hud-prompt,
+body.is-editing .kinema-ui-hint,
+body.is-editing .touch-controls-container {
+  display: none;
+}
