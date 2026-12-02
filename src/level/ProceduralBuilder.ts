@@ -607,16 +607,18 @@ export class ProceduralBuilder {
         const length = THREE.MathUtils.clamp(desiredRise / Math.max(0.001, Math.sin(angle)), 3.6, 11.5);
 
         const slope = new THREE.Mesh(new THREE.BoxGeometry(width, thickness, length), slopeMat);
-        slope.rotation.x = -angle;
+        // Positive X rotation drops the +Z end: the low end faces the player walking in from +Z
+        // and the ramp climbs away toward -Z (the coin trail in CoinLayout follows that rise).
+        slope.rotation.x = angle;
 
-        // Place so the low end touches the bay surface and stays inside the pedestal footprint.
+        // Place the low end's top edge flush with the bay surface, inside the pedestal footprint.
         const cos = Math.cos(angle);
         const sin = Math.sin(angle);
-        const centerY = bayTopY + thickness * 0.5 * cos + length * 0.5 * sin;
+        const centerY = bayTopY - thickness * 0.5 * cos + length * 0.5 * sin;
 
         const bayHalfZ = bayLength * 0.5;
         const lowEndZ = zSlopes + (bayHalfZ - 1.2);
-        const lowEndLocalZ = length * 0.5 * cos - thickness * 0.5 * sin;
+        const lowEndLocalZ = length * 0.5 * cos + thickness * 0.5 * sin;
         const centerZ = lowEndZ - lowEndLocalZ;
 
         const laneX = [-10, 0, 10][i] ?? 0;
