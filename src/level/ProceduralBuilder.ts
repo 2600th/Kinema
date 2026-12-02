@@ -45,6 +45,7 @@ import {
 import { createToyboxClouds } from "@level/style/ToyboxClouds";
 import { createToyboxIslands } from "@level/style/ToyboxIslands";
 import { applyBoxProjectedUVs, createToyMaterial, TOY_PALETTE } from "@level/style/toyStyle";
+import { createTrampolineModel, TRAMPOLINE_HEIGHT } from "@level/style/trampolineModel";
 import { NavDebugOverlay } from "@navigation/NavDebugOverlay";
 import { NavMeshManager } from "@navigation/NavMeshManager";
 import { ColliderFactory } from "@physics/ColliderFactory";
@@ -2383,35 +2384,11 @@ export class ProceduralBuilder {
 
   /** Toy trampoline: legs, a chunky rim and a dark mat. Bounces the hero via BouncePadSystem. */
   private createTrampoline(base: THREE.Vector3): void {
-    const group = new THREE.Group();
-    group.name = "Trampoline";
+    const group = createTrampolineModel();
     group.position.copy(base);
-    const height = 0.42;
-    const legMat = createToyMaterial(TOY_PALETTE.white, { roughness: 0.4 });
-    const rimMat = createToyMaterial(TOY_PALETTE.coral, { roughness: 0.3 });
-    const matMat = createToyMaterial(TOY_PALETTE.charcoal, { roughness: 0.6 });
-    const legGeometry = new THREE.CylinderGeometry(0.07, 0.09, height, 10);
-    for (let i = 0; i < 4; i++) {
-      const angle = (i / 4) * Math.PI * 2 + Math.PI / 4;
-      const leg = new THREE.Mesh(legGeometry, legMat);
-      leg.position.set(Math.cos(angle) * 0.85, height / 2, Math.sin(angle) * 0.85);
-      group.add(leg);
-    }
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.13, 12, 40).rotateX(Math.PI / 2), rimMat);
-    rim.position.y = height;
-    const mat = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.05, 32), matMat);
-    mat.position.y = height;
-    group.add(rim, mat);
-    group.traverse((child) => {
-      if (child instanceof THREE.Mesh) {
-        child.castShadow = true;
-        child.receiveShadow = true;
-      }
-    });
-    group.userData.bouncePad = { strength: 13.5, radius: 0.95 };
     this.scene.add(group);
     this.meshes.push(group);
-    this.addFixedCylinder(new THREE.Vector3(base.x, base.y + height - 0.12, base.z), 1.05, 0.14);
+    this.addFixedCylinder(new THREE.Vector3(base.x, base.y + TRAMPOLINE_HEIGHT - 0.12, base.z), 1.05, 0.14);
   }
 
   private createFixedStaticBox(
