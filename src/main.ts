@@ -1,5 +1,6 @@
 import { shouldUseCompatibilityRenderer } from "@core/mobilePlatform";
 import type { InputState } from "@core/types";
+import { detectGraphicsProfile, readDeviceHints } from "@renderer/qualityTier";
 import { inject } from "@vercel/analytics";
 import * as THREE from "three";
 import "./ui/theme.css";
@@ -75,8 +76,6 @@ async function bootstrap(): Promise<void> {
     import("@level/AssetLoader"),
   ]);
 
-  const settings = UserSettingsStore.load();
-
   const renderer = new RendererManager({
     forceWebGL,
     preferCompatibilityRenderer: shouldUseCompatibilityRenderer(window.navigator) && !allowExperimentalRenderer,
@@ -84,9 +83,13 @@ async function bootstrap(): Promise<void> {
   await renderer.init();
   // Wire KTX2 support early so all AssetLoader instances detect compressed texture formats.
   AssetLoader.initRendererSupport(renderer.renderer);
+  const settings = UserSettingsStore.load({
+    graphicsProfile: detectGraphicsProfile(readDeviceHints(navigator, renderer.supportsAdvancedGpuEffects())),
+  });
   renderer.setGraphicsProfile(settings.value.graphicsProfile);
   renderer.setAntiAliasingMode(settings.value.aaMode);
   renderer.setResolutionScale(settings.value.resolutionScale);
+  renderer.setDynamicResolutionEnabled(settings.value.dynamicResolution);
   renderer.setShadowsEnabled(settings.value.shadowsEnabled);
   renderer.setShadowQualityTier(settings.value.shadowQuality);
   renderer.setEnvironmentRotationDegrees(settings.value.envRotationDegrees);
@@ -371,6 +374,10 @@ async function bootstrap(): Promise<void> {
       },
       get renderer() {
         return renderer.renderer;
+      },
+      /** Dynamic resolution multiplier currently applied (1 = full). */
+      get dynamicResolutionScale() {
+        return renderer.getDynamicResolutionScale();
       },
       get player() {
         const pos = playerController.position;

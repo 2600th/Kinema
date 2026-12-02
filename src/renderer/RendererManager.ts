@@ -8,6 +8,7 @@ import type { Disposable } from "@core/types";
 import type { GraphicsProfile, ShadowQualityTier } from "@core/UserSettings";
 import * as THREE from "three";
 import { PMREMGenerator, type RenderPipeline, WebGPURenderer } from "three/webgpu";
+import { AdaptiveResolution } from "./AdaptiveResolution";
 import { sanitizeSceneForCompatibility } from "./compatibilityMaterialSanitizer";
 import {
   buildRendererPipelineDescriptor,
@@ -100,6 +101,9 @@ export class RendererManager implements Disposable {
   private shadowQualityTier: ShadowQualityTier = "auto";
   private toneExposure = 1.0;
   private resolutionScale = 1;
+  private readonly adaptiveResolution = new AdaptiveResolution();
+  private dynamicResolutionEnabled = true;
+  private lastRenderTime = 0;
   private envRotationDegrees = 0;
   private aoOnlyView = false;
   private gtaoPass: GTAONodeLike | null = null;
@@ -270,6 +274,7 @@ export class RendererManager implements Disposable {
 
   /** Render one frame. */
   render(): void {
+    this.updateDynamicResolution();
     if (!this.isWebGPUPipeline && this.scene.children.length !== this.lastCompatibilitySceneChildCount) {
       const sanitization = sanitizeSceneForCompatibility(this.scene);
       this.lastCompatibilitySceneChildCount = this.scene.children.length;
@@ -497,6 +502,31 @@ export class RendererManager implements Disposable {
     if (nextValue === null) return;
     this.resolutionScale = nextValue;
     this.applyQualitySettings();
+  }
+
+  /** Let the renderer lower and restore its render scale to hold 60 fps. */
+  setDynamicResolutionEnabled(enabled: boolean): void {
+    if (this.dynamicResolutionEnabled === enabled) return;
+    this.dynamicResolutionEnabled = enabled;
+    this.adaptiveResolution.reset();
+    this.handleResize();
+  }
+
+  /** Current dynamic resolution multiplier (1 = full user resolution scale). */
+  getDynamicResolutionScale(): number {
+    return this.dynamicResolutionEnabled ? this.adaptiveResolution.scale : 1;
+  }
+
+  private updateDynamicResolution(): void {
+    const now = performance.now();
+    const frameMs = this.lastRenderTime > 0 ? now - this.lastRenderTime : 0;
+    this.lastRenderTime = now;
+    if (!this.dynamicResolutionEnabled || document.hidden) return;
+    if (this.adaptiveResolution.update(frameMs) !== null) this.handleResize();
+  }
+
+  private computePixelRatio(maxPixelRatio: number): number {
+    return Math.min(window.devicePixelRatio, maxPixelRatio) * this.resolutionScale * this.getDynamicResolutionScale();
   }
 
   setBackgroundIntensity(value: number): void {
@@ -728,7 +758,7 @@ export class RendererManager implements Disposable {
     });
 
     // 2. Cap pixel ratio by profile to avoid runaway GPU cost
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, descriptor.maxPixelRatio) * this.resolutionScale);
+    this.renderer.setPixelRatio(this.computePixelRatio(descriptor.maxPixelRatio));
     this.renderer.shadowMap.enabled = this.shadowsEnabled;
 
     // 3. Rebuild the TSL node graph only when structural settings changed
@@ -789,8 +819,7 @@ export class RendererManager implements Disposable {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     // Recalculate pixel ratio with profile-based cap (must be BEFORE setSize)
-    const maxPR = this.getProfileMaxPixelRatio(this.graphicsProfile);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxPR) * this.resolutionScale);
+    this.renderer.setPixelRatio(this.computePixelRatio(this.getProfileMaxPixelRatio(this.graphicsProfile)));
     this.renderer.setSize(w, h);
     syncCasTexelSize(this.renderer, this.postFXUniforms);
   }

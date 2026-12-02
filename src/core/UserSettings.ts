@@ -11,6 +11,8 @@ export interface UserSettings {
   graphicsProfile: GraphicsProfile;
   aaMode: AntiAliasingMode;
   resolutionScale: number;
+  /** Lower the render scale automatically when frames run long. */
+  dynamicResolution: boolean;
   shadowsEnabled: boolean;
   shadowQuality: ShadowQualityTier;
   envRotationDegrees: number;
@@ -51,6 +53,7 @@ export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = Object.freeze({
   graphicsProfile: "balanced",
   aaMode: "fxaa",
   resolutionScale: 1,
+  dynamicResolution: true,
   shadowsEnabled: true,
   shadowQuality: "auto",
   envRotationDegrees: 0,
@@ -123,6 +126,8 @@ function parseSettings(raw: unknown): UserSettings {
       MIN_RESOLUTION_SCALE,
       MAX_RESOLUTION_SCALE,
     ),
+    dynamicResolution:
+      typeof value.dynamicResolution === "boolean" ? value.dynamicResolution : DEFAULT_USER_SETTINGS.dynamicResolution,
     shadowsEnabled:
       typeof value.shadowsEnabled === "boolean" ? value.shadowsEnabled : DEFAULT_USER_SETTINGS.shadowsEnabled,
     shadowQuality: (() => {
@@ -188,20 +193,21 @@ function getStorage(): Storage | null {
 export class UserSettingsStore {
   private constructor(private state: UserSettings) {}
 
-  static load(): UserSettingsStore {
+  /**
+   * Load saved settings. `firstRunDefaults` (e.g. a detected graphics profile) apply only when
+   * nothing has been saved yet, so a player's own choices always win.
+   */
+  static load(firstRunDefaults: Partial<UserSettings> = {}): UserSettingsStore {
+    const fresh = () => new UserSettingsStore(parseSettings({ ...DEFAULT_USER_SETTINGS, ...firstRunDefaults }));
     const storage = getStorage();
-    if (!storage) {
-      return new UserSettingsStore({ ...DEFAULT_USER_SETTINGS });
-    }
+    if (!storage) return fresh();
 
     try {
       const saved = storage.getItem(STORAGE_KEY);
-      if (!saved) {
-        return new UserSettingsStore({ ...DEFAULT_USER_SETTINGS });
-      }
+      if (!saved) return fresh();
       return new UserSettingsStore(parseSettings(JSON.parse(saved)));
     } catch {
-      return new UserSettingsStore({ ...DEFAULT_USER_SETTINGS });
+      return fresh();
     }
   }
 

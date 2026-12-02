@@ -169,6 +169,13 @@ export class SettingsMenu {
       }),
     );
 
+    this.graphicsSection.appendChild(
+      this.createToggle("Dynamic resolution", settings.value.dynamicResolution, (value) => {
+        settings.update({ dynamicResolution: value });
+        renderer.setDynamicResolutionEnabled(value);
+      }),
+    );
+
     // --- Lighting & Shadows ---
     this.graphicsSection.appendChild(this.createSectionHeader("Lighting & Shadows"));
 
