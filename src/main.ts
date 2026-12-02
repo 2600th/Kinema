@@ -402,11 +402,12 @@ async function bootstrap(): Promise<void> {
           verticalVelocity: playerController.verticalVelocity,
         };
       },
-      simulateJump() {
-        // Set testInputOverride on Game so beginFrame() uses it for several
-        // frames instead of polling InputManager (which requires pointer lock).
-        // At ~4 FPS (SwiftShader), we need several frames to ensure the input
-        // is seen by at least one fixedUpdate physics tick.
+      /**
+       * Press jump like a player would: the edge (jumpPressed) on the first frame only, with
+       * the button held for `holdFrames` render frames. Bypasses InputManager, which needs
+       * pointer lock. beginFrame() latches the edge until a fixedUpdate tick consumes it.
+       */
+      simulateJump(holdFrames = 10) {
         const jumpInput = {
           forward: false,
           backward: false,
@@ -431,7 +432,10 @@ async function bootstrap(): Promise<void> {
           mouseWheelDelta: 0,
         };
         game.testInputOverride = jumpInput;
-        game.testInputFrames = 10; // Active for 10 render frames
+        game.testInputFrames = holdFrames;
+        requestAnimationFrame(() => {
+          if (game.testInputOverride === jumpInput) game.testInputOverride = { ...jumpInput, jumpPressed: false };
+        });
       },
       /** Set camera look angles for headless screenshot capture. */
       setCameraLook(pitch: number, yaw: number) {
