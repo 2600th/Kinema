@@ -1421,20 +1421,23 @@ export class ProceduralBuilder {
         new THREE.Vector2(cloudHalf.x, cloudCenterZ + cloudHalf.y),
       ),
       seaY: -14,
-      density: (buildAll ? 1 : 0.35) * (this.supportsAdvancedGpuEffects ? 1 : 0.5),
+      density: (buildAll ? 1 : 0.6) * (this.supportsAdvancedGpuEffects ? 1 : 0.5),
     });
     this.scene.add(clouds);
     this.meshes.push(clouds);
 
-    // Floating islands on the horizon give the sky a sense of place and scale.
-    if (buildAll) {
+    // Floating islands on the horizon give the sky a sense of place and scale; a single
+    // station gets a lighter ring so its demo still sits in the same world, not a void.
+    {
+      // Islands ring a wider box around one station so they stay distant backdrop.
+      const islandHalf = buildAll ? cloudHalf : new THREE.Vector2(70, 70);
       const islands = createToyboxIslands({
         bounds: new THREE.Box2(
-          new THREE.Vector2(-cloudHalf.x, cloudCenterZ - cloudHalf.y),
-          new THREE.Vector2(cloudHalf.x, cloudCenterZ + cloudHalf.y),
+          new THREE.Vector2(-islandHalf.x, cloudCenterZ - islandHalf.y),
+          new THREE.Vector2(islandHalf.x, cloudCenterZ + islandHalf.y),
         ),
         seaY: -14,
-        density: this.supportsAdvancedGpuEffects ? 1 : 0.6,
+        density: (buildAll ? 1 : 0.7) * (this.supportsAdvancedGpuEffects ? 1 : 0.6),
       });
       this.scene.add(islands);
       this.meshes.push(islands);
