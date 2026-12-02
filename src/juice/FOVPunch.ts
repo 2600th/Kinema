@@ -1,16 +1,17 @@
+import { type SpringState, stepSpring } from "@core/spring";
+
 /**
  * FOV spring for speed/impact feedback.
- * Uses a critically-damped spring to smoothly return the punch offset to zero.
+ * Uses a damped spring to smoothly return the punch offset to zero.
  */
 export class FOVPunch {
-  private currentPunch = 0;
-  private velocity = 0;
+  private spring: SpringState = { value: 0, velocity: 0 };
   private stiffness = 150;
   private damping = 12;
 
   /** Add an impulse in degrees. Typical values: 3–8. */
   punch(amount: number): void {
-    this.velocity += amount * 30; // scale impulse into velocity space
+    this.spring.velocity += amount * 30; // scale impulse into velocity space
   }
 
   /**
@@ -18,23 +19,21 @@ export class FOVPunch {
    * Returns the current FOV offset in degrees (add to base FOV).
    */
   update(dt: number): number {
-    // Critically-damped spring: F = -stiffness * x - damping * v
-    const force = -this.stiffness * this.currentPunch - this.damping * this.velocity;
-    this.velocity += force * dt;
-    this.currentPunch += this.velocity * dt;
+    // Sub-stepped, so a long frame (hitch, throttled window) cannot make the spring run away.
+    stepSpring(this.spring, this.stiffness, this.damping, dt);
 
     // Snap to zero when settled
-    if (Math.abs(this.currentPunch) < 0.001 && Math.abs(this.velocity) < 0.01) {
-      this.currentPunch = 0;
-      this.velocity = 0;
+    if (Math.abs(this.spring.value) < 0.001 && Math.abs(this.spring.velocity) < 0.01) {
+      this.spring.value = 0;
+      this.spring.velocity = 0;
     }
 
-    return this.currentPunch;
+    return this.spring.value;
   }
 
   /** Immediately reset to zero with no spring animation. */
   reset(): void {
-    this.currentPunch = 0;
-    this.velocity = 0;
+    this.spring.value = 0;
+    this.spring.velocity = 0;
   }
 }
