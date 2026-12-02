@@ -18,7 +18,9 @@ const _rv3A = new RAPIER.Vector3(0, 0, 0);
 const _rv3B = new RAPIER.Vector3(0, 0, 0);
 
 // Shape cast sphere for ground detection (slightly smaller than capsule to avoid wall hits)
-const _groundSphere = new RAPIER.Ball(0.25);
+/** Radius of the sphere cast down from the capsule's lower end to find the ground. */
+export const GROUND_PROBE_RADIUS = 0.25;
+const _groundSphere = new RAPIER.Ball(GROUND_PROBE_RADIUS);
 
 /** Longest time after a jump during which a still-rising body is kept ungrounded. */
 const JUMP_ASCENT_SUPPRESS_SECONDS = 0.6;

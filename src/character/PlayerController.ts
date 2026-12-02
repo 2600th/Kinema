@@ -23,10 +23,10 @@ import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import * as THREE from "three";
 import type { AnimationController } from "./animation/AnimationController";
 import { createAnimatedCharacter } from "./animation/CharacterFactory";
-import type { CharacterModel } from "./animation/CharacterModel";
+import { type CharacterModel, FEET_OFFSET_Y } from "./animation/CharacterModel";
 import { PLAYER_PROFILE } from "./animation/profiles";
 import { CharacterFSM } from "./CharacterFSM";
-import { CharacterMotor, type GroundInfo } from "./CharacterMotor";
+import { CharacterMotor, GROUND_PROBE_RADIUS, type GroundInfo } from "./CharacterMotor";
 import { type CarryableObject, GrabCarryController } from "./GrabCarryController";
 import { AirMode } from "./modes/AirMode";
 import type { CharacterMode, PlayerContext } from "./modes/CharacterMode";
@@ -126,6 +126,8 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
   private crouchReleaseGraceSeconds = 0.18;
   private crouchReleaseGraceRemaining = 0;
   private crouchVisual = 0;
+  /** Smoothed ground-probe distance, so the model's soles follow the ground the probe found. */
+  private groundProbeDistance = 0;
   private respawnPoint: SpawnPointData | null = null;
   private cachedHorizontalSpeed = 0;
   private interactSuppressFrames = 0;
@@ -274,6 +276,22 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     const pos = this.body.translation();
     this.currPosition.set(pos.x, pos.y, pos.z);
     this.prevPosition.copy(this.currPosition);
+  }
+
+  /**
+   * How far to raise the model so its soles meet the ground. The capsule settles at different
+   * heights standing and crouched, and its centre jumps when the collider is resized, so the
+   * offset comes from the ground probe itself: the resize term applies at once (it cancels the
+   * jump exactly) and the probe distance is smoothed so steps do not pop the model.
+   */
+  private updateGroundContactLift(dt: number): number {
+    const hit = this.groundInfo.floatingRayHit;
+    if (this.isGrounded && hit) {
+      const distance = Math.min(Math.max(hit.time_of_impact, 0), 0.4);
+      this.groundProbeDistance += (distance - this.groundProbeDistance) * (1 - Math.exp(-20 * dt));
+    }
+    const restGap = -FEET_OFFSET_Y - this.standingCapsuleHalfHeight - GROUND_PROBE_RADIUS;
+    return this.standingCapsuleHalfHeight - this.currentCapsuleHalfHeight + restGap - this.groundProbeDistance;
   }
 
   private async initCharacter(): Promise<void> {
@@ -704,8 +722,7 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     // so keep the hero mesh at unit scale and reserve crouchVisual for camera
     // offset smoothing (and any future fallback-only visuals).
     this.mesh.scale.set(1, 1, 1);
-    const crouchVisualLift = (this.standingCapsuleHalfHeight - this.currentCapsuleHalfHeight) * this.crouchVisual;
-    this.characterModel?.setVisualLift(crouchVisualLift);
+    this.characterModel?.setVisualLift(this.updateGroundContactLift(_dt));
     // Squash & stretch: impulses come from jump/land events; a fast fall also stretches a little.
     const fallSpeed = this.isGrounded ? 0 : -this.verticalVelocity;
     this.squashStretch.setTarget(Math.min(0.07, Math.max(0, (fallSpeed - 3) * 0.012)));

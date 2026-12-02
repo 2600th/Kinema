@@ -9,7 +9,7 @@ import { applyRobotSkin } from "./robotSkin";
  * Model feet height relative to the body centre. The floating spring holds the body centre at
  * floatingDistance (capsuleRadius + floatHeight = 0.6) above the ground.
  */
-const FEET_OFFSET_Y = -0.6;
+export const FEET_OFFSET_Y = -0.6;
 
 export class CharacterModel implements Disposable {
   readonly root: THREE.Object3D;
