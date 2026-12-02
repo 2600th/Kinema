@@ -1,13 +1,14 @@
 import type { PlayerController } from "@character/PlayerController";
 import { COLLISION_GROUP_PLAYER, DEFAULT_CAMERA_CONFIG } from "@core/constants";
 import type { EventBus } from "@core/EventBus";
-import type { CameraConfig, Disposable, InputState, Updatable } from "@core/types";
+import { type CameraConfig, type Disposable, type InputState, STATE, type StateId, type Updatable } from "@core/types";
 import RAPIER from "@dimforge/rapier3d-compat";
 import type { FOVPunch } from "@juice/FOVPunch";
 import { ScreenShake } from "@juice/ScreenShake";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import type { VehicleHandlingFeelState } from "@vehicle/VehicleController";
 import * as THREE from "three";
+import { autoRecenterYawStep, VerticalFraming } from "./platformerFraming";
 
 // Pre-allocated temp objects
 const _pivotPos = new THREE.Vector3();
@@ -18,6 +19,9 @@ const _velDir = new THREE.Vector3();
 const _camRight = new THREE.Vector3();
 const _worldUp = new THREE.Vector3(0, 1, 0);
 const _zeroVec = new THREE.Vector3();
+const AIRBORNE_STATES: ReadonlySet<StateId> = new Set([STATE.jump, STATE.air, STATE.airJump]);
+/** Look deltas (mouse pixels or scaled stick units) below this count as no input for auto-recenter. */
+const LOOK_INPUT_EPSILON = 0.5;
 
 /**
  * Orbit-follow camera with spring arm collision.
@@ -49,6 +53,8 @@ export class OrbitFollowCamera implements Updatable, Disposable {
   private landingDipVelocity = 0;
   private lookAheadOffset = new THREE.Vector3();
   private lateralDriftCurrent = 0;
+  private verticalFraming = new VerticalFraming();
+  private lookIdleTime = 0;
   private screenShake = new ScreenShake();
   private fovPunch: FOVPunch | null = null;
   private unsubs: (() => void)[] = [];
@@ -98,6 +104,7 @@ export class OrbitFollowCamera implements Updatable, Disposable {
 
   /** Process mouse deltas (called externally with raw input). */
   handleMouseInput(deltaX: number, deltaY: number): void {
+    if (Math.abs(deltaX) + Math.abs(deltaY) > LOOK_INPUT_EPSILON) this.lookIdleTime = 0;
     this.targetYaw -= deltaX * this.mouseSensitivity;
     // Pitch handling with clamp from camera config
     const signedDeltaY = this.invertY ? -deltaY : deltaY;
@@ -142,6 +149,7 @@ export class OrbitFollowCamera implements Updatable, Disposable {
     options?: { body?: RAPIER.RigidBody; heightOffset?: number; inputProvider?: () => InputState | null },
   ): void {
     this.target = object;
+    this.verticalFraming.reset();
     this.targetBody = options?.body ?? null;
     this.targetHeightOverride = options?.heightOffset ?? null;
     this.inputProvider = options?.inputProvider ?? null;
@@ -161,6 +169,8 @@ export class OrbitFollowCamera implements Updatable, Disposable {
     this.lateralDriftCurrent = 0;
     this.landingDip = 0;
     this.landingDipVelocity = 0;
+    this.verticalFraming.reset(targetPos.y);
+    this.lookIdleTime = 0;
 
     // Place camera at the exact snap position immediately
     this.yaw = this.targetYaw;
@@ -184,6 +194,7 @@ export class OrbitFollowCamera implements Updatable, Disposable {
     this.targetBody = null;
     this.targetHeightOverride = null;
     this.inputProvider = null;
+    this.verticalFraming.reset();
     // Reset vehicle camera effects
     this.chaseModeEnabled = false;
     this.speedFovOffset = 0;
@@ -284,6 +295,10 @@ export class OrbitFollowCamera implements Updatable, Disposable {
     const targetPos = this.target ? this.target.position : this.player.renderPosition;
     const crouchCameraOffset = this.target ? 0 : this.player.getCameraHeightOffset();
     let heightOffset = this.targetHeightOverride ?? this.config.heightOffset;
+    // Platformer framing: hold the last ground height through ordinary jumps.
+    const airborne = !this.target && AIRBORNE_STATES.has(this.player.fsm.current);
+    const framedY = this.target ? targetPos.y : this.verticalFraming.update(targetPos.y, airborne, dt);
+    let ceilingCapY = Number.POSITIVE_INFINITY;
 
     // Ceiling probe: check if there's geometry above the ideal pivot.
     // If so, lower the pivot to stay below it (prevents camera fighting ceiling).
@@ -309,11 +324,13 @@ export class OrbitFollowCamera implements Updatable, Disposable {
           // Reduce height offset so pivot stays below ceiling
           heightOffset = maxPivotY - targetPos.y + crouchCameraOffset;
           heightOffset = Math.max(0.3, heightOffset); // never go below player center
+          ceilingCapY = targetPos.y + heightOffset - crouchCameraOffset;
         }
       }
     }
 
-    _pivotPos.set(targetPos.x, targetPos.y + heightOffset - crouchCameraOffset, targetPos.z);
+    const pivotY = Math.min(framedY + heightOffset - crouchCameraOffset, ceilingCapY);
+    _pivotPos.set(targetPos.x, pivotY, targetPos.z);
     // Landing dip: critically-damped spring drives pivot back to neutral.
     const landingK = 150;
     const landingC = 22;
@@ -326,6 +343,13 @@ export class OrbitFollowCamera implements Updatable, Disposable {
     const lv = body.linvel();
     const planarSpeed = Math.hypot(lv.x, lv.z);
     const speedNorm = Math.min(planarSpeed / 14, 1);
+
+    // Auto-recenter: drift behind the direction of travel once the player stops steering.
+    this.lookIdleTime += dt;
+    if (this.config.autoRecenter && !this.target && !this.player.isRopeAttached) {
+      const behindYaw = Math.atan2(-lv.x, -lv.z);
+      this.targetYaw += autoRecenterYawStep(this.targetYaw, behindYaw, planarSpeed, this.lookIdleTime, dt);
+    }
 
     // Look-ahead: offset pivot along velocity direction
     if (planarSpeed > 0.5) {

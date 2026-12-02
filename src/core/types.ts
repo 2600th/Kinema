@@ -162,6 +162,8 @@ export interface CameraConfig {
   lookAhead: number;
   speedFovBoost: number;
   lateralDriftScale: number;
+  /** Drift the camera back behind the direction of travel after look input stops. */
+  autoRecenter: boolean;
 }
 
 /** Spawn point data extracted from level */

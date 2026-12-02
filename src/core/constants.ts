@@ -101,6 +101,7 @@ export const DEFAULT_CAMERA_CONFIG: CameraConfig = {
   lookAhead: 1.9,
   speedFovBoost: 6,
   lateralDriftScale: 0.22,
+  autoRecenter: true,
 };
 
 /** Camera overrides for box grab — calmer framing, reduced drift. */
@@ -108,6 +109,7 @@ export const GRAB_CAMERA_CONFIG: Partial<CameraConfig> = {
   distance: 6.5,
   lookAhead: 0.6,
   lateralDriftScale: 0.06,
+  autoRecenter: false,
   positionDamping: 18,
   rotationDamping: 8,
 };
