@@ -48,6 +48,8 @@ export class VirtualJoystick implements Disposable {
     this.size = options.size ?? DEFAULT_SIZE;
     this.radius = this.size / 2;
     this.thumbRadius = this.radius * 0.35;
+    // Rest the stick in the centre; leaving these at 0 drew the base as a corner quarter-circle.
+    this.originX = this.originY = this.thumbX = this.thumbY = this.radius;
     this.deadzone = options.deadzone ?? DEFAULT_DEADZONE;
     this.fixed = options.fixed ?? false;
 
@@ -226,35 +228,29 @@ export class VirtualJoystick implements Disposable {
 
     ctx.clearRect(0, 0, this.size, this.size);
 
-    // Outer ring
+    // Base: frosted white disc with a bright rim (matches the toy-box UI pills).
     ctx.beginPath();
-    ctx.arc(this.originX, this.originY, r - 2, 0, Math.PI * 2);
-    ctx.strokeStyle = this.active ? "rgba(123, 47, 255, 0.5)" : "rgba(123, 47, 255, 0.27)";
-    ctx.lineWidth = 2;
-    if (this.active) {
-      ctx.shadowBlur = 12;
-      ctx.shadowColor = "rgba(123, 47, 255, 0.53)";
-    }
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.shadowColor = "transparent";
-
-    // Base fill
-    ctx.beginPath();
-    ctx.arc(this.originX, this.originY, r - 4, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(26, 16, 64, 0.53)";
+    ctx.arc(this.originX, this.originY, r - 3, 0, Math.PI * 2);
+    ctx.fillStyle = this.active ? "rgba(255, 255, 255, 0.42)" : "rgba(255, 255, 255, 0.28)";
     ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.stroke();
 
-    // Thumb — radial gradient: pink center → purple edge
+    // Thumb: solid white knob with a coral ring and a small ledge shadow.
     const thumbX = this.thumbX;
     const thumbY = this.thumbY;
     const thumbR = this.thumbRadius;
-    const grad = ctx.createRadialGradient(thumbX, thumbY, 0, thumbX, thumbY, thumbR);
-    grad.addColorStop(0, "#ff6b9d");
-    grad.addColorStop(1, "#7b2fff");
+    ctx.beginPath();
+    ctx.arc(thumbX, thumbY + 3, thumbR, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(28, 39, 72, 0.22)";
+    ctx.fill();
     ctx.beginPath();
     ctx.arc(thumbX, thumbY, thumbR, 0, Math.PI * 2);
-    ctx.fillStyle = grad;
+    ctx.fillStyle = "#ffffff";
     ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = this.active ? "#ff5a5f" : "rgba(255, 90, 95, 0.75)";
+    ctx.stroke();
   }
 }

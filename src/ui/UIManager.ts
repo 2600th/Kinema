@@ -183,7 +183,8 @@ export class UIManager implements Disposable {
 
     this.hintEl = document.createElement("div");
     const hint = this.hintEl;
-    hint.textContent = "Click to start";
+    const touchFirst = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+    hint.textContent = touchFirst ? "Tap to start" : "Click to start";
     hint.className = "kinema-ui-hint";
 
     document.body.appendChild(hint);
