@@ -207,11 +207,13 @@ export class ProceduralBuilder {
     // Station filter: when set, only build the target station + a minimal floor.
     const buildAll = this.stationFilterKey === null;
     const isTarget = (key: ShowcaseStationKey): boolean => buildAll || this.stationFilterKey === key;
+    // The vehicles station gets a wide kerbed arena: a car at full speed crosses 30 m in a second.
+    const vehicleArena = this.stationFilterKey === "vehicles";
+    const stationFloorSize = vehicleArena ? new THREE.Vector3(84, 1, 72) : new THREE.Vector3(60, 1, 30);
 
     if (!buildAll) {
       // Minimal floor so the player doesn't fall through
       const stationZ = getShowcaseStationZ(this.stationFilterKey!);
-      const stationFloorSize = new THREE.Vector3(60, 1, 30);
       const stationFloor = new THREE.Mesh(
         applyBoxProjectedUVs(new THREE.BoxGeometry(stationFloorSize.x, stationFloorSize.y, stationFloorSize.z), 2),
         floorMat,
@@ -222,6 +224,9 @@ export class ProceduralBuilder {
       this.scene.add(stationFloor);
       this.meshes.push(stationFloor);
       this.colliders.push(this.colliderFactory.createFixedCuboid(stationFloor.position, stationFloorSize, 0.7));
+      if (vehicleArena) {
+        this.createArenaKerb(new THREE.Vector3(0, -1, stationZ), stationFloorSize.x / 2, stationFloorSize.z / 2);
+      }
     }
 
     // Broad floor
@@ -1424,7 +1429,9 @@ export class ProceduralBuilder {
 
     // Cotton-ball cloud sea + sky puffs so the walkway reads as a floating toy island.
     const cloudCenterZ = buildAll ? showcaseCenterZ : getShowcaseStationZ(this.stationFilterKey!);
-    const cloudHalf = buildAll ? new THREE.Vector2(hallWidth / 2, hallLength / 2) : new THREE.Vector2(30, 15);
+    const cloudHalf = buildAll
+      ? new THREE.Vector2(hallWidth / 2, hallLength / 2)
+      : new THREE.Vector2(stationFloorSize.x / 2, stationFloorSize.z / 2);
     const clouds = createToyboxClouds({
       bounds: new THREE.Box2(
         new THREE.Vector2(-cloudHalf.x, cloudCenterZ - cloudHalf.y),
@@ -1678,6 +1685,81 @@ export class ProceduralBuilder {
         roundness: 0.08,
       },
     );
+  }
+
+  /**
+   * Race-track kerb around a rectangular floor (top centre `floorTop`): coral and white
+   * rounded blocks on top of four fixed walls, so cars bump back instead of driving off.
+   */
+  private createArenaKerb(floorTop: THREE.Vector3, halfX: number, halfZ: number): void {
+    const height = 0.6;
+    const depth = 0.9;
+    const block = 2;
+    const inset = depth / 2;
+    const sides = [
+      { along: "x", length: halfX * 2, x: 0, z: floorTop.z - halfZ + inset },
+      { along: "x", length: halfX * 2, x: 0, z: floorTop.z + halfZ - inset },
+      { along: "z", length: halfZ * 2 - depth * 2, x: -halfX + inset, z: floorTop.z },
+      { along: "z", length: halfZ * 2 - depth * 2, x: halfX - inset, z: floorTop.z },
+    ] as const;
+
+    const placements: { position: THREE.Vector3; alongZ: boolean }[][] = [[], []];
+    for (const side of sides) {
+      const size =
+        side.along === "x"
+          ? new THREE.Vector3(side.length, height, depth)
+          : new THREE.Vector3(depth, height, side.length);
+      const center = new THREE.Vector3(side.x, floorTop.y + height / 2, side.z);
+      const body = this.physicsWorld.world.createRigidBody(
+        RAPIER.RigidBodyDesc.fixed().setTranslation(center.x, center.y, center.z),
+      );
+      body.userData = { kind: "showcase-static" };
+      this.colliders.push(
+        this.physicsWorld.world.createCollider(
+          RAPIER.ColliderDesc.cuboid(size.x / 2, size.y / 2, size.z / 2)
+            .setFriction(0.4)
+            .setRestitution(0.3)
+            .setCollisionGroups(COLLISION_GROUP_WORLD),
+          body,
+        ),
+      );
+      this.bodies.push(body);
+
+      const count = Math.round(side.length / block);
+      const step = side.length / count;
+      for (let i = 0; i < count; i++) {
+        const offset = -side.length / 2 + step * (i + 0.5);
+        const position =
+          side.along === "x"
+            ? new THREE.Vector3(offset, center.y, center.z)
+            : new THREE.Vector3(center.x, center.y, center.z + offset);
+        placements[i % 2].push({ position, alongZ: side.along === "z" });
+      }
+    }
+
+    const geometry = new RoundedBoxGeometry(block - 0.04, height, depth, 2, 0.12);
+    const colors = [TOY_PALETTE.coral, TOY_PALETTE.white];
+    placements.forEach((positions, colorIndex) => {
+      const kerb = new THREE.InstancedMesh(
+        geometry,
+        createToyMaterial(colors[colorIndex], { roughness: 0.36 }),
+        positions.length,
+      );
+      const matrix = new THREE.Matrix4();
+      const quarterTurn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+      const identity = new THREE.Quaternion();
+      const unit = new THREE.Vector3(1, 1, 1);
+      positions.forEach(({ position, alongZ }, i) => {
+        // Blocks are modelled along X; the Z-running sides turn them a quarter.
+        matrix.compose(position, alongZ ? quarterTurn : identity, unit);
+        kerb.setMatrixAt(i, matrix);
+      });
+      kerb.name = colorIndex === 0 ? "ArenaKerbCoral" : "ArenaKerbWhite";
+      kerb.castShadow = true;
+      kerb.receiveShadow = true;
+      this.scene.add(kerb);
+      this.meshes.push(kerb);
+    });
   }
 
   private createVehicleCrashPlayground(zVehicles: number, bayTopY: number): void {
