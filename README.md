@@ -28,7 +28,7 @@ Kinema is a browser-native third-person platformer framework built with TypeScri
 | Add enemies and ambient life | Navmesh crowds with wander, flee, patrol, and chase behaviours, stomps, and contact damage |
 | Make it feel good | Hitstop, FOV punch, camera trauma, squash and stretch, particle bursts, drop shadows, and audio feedback |
 | Ship to many devices | Auto graphics profile, dynamic resolution, WebGPU with a WebGL fallback, touch and gamepad controls |
-| Build and test levels | An in-browser editor with brushes, gizmos, hierarchy, inspector, undo/redo, GLB import, and play-test mode |
+| Build and test levels | An in-browser editor: click-to-place pieces, coins, checkpoints, hazards and a goal, gizmos, undo/redo, and one key to play what you built |
 | Study a modular game architecture | Runtime systems, a typed event bus, and clear domains for gameplay, rendering, input, audio, editor, and UI |
 
 ## What You Can Explore In 5 Minutes
@@ -38,7 +38,7 @@ Kinema is a browser-native third-person platformer framework built with TypeScri
 3. Pick any card under **Feature demos** to load a single station.
 4. In the Creature Garden, stomp a chomper, then press `T` to send a critter somewhere and `N` to see the navmesh.
 5. In Warp Rings, walk through a doorway ring, drop into the floor ring, or stand in front of the cannon.
-6. Press `F1` to open the editor, place geometry, and play-test with `Ctrl+P` or `Cmd+P`.
+6. Click `Create Level`, place a few blocks, coins and a goal, then press `F1` to play it and `F1` again to keep building.
 
 ```mermaid
 flowchart LR
@@ -47,8 +47,8 @@ flowchart LR
   C --> D["Play the full showcase"]
   C --> E["Levels: pick a feature demo"]
   C --> F["Create a level"]
-  F --> G["Place brushes or import GLBs"]
-  G --> H["Play-test with Ctrl/Cmd + P"]
+  F --> G["Place pieces or import GLBs"]
+  G --> H["F1: play it, F1: back to editing"]
 ```
 
 ## Core Highlights
@@ -66,7 +66,7 @@ flowchart LR
 | Juice | Particle pools, hitstop, FOV punch, camera trauma, spring-driven squash and stretch, shared easing curves, and a blob drop shadow |
 | Audio | Procedural Tone.js SFX and a layered music score that follows gameplay intensity |
 | Rendering | WebGPU-first with WebGL fallback, three graphics profiles, dynamic resolution, GTAO, SSR, bloom, SMAA/FXAA, LUT grading, and HDR environments |
-| Editor | Brush placement, GLB import, transform gizmo, undo/redo, save/load, and play-test mode |
+| Editor | Click-to-place build and gameplay pieces, GLB import, transform gizmo, scene list, inspector, undo/redo, save, open, export, and instant play |
 | Input | Keyboard and mouse, gamepad, and mobile touch controls |
 | Tooling | Vitest unit tests, Playwright browser tests, Biome linting, and a device-class frame-rate script |
 
@@ -91,8 +91,8 @@ Open `http://localhost:5173`.
 
 1. Click `Play` to load the procedural showcase, or `Levels` to pick one feature demo.
 2. Click the canvas to engage pointer lock and audio.
-3. Press `F1` to open the editor.
-4. Press `Ctrl+P` or `Cmd+P` in the editor to play-test.
+3. Back in the main menu, click `Create Level` to open the editor on a new level.
+4. Press `F1` in the editor to play the level, and `F1` again to return to editing.
 5. Press `` ` `` to open the debug panel.
 
 ## Build On Kinema
@@ -108,6 +108,29 @@ Most gameplay lives in runtime systems: classes that implement `RuntimeSystem` (
 | Feedback and feel | `src/juice/` (particles, hitstop, FOV punch, squash and stretch) and `FeedbackPlayer` |
 | Sounds or music | `src/audio/SFXEngine.ts` and the data-only score in `src/audio/musicScore.ts` |
 | A showcase station | `src/level/ShowcaseLayout.ts` and `src/level/ProceduralBuilder.ts` |
+
+## Level Editor
+
+The editor works on your own levels. Open it from the main menu with `Create Level`, or with `Edit` on a saved level under `Levels`. The built-in levels are made in code and are not editable; pressing `F1` there says so.
+
+| Step | How |
+|---|---|
+| Place a piece | Pick it from the bar at the bottom (or keys `1` to `8`) and click. It lands on whatever is under the cursor, so clicking the top of a block stacks on it. `Shift`+click keeps the piece in hand, `R` turns it a quarter. |
+| Add gameplay | The **Play** group has coins, checkpoint flags, a goal beacon, bounce pads, and spikes. The Spawn piece is where the hero starts. A level with a goal gets an objective and a results card. |
+| Edit | Click a piece, then `W` move, `E` rotate, `R` scale, or type values in the inspector. `Ctrl+D` duplicates, `Delete` removes, `Ctrl+Z` / `Ctrl+Y` undo and redo. On a Mac use `Cmd`. |
+| Look around | Hold the right mouse button to look, and add `W A S D` to fly. Scroll moves in and out, `F` focuses the selection. |
+| Play | `F1` or the Play button starts the game on the level as it stands; `F1` again returns to the editor with your work and undo history intact. |
+| Keep it | `Ctrl+S` saves to this browser (it then appears under `Levels`), `Ctrl+O` opens a saved level or a `.json` file, and Export downloads the level as a file you can share or commit. |
+
+Press `?` in the editor for the full list of controls.
+
+Good to know:
+
+- Editor pieces and the running game share one set of objects and colliders (`src/level/customLevelObjects.ts`), so what you stand on while playing is what you placed.
+- Gameplay pieces are markers: they are saved as plain objects in the level file, and the coin, checkpoint, hazard and interaction systems turn them into the real thing when play starts. Add your own in `src/editor/brushes/gameplayBrushes.ts`.
+- Trigger pieces are saved with the level for your own code to read; nothing in the demo reacts to them.
+- Undo covers placing, deleting, duplicating, moving, renaming, and inspector edits. Hiding, locking, and grouping in the scene list are not undoable, and hiding a piece only hides it while editing.
+- An imported GLB lasts for the session. Copy the file to `public/assets/models/` so a saved level can find it again.
 
 ## Developer Workflow
 
@@ -224,7 +247,7 @@ Notes:
 | `C` / `Left Ctrl` | Crouch or handbrake |
 | `Escape` | Pause menu |
 | `` ` `` | Debug panel |
-| `F1` | Toggle editor |
+| `F1` | In your own levels: switch between editing and playing |
 
 Use the in-app `Help` menu for the full control reference, including rope, vehicle, gamepad, and mobile touch mappings.
 
