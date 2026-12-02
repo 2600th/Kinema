@@ -10,6 +10,7 @@ import {
   type Updatable,
 } from "@core/types";
 import RAPIER from "@dimforge/rapier3d";
+import { DropShadow } from "@juice/DropShadow";
 import { SquashStretch } from "@juice/SquashStretch";
 import type { AssetLoader } from "@level/AssetLoader";
 import { ColliderFactory } from "@physics/ColliderFactory";
@@ -154,6 +155,11 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
   private characterModel: CharacterModel | null = null;
   private animator: AnimationController | null = null;
   private readonly squashStretch = new SquashStretch();
+  private readonly dropShadow = new DropShadow();
+  private readonly shadowRayOrigin = new THREE.Vector3();
+  private readonly shadowHitPoint = new THREE.Vector3();
+  private readonly shadowHitNormal = new THREE.Vector3();
+  private readonly shadowRayFilter = (c: RAPIER.Collider) => !c.isSensor();
   private readonly capsuleMesh: THREE.Mesh;
   private pendingThrow = false;
   private damagePulse = 0;
@@ -188,6 +194,7 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     this.mesh = new THREE.Group();
     this.mesh.name = "PlayerVisual";
     this.scene.add(this.mesh);
+    this.scene.add(this.dropShadow.mesh);
 
     const capsuleGeom = new THREE.CapsuleGeometry(this.config.capsuleRadius, this.config.capsuleHalfHeight * 2, 8, 16);
     const capsuleMat = new THREE.MeshStandardMaterial({ color: 0x3388ff });
@@ -645,8 +652,12 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
   }
 
   update(_dt: number, alpha: number): void {
-    if (!this.active) return;
+    if (!this.active) {
+      this.dropShadow.update(null, null, 0);
+      return;
+    }
     this.mesh.position.lerpVectors(this.prevPosition, this.currPosition, alpha);
+    this.updateDropShadow();
     const target = this.isCrouched ? 1 : 0;
     this.crouchVisual += (target - this.crouchVisual) * (1 - Math.exp(-12 * _dt));
     // Animated characters already have real crouch clips and collider-height
@@ -919,6 +930,32 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     return this.grabCarry.carriedBody;
   }
 
+  /** Project the drop shadow straight down from the interpolated hero position. */
+  private updateDropShadow(): void {
+    if (!this.mesh.visible) {
+      this.dropShadow.update(null, null, 0);
+      return;
+    }
+    const maxDistance = 30;
+    const origin = this.shadowRayOrigin.copy(this.mesh.position);
+    const hit = this.physicsWorld.castRayAndGetNormal(
+      origin,
+      { x: 0, y: -1, z: 0 },
+      maxDistance,
+      this.collider,
+      this.body,
+      this.shadowRayFilter,
+    );
+    if (!hit) {
+      this.dropShadow.update(null, null, 0);
+      return;
+    }
+    const feetOffset = this.currentCapsuleHalfHeight + this.config.capsuleRadius + this.config.floatHeight;
+    this.shadowHitPoint.set(origin.x, origin.y - hit.timeOfImpact, origin.z);
+    this.shadowHitNormal.set(hit.normal.x, hit.normal.y, hit.normal.z);
+    this.dropShadow.update(this.shadowHitPoint, this.shadowHitNormal, hit.timeOfImpact - feetOffset);
+  }
+
   /** Position at ground contact (bottom of capsule + float offset). */
   private readonly _groundPos = new THREE.Vector3();
   get groundPosition(): THREE.Vector3 {
@@ -928,6 +965,7 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
 
   dispose(): void {
     this.scene.remove(this.mesh);
+    this.dropShadow.dispose();
     this.capsuleMesh.geometry.dispose();
     (this.capsuleMesh.material as THREE.Material).dispose();
     this.animator?.dispose();
