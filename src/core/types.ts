@@ -150,6 +150,8 @@ export interface CameraConfig {
   heightOffset: number;
   pitchMin: number;
   pitchMax: number;
+  /** Downward tilt (radians) the camera starts at and eases back to while the target moves untouched. */
+  restPitch: number;
   mouseSensitivity: number;
   zoomSpeed: number;
   rotationDamping: number;

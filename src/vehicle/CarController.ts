@@ -708,8 +708,9 @@ export class CarController implements VehicleController {
   readonly mesh: THREE.Object3D;
   readonly exitOffset = new THREE.Vector3(-1.75, 0, 0);
   readonly cameraConfig = {
-    distance: 10,
+    distance: 8.5,
     heightOffset: 2.5,
+    restPitch: 0.24,
     positionDamping: 15,
   };
 

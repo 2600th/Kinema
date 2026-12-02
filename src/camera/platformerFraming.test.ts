@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { autoRecenterYawStep, shortestAngle, VerticalFraming } from "./platformerFraming";
+import {
+  autoRecenterYawStep,
+  nearPlaneReach,
+  restPitchStep,
+  shortestAngle,
+  VerticalFraming,
+} from "./platformerFraming";
 
 const DT = 1 / 60;
 
@@ -74,5 +80,39 @@ describe("autoRecenterYawStep", () => {
     expect(shortestAngle(3.0, -3.0)).toBeCloseTo(2 * Math.PI - 6, 5);
     expect(autoRecenterYawStep(-3.0, 3.0, 6, 3, DT)).toBeLessThan(0);
     expect(autoRecenterYawStep(3.0, -3.0, 6, 3, DT)).toBeGreaterThan(0);
+  });
+});
+
+describe("restPitchStep", () => {
+  it("leaves the tilt alone while the player is steering the camera or standing still", () => {
+    expect(restPitchStep(-0.2, 0.3, 6, 0.2, DT)).toBe(0);
+    expect(restPitchStep(-0.2, 0.3, 0, 5, DT)).toBe(0);
+  });
+
+  it("eases a low view back up to the resting tilt while the target moves", () => {
+    let pitch = -0.2;
+    for (let i = 0; i < 300; i++) pitch += restPitchStep(pitch, 0.3, 6, 3, DT);
+    expect(pitch).toBeGreaterThan(0.27);
+    expect(pitch).toBeLessThanOrEqual(0.3);
+  });
+
+  it("brings a steep top-down view back down without overshooting", () => {
+    let pitch = 1.2;
+    for (let i = 0; i < 400; i++) pitch += restPitchStep(pitch, 0.3, 6, 3, DT);
+    expect(pitch).toBeLessThan(0.34);
+    expect(pitch).toBeGreaterThanOrEqual(0.3);
+  });
+});
+
+describe("nearPlaneReach", () => {
+  it("is the distance to a corner of the near plane", () => {
+    // 90 degree vertical view, square: half height and half width both equal the near distance.
+    expect(nearPlaneReach(1, 90, 1)).toBeCloseTo(Math.sqrt(3), 6);
+  });
+
+  it("grows with a wider view and a wider screen", () => {
+    const base = nearPlaneReach(0.1, 65, 16 / 9);
+    expect(nearPlaneReach(0.1, 85, 16 / 9)).toBeGreaterThan(base);
+    expect(nearPlaneReach(0.1, 65, 21 / 9)).toBeGreaterThan(base);
   });
 });

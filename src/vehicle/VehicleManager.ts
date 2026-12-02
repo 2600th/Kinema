@@ -220,6 +220,7 @@ export class VehicleManager implements FixedUpdatable, PostPhysicsUpdatable, Upd
       inputProvider: () => this.lastInput,
     });
     this.camera.setChaseMode(true);
+    this.camera.resetPitch();
     this.camera.snapToTarget();
     this.eventBus.emit("vehicle:engineStart", undefined);
   }

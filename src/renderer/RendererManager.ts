@@ -60,7 +60,8 @@ export { ENV_NAMES, LUT_NAMES } from "./rendererPresets";
 
 export type AntiAliasingMode = "smaa" | "fxaa" | "none";
 
-const CAMERA_CLIP_NEAR = 0.5;
+// Close enough that the camera's collision ball (see OrbitFollowCamera) covers the whole near plane.
+const CAMERA_CLIP_NEAR = 0.1;
 const CAMERA_CLIP_FAR = 1000;
 
 /**

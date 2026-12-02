@@ -7,6 +7,10 @@
  *
  * autoRecenterYawStep trails the camera behind the direction of travel after the player
  * stops steering the camera, the way console platformer cameras drift back behind the hero.
+ * restPitchStep does the same for tilt: back up to the raised view that looks down on the hero.
+ *
+ * nearPlaneReach is how far the near plane's corners sit from the eye, which is how much room
+ * the camera needs from any surface before that surface gets cut open on screen.
  */
 
 /** Frame-rate independent exponential approach (same shape as THREE.MathUtils.damp). */
@@ -117,4 +121,35 @@ export function autoRecenterYawStep(
   // Ease in as the camera closes on the target so it never snaps.
   const step = delta * (1 - Math.exp(-2.2 * strength * dt));
   return Math.max(-maxStep, Math.min(maxStep, step));
+}
+
+/**
+ * Pitch change this frame that eases the camera back to its resting tilt. Same gate as the yaw
+ * drift: only once the player has let go of the camera, and only while the target is moving.
+ */
+export function restPitchStep(
+  currentPitch: number,
+  restPitch: number,
+  planarSpeed: number,
+  idleTime: number,
+  dt: number,
+  options: AutoRecenterOptions = DEFAULT_AUTO_RECENTER,
+): number {
+  if (idleTime < options.idleDelay || planarSpeed < 0.6) return 0;
+  const ramp = Math.min(1, (idleTime - options.idleDelay) / 0.8);
+  const strength = Math.min(1, planarSpeed / options.fullSpeed) * ramp;
+  // Tilt moves slower than yaw: a rising or sinking horizon is the more noticeable of the two.
+  const maxStep = options.maxRate * 0.6 * strength * dt;
+  const step = (restPitch - currentPitch) * (1 - Math.exp(-2.2 * strength * dt));
+  return Math.max(-maxStep, Math.min(maxStep, step));
+}
+
+/**
+ * Distance from the eye to a corner of the near plane. A surface nearer to the camera than this
+ * can cross the near plane and be clipped open, so the camera's collision ball must be at least
+ * this big.
+ */
+export function nearPlaneReach(near: number, fovDegrees: number, aspect: number): number {
+  const halfHeight = Math.tan((fovDegrees * Math.PI) / 360);
+  return near * Math.sqrt(1 + halfHeight * halfHeight * (1 + aspect * aspect));
 }

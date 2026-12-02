@@ -9,11 +9,12 @@ import { ScreenShake } from "@juice/ScreenShake";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import type { VehicleHandlingFeelState } from "@vehicle/VehicleController";
 import * as THREE from "three";
-import { autoRecenterYawStep, VerticalFraming } from "./platformerFraming";
+import { autoRecenterYawStep, nearPlaneReach, restPitchStep, VerticalFraming } from "./platformerFraming";
 
 // Pre-allocated temp objects
 const _pivotPos = new THREE.Vector3();
 const _targetPos = new THREE.Vector3();
+const _toCamera = new THREE.Vector3();
 const _idealDir = new THREE.Vector3();
 const _spherical = new THREE.Spherical();
 const _velDir = new THREE.Vector3();
@@ -24,6 +25,11 @@ const _portalTurn = new THREE.Quaternion();
 const AIRBORNE_STATES: ReadonlySet<StateId> = new Set([STATE.jump, STATE.air, STATE.airJump]);
 /** Look deltas (mouse pixels or scaled stick units) below this count as no input for auto-recenter. */
 const LOOK_INPUT_EPSILON = 0.5;
+/** The collision ball is this much bigger than the near plane's reach, and sized in these steps. */
+const NEAR_PLANE_MARGIN = 1.15;
+const COLLISION_RADIUS_STEP = 0.02;
+/** Gap left between the collision ball and the surface that stopped it. */
+const COLLISION_SKIN = 0.02;
 
 /**
  * Orbit-follow camera with spring arm collision.
@@ -31,9 +37,9 @@ const LOOK_INPUT_EPSILON = 0.5;
  */
 export class OrbitFollowCamera implements Updatable, Disposable {
   private yaw = 0;
-  private pitch = 0;
+  private pitch = DEFAULT_CAMERA_CONFIG.restPitch;
   private targetYaw = 0;
-  private targetPitch = 0;
+  private targetPitch = DEFAULT_CAMERA_CONFIG.restPitch;
   private currentDistance = DEFAULT_CAMERA_CONFIG.distance;
   private targetDistance = DEFAULT_CAMERA_CONFIG.distance;
   private config = { ...DEFAULT_CAMERA_CONFIG };
@@ -76,10 +82,6 @@ export class OrbitFollowCamera implements Updatable, Disposable {
   private _rv3Origin = new RAPIER.Vector3(0, 0, 0);
   private _rv3Dir = new RAPIER.Vector3(0, 0, 0);
   private _rQuatIdentity = new RAPIER.Quaternion(0, 0, 0, 1);
-
-  // Collision caching: castShape runs at 30 Hz, result reused between ticks.
-  private collisionQueryTimer = 0;
-  private cachedCollisionToi = Number.POSITIVE_INFINITY;
 
   get position(): THREE.Vector3 {
     return this.camera.position;
@@ -209,8 +211,6 @@ export class OrbitFollowCamera implements Updatable, Disposable {
     this.camera.quaternion.premultiply(_portalTurn.setFromAxisAngle(_worldUp, yawDelta));
     this.lookAheadOffset.applyAxisAngle(_worldUp, yawDelta);
     this.verticalFraming.shift(this.pivotPosition.y - pivotYBefore);
-    // Cached collision distances describe the old side of the ring.
-    this.collisionQueryTimer = 0;
   }
 
   /** Set yaw and pitch directly (for headless screenshot capture). */
@@ -219,6 +219,12 @@ export class OrbitFollowCamera implements Updatable, Disposable {
     this.targetPitch = pitch;
     this.yaw = yaw;
     this.pitch = pitch;
+  }
+
+  /** Return the tilt to the resting view of the current config (a new target, a fresh start). */
+  resetPitch(): void {
+    this.targetPitch = this.config.restPitch;
+    this.pitch = this.config.restPitch;
   }
 
   resetTarget(): void {
@@ -379,6 +385,10 @@ export class OrbitFollowCamera implements Updatable, Disposable {
       const behindYaw = Math.atan2(-lv.x, -lv.z);
       this.targetYaw += autoRecenterYawStep(this.targetYaw, behindYaw, planarSpeed, this.lookIdleTime, dt);
     }
+    // Tilt eases back to the raised resting view the same way, on foot and behind a vehicle.
+    if ((this.config.autoRecenter && !this.player.isRopeAttached) || this.chaseModeEnabled) {
+      this.targetPitch += restPitchStep(this.targetPitch, this.config.restPitch, planarSpeed, this.lookIdleTime, dt);
+    }
 
     // Look-ahead: offset pivot along velocity direction
     if (planarSpeed > 0.5) {
@@ -416,58 +426,16 @@ export class OrbitFollowCamera implements Updatable, Disposable {
     _spherical.set(1, Math.PI / 2 - this.pitch, this.yaw);
     _idealDir.setFromSpherical(_spherical);
 
-    // Detect collision along desired distance
     const ropeAttached = this.target ? false : this.player.isRopeAttached;
     let desiredDistance = ropeAttached
       ? Math.max(this.targetDistance, this.ropeCameraMinDistance)
       : this.targetDistance + this.speedDistanceOffset + this.driftDistanceOffset;
-
-    // Collision caching at 30 Hz: run castShape only when the timer expires,
-    // then reuse cachedCollisionToi every render frame in between.
-    // When collision is disabled or rope is attached, always clear the cache.
-    if (!this.collisionEnabled || ropeAttached) {
-      this.cachedCollisionToi = Number.POSITIVE_INFINITY;
-      this.collisionQueryTimer = 0;
-    } else {
-      this.collisionQueryTimer -= dt;
-      if (this.collisionQueryTimer <= 0) {
-        this.collisionQueryTimer = 1 / 30;
-        this._rv3Origin.x = this.pivotPosition.x;
-        this._rv3Origin.y = this.pivotPosition.y;
-        this._rv3Origin.z = this.pivotPosition.z;
-        this._rv3Dir.x = _idealDir.x;
-        this._rv3Dir.y = _idealDir.y;
-        this._rv3Dir.z = _idealDir.z;
-        const carriedBody = this.target ? null : this.player.carriedBody;
-        const rayHit = this.physicsWorld.castShape(
-          this._rv3Origin,
-          this._rQuatIdentity,
-          this._rv3Dir,
-          this.getCollisionShape(),
-          0, // targetDistance
-          desiredDistance, // maxToi (direction is unit vector)
-          undefined,
-          this.targetBody ?? this.player.body,
-          COLLISION_GROUP_PLAYER,
-          (c) => {
-            if (c.isSensor()) return false;
-            if (carriedBody && c.parent() === carriedBody) return false;
-            return true;
-          },
-        );
-        this.cachedCollisionToi = rayHit ? rayHit.time_of_impact : Number.POSITIVE_INFINITY;
-      }
-    }
-    if (this.cachedCollisionToi < desiredDistance) {
-      const hitDistance = this.cachedCollisionToi - this.config.spherecastRadius * 0.92;
-      desiredDistance = Math.max(this.config.zoomMinDistance, Math.min(desiredDistance, hitDistance));
-    }
     // Self-clip floor: prevent camera from entering the player capsule.
     const selfClipMin = 0.3 + this.config.spherecastRadius + 0.15;
     desiredDistance = Math.max(selfClipMin, desiredDistance);
 
     // Smooth camera distance with frame-rate independent exponential smoothing.
-    const contractionSpeed = 12; // fast pull-in on collision
+    const contractionSpeed = 12;
     const expansionSpeed = ropeAttached ? 11.5 : 4; // slower return (faster when rope attached)
     const speed = this.currentDistance > desiredDistance ? contractionSpeed : expansionSpeed;
     this.currentDistance += (desiredDistance - this.currentDistance) * (1 - Math.exp(-speed * dt));
@@ -478,6 +446,7 @@ export class OrbitFollowCamera implements Updatable, Disposable {
 
     const positionDamp = 1 - Math.exp(-this.config.positionDamping * dt);
     this.camera.position.lerp(_targetPos, positionDamp);
+    if (this.collisionEnabled) this.resolveObstruction(ropeAttached);
 
     const input = this.target ? (this.inputProvider?.() ?? null) : this.player.lastInputSnapshot;
     const sprinting = !!input && input.sprint && (input.forward || input.backward || input.left || input.right);
@@ -511,8 +480,52 @@ export class OrbitFollowCamera implements Updatable, Disposable {
     }
   }
 
+  /**
+   * The last word on where the camera sits. A ball is swept from the pivot to the camera's actual,
+   * smoothed position and stopped at the first surface, every frame: follow lag, a fast orbit or a
+   * fast target can no longer leave the view inside geometry for the frames smoothing takes to catch
+   * up. The arm then eases back out from wherever it was stopped.
+   */
+  private resolveObstruction(ropeAttached: boolean): void {
+    _toCamera.subVectors(this.camera.position, this.pivotPosition);
+    const length = _toCamera.length();
+    if (length < 0.0001) return;
+    _toCamera.divideScalar(length);
+    this._rv3Origin.x = this.pivotPosition.x;
+    this._rv3Origin.y = this.pivotPosition.y;
+    this._rv3Origin.z = this.pivotPosition.z;
+    this._rv3Dir.x = _toCamera.x;
+    this._rv3Dir.y = _toCamera.y;
+    this._rv3Dir.z = _toCamera.z;
+    const carriedBody = this.target ? null : this.player.carriedBody;
+    const hit = this.physicsWorld.castShape(
+      this._rv3Origin,
+      this._rQuatIdentity,
+      this._rv3Dir,
+      this.getCollisionShape(),
+      0, // targetDistance
+      length, // maxToi (direction is unit vector)
+      undefined,
+      this.targetBody ?? this.player.body,
+      COLLISION_GROUP_PLAYER,
+      (c) => {
+        if (c.isSensor()) return false;
+        if (carriedBody && c.parent() === carriedBody) return false;
+        // On a rope the rope itself (and anything else that moves) must not shove the view around.
+        if (ropeAttached && !c.parent()?.isFixed()) return false;
+        return true;
+      },
+    );
+    if (!hit) return;
+    const clear = Math.max(0, hit.time_of_impact - COLLISION_SKIN);
+    this.camera.position.copy(this.pivotPosition).addScaledVector(_toCamera, clear);
+    this.currentDistance = Math.min(this.currentDistance, Math.max(this.config.zoomMinDistance, clear));
+  }
+
+  /** A ball big enough that no surface it rests against can reach the near plane. */
   private getCollisionShape(): RAPIER.Ball {
-    const r = Math.max(0.01, this.config.spherecastRadius);
+    const reach = nearPlaneReach(this.camera.near, this.camera.fov, this.camera.aspect) * NEAR_PLANE_MARGIN;
+    const r = Math.max(this.config.spherecastRadius, Math.ceil(reach / COLLISION_RADIUS_STEP) * COLLISION_RADIUS_STEP);
     if (!this.collisionShape || Math.abs(this.collisionShapeRadius - r) > 0.0001) {
       this.collisionShapeRadius = r;
       this.collisionShape = new RAPIER.Ball(r);

@@ -89,6 +89,7 @@ export const DEFAULT_CAMERA_CONFIG: CameraConfig = {
   heightOffset: 1.6,
   pitchMin: -1.3,
   pitchMax: 1.5,
+  restPitch: 0.3,
   mouseSensitivity: 0.002,
   zoomSpeed: 1,
   rotationDamping: 11,
