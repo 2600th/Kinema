@@ -17,3 +17,14 @@ test-results/
 .superpowers/
 # Written by tests/station-screenshots.ts on every run.
 /tests/screenshots/stations/
+# Trailer: captured frames, cut clips, the rendered score and the renders are rebuilt by
+# trailer/capture/*.mjs and `npx hyperframes render` (see trailer/README.md).
+/trailer/footage/
+/trailer/film/assets/footage/
+/trailer/film/assets/audio/
+/trailer/film/.hyperframes/
+/trailer/film/renders/
+/trailer/film/render.log
+/trailer/*.mp4
+/trailer/film/.thumbnails/
+/trailer/film/.transcode-cache/
