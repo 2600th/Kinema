@@ -18,10 +18,12 @@
 
 - `hyperframes check`: ok. Lint, runtime, layout, motion, contrast, craft and audio all pass.
 - Rendered file: 1920x1080, 30 fps, 65.300 s, H.264 + AAC.
-- Loudness of the rendered file: -16.5 LUFS integrated, true peak -1.0 dBTP. Music is present from
-  0 s to the fade at 63.2 s (mean level between -15.3 and -18.4 dB at twelve points; the only
+- Loudness of the rendered file: -16.4 LUFS integrated, peak -1.0 dBFS. Music is present from
+  0 s to the fade at 63.2 s (mean level between -14.0 and -17.7 dB at eleven points; the only
   silence is the last half second).
-- Frames decoded from the rendered file at 24 instants, including each seam, were looked at.
+- Frames decoded from the rendered file at 24 instants were looked at.
+- Every gameplay shot was re-recorded after the jump was retuned and the sandbox props restyled,
+  and each cut's frames were re-read from the new takes.
 
 ## Not checked
 
@@ -35,12 +37,13 @@
 
 - The buggy (30.0-34.3 s): now a handbrake drift and a hard stop that leave rubber, but the
   corridor is still flat; a ramp jump would be a better four seconds.
-- The throw (34.3-38.6 s): the callout sits just above the can pyramid, and the crate is small in
-  frame; the hit reads, but a closer camera would sell it better.
+- The throw (34.3-38.6 s): framed tighter now, below the stall's own sign, with the callout
+  raised clear of the cans. The thrown block is still small in frame.
+- The rope (8.6-12.9 s): the clip ends as the hero comes down into the garden, a few frames
+  before the landing; the follow camera lets the hero drop out of frame for a moment there.
 - The drone (25.7-30.0 s): a steady climb from behind. It shows the corridor, not the flying.
-- The chomper stomp (17.1-21.4 s): the first stomp lands between a hedge and a wall, and the
-  bounce to the second chomper carries the hero high enough that the meadow leaves the frame for
-  a second. The take is whichever one the creatures gave; `shots.mjs` only guarantees a stomp with
+- The chomper stomp (17.1-21.4 s): the stomp lands beside a wall, and the bounce off the
+  chomper carries the hero high enough that the meadow leaves the frame for a second. The take is whichever one the creatures gave; `shots.mjs` only guarantees a stomp with
   no hit taken.
 - Dropped: warp rings (the follow camera loses the hero in the floor-to-ceiling loop).
 

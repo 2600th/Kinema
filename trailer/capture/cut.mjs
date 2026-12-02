@@ -16,11 +16,11 @@ const pad = (n) => String(n).padStart(5, "0");
 
 /** name -> segments of [shot, first frame, last frame, frames in the clip (default: as shot)]. */
 const CLIPS = {
-  "01-skydive": [["open", 33, 161]],
-  "02-run": [["open", 162, 327, 128]],
-  "03-rope": [["rope", 150, 278]],
+  "01-skydive": [["open", 31, 159]],
+  "02-run": [["open", 160, 328, 128]],
+  "03-rope": [["rope", 142, 270]],
   "04-bounce": [["bounce", 0, 127]],
-  "05-stomp": [["chase", 20, 148]],
+  "05-stomp": [["chase", 60, 188]],
   "07-drone": [["drone", 60, 188]],
   "08-buggy": [["buggy", 12, 140]],
   "08b-throw": [["throw", 6, 133]],
@@ -32,7 +32,7 @@ const CLIPS = {
     ["open", 262, 277],
     ["rope", 232, 247],
     ["buggy", 84, 99],
-    ["chase", 52, 67],
+    ["chase", 92, 107],
   ],
 };
 

@@ -90,7 +90,8 @@ const SHOTS = {
         // Pump with the swing: push the way the hero is already going.
         cmd.to = { x: ledge.x, z: ledge.z + (lastVz <= 0 ? -30 : 30) };
       } else {
-        cmd.to = { x: garden.x + 8, z: garden.z + 3 };
+        // Land on open grass, clear of the bounce mushroom at x 6.
+        cmd.to = { x: garden.x + 12.5, z: garden.z + 3 };
       }
       const hero = await frame(page, cmd);
       if (phase === "walk" && hero.mode === "rope") phase = "swing";
@@ -129,7 +130,7 @@ const SHOTS = {
         cmd.to = { x: pad.x, z: pad.z };
         const d = Math.hypot(before.x - pad.x, before.z - pad.z);
         cmd.jump = d < 2.3 && d > 1.2 && before.grounded;
-        if (before.vy > 8) phase = "up";
+        if (before.vy > 11) phase = "up"; // faster than a jump leaves the ground (8.7): the pad has fired
       } else {
         cmd.to = { x: perch.x, z: perch.z - 0.4 };
         if (phase === "up" && before.grounded && before.y > perch.top) phase = "top";
@@ -286,7 +287,8 @@ const SHOTS = {
    * targets, then do it once more. Pick-ups and throws are single presses.
    */
   async throw(browser) {
-    const page = await openGame(browser, "/?spawn=throw", { zoom: 1.35 });
+    // Framed below the stall's own sign, which would sit under the film's callout.
+    const page = await openGame(browser, "/?spawn=throw", { zoom: 1.6 });
     const things = await page.evaluate(() =>
       window.__KINEMA__.listInteractables().filter((item) => String(item.id).startsWith("throw")),
     );
@@ -350,7 +352,7 @@ const SHOTS = {
         if (f % 10 === 0) log.push(`${f}:${phase} ${hero.mode} ${hero.x.toFixed(1)},${hero.z.toFixed(1)}`);
         return step;
       },
-      { focus: [0.5, 0.62] },
+      { focus: [0.5, 0.685] },
     );
     console.log(log.join(" | "));
     await page.context().close();
