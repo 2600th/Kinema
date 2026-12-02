@@ -19,7 +19,7 @@ export interface ToyboxCloudOptions {
 const PUFF_GEOMETRY_DETAIL = 2;
 
 /** Mulberry32: tiny deterministic PRNG so layouts are identical on every load. */
-function createRandom(seed: number): () => number {
+export function createRandom(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;

@@ -15,6 +15,7 @@ import {
 } from "@level/ShowcaseLayout";
 import { SparkleParticles } from "@level/SparkleParticles";
 import { createToyboxClouds } from "@level/style/ToyboxClouds";
+import { createToyboxIslands } from "@level/style/ToyboxIslands";
 import { applyBoxProjectedUVs, createToyMaterial, TOY_PALETTE } from "@level/style/toyStyle";
 import { NavDebugOverlay } from "@navigation/NavDebugOverlay";
 import { NavMeshManager } from "@navigation/NavMeshManager";
@@ -1430,6 +1431,20 @@ export class ProceduralBuilder {
     });
     this.scene.add(clouds);
     this.meshes.push(clouds);
+
+    // Floating islands on the horizon give the sky a sense of place and scale.
+    if (buildAll) {
+      const islands = createToyboxIslands({
+        bounds: new THREE.Box2(
+          new THREE.Vector2(-cloudHalf.x, cloudCenterZ - cloudHalf.y),
+          new THREE.Vector2(cloudHalf.x, cloudCenterZ + cloudHalf.y),
+        ),
+        seaY: -14,
+        density: this.supportsAdvancedGpuEffects ? 1 : 0.6,
+      });
+      this.scene.add(islands);
+      this.meshes.push(islands);
+    }
 
     // spawnPoint is set to the showcase corridor near the top of this method.
   }
