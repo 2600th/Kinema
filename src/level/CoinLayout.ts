@@ -108,7 +108,7 @@ const STATION_LOCAL_COIN_LAYOUTS: Record<ShowcaseStationKey, readonly LocalCoinP
     coin([8, ROUTE_COIN_HEIGHT + 0.25, -2.2]),
     coin([8.5, REWARD_COIN_HEIGHT + 0.25, -5.2]),
   ],
-  futureA: [
+  portals: [
     coin([-12, ROUTE_COIN_HEIGHT, 5]),
     coin([-6, ROUTE_COIN_HEIGHT + 0.1, 2.2]),
     coin([0, REWARD_COIN_HEIGHT, -0.8]),

@@ -49,7 +49,7 @@ test("iPhone-like compatibility renderer loads the full procedural level without
           backend: api.getRendererDebugFlags().activeBackend,
           vfxScanner: api.getLevelObjectState("VFX_Scanner"),
           navPlatform: api.getLevelObjectState("NavPlatform"),
-          futureBarrier: api.getLevelObjectState("FutureA_barrier_0"),
+          portalPad: api.getLevelObjectState("WarpPad_floor"),
         };
       }),
       { timeout: 60_000 },
@@ -58,7 +58,7 @@ test("iPhone-like compatibility renderer loads the full procedural level without
       backend: "WebGLRenderer",
       vfxScanner: { visible: true },
       navPlatform: { visible: true },
-      futureBarrier: { visible: true },
+      portalPad: { visible: true },
     });
 
   await page.waitForTimeout(4000);

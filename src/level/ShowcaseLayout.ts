@@ -35,7 +35,7 @@ export const SHOWCASE_LAYOUT = {
     vfx: -200 + SHOWCASE_STATION_SHIFT_Z,
     navigation: -240 + SHOWCASE_STATION_SHIFT_Z,
     // Reserved empty stage near the corridor end for future features.
-    futureA: -270 + SHOWCASE_STATION_SHIFT_Z,
+    portals: -270 + SHOWCASE_STATION_SHIFT_Z,
   },
 } as const;
 
@@ -58,7 +58,7 @@ export const SHOWCASE_STATION_ORDER: ShowcaseStationKey[] = [
   "materials",
   "vfx",
   "navigation",
-  "futureA",
+  "portals",
 ];
 
 export const STATION_SPAWN_OVERRIDES: Partial<
@@ -83,7 +83,7 @@ export const STATION_SPAWN_OVERRIDES: Partial<
   materials: { offset: [0, 0, 2] },
   vfx: { offset: [0, 0, 2] },
   navigation: { offset: [0, 0, 4] },
-  futureA: { offset: [0, 0, 4] },
+  portals: { offset: [0, 0, 4] },
 };
 
 export function getShowcaseStationZ(key: ShowcaseStationKey): number {
@@ -251,10 +251,10 @@ export const PROCEDURAL_REVIEW_SPAWNS: Record<ShowcaseReviewSpawnKey, ShowcaseRe
     cameraYaw: 0,
     cameraPitch: -0.18,
   },
-  futureA: {
-    key: "futureA",
-    label: "Future Bay",
-    station: "futureA",
+  portals: {
+    key: "portals",
+    label: "Warp Rings",
+    station: "portals",
     offset: [0, REVIEW_GROUND_Y, 11.8],
     rotation: [0, 0, 0],
     cameraYaw: 0,
@@ -278,7 +278,7 @@ export const PROCEDURAL_REVIEW_SPAWN_ORDER: ShowcaseReviewSpawnKey[] = [
   "materials",
   "vfx",
   "navigation",
-  "futureA",
+  "portals",
   "overviewEnd",
 ];
 

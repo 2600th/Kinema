@@ -196,6 +196,10 @@ export interface EventMap {
   "creature:stomped": { species: "critter" | "chomper"; position: THREE.Vector3 };
   /** An enemy spotted the player and is winding up to chase. */
   "creature:alerted": { position: THREE.Vector3 };
+  /** Something passed through a warp ring (position is where it came out). */
+  "portal:warped": { position: THREE.Vector3; player: boolean };
+  /** The portal bay's cannon fired a ball. */
+  "portal:launched": { position: THREE.Vector3 };
   "interaction:focusChanged": { id: string | null; label: string | null };
   "interaction:triggered": { id: string };
   "interaction:blocked": { id: string; reason: string };

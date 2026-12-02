@@ -673,6 +673,13 @@ async function bootstrap(): Promise<void> {
       listCreatures() {
         return game.listCreatures();
       },
+      getPortals() {
+        return game.getPortalDebugState();
+      },
+      forcePlayerVelocity(velocity: { x: number; y: number; z: number }) {
+        playerController.body.setLinvel({ x: velocity.x, y: velocity.y, z: velocity.z }, true);
+        return true;
+      },
       listHazards() {
         return game.listHazards();
       },

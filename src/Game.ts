@@ -22,6 +22,7 @@ import { Hitstop } from "@juice/Hitstop";
 import type { LevelManager } from "@level/LevelManager";
 import type { ShowcaseStationKey } from "@level/ShowcaseLayout";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
+import { PortalSystem } from "@portals/PortalSystem";
 import type { RendererManager } from "@renderer/RendererManager";
 import { CheckpointObjectiveSystem } from "@systems/CheckpointObjectiveSystem";
 import { CoinCollectibleSystem, type CoinDebugEntry } from "@systems/CoinCollectibleSystem";
@@ -84,6 +85,7 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
   private readonly healthSystem: PlayerHealthSystem;
   private readonly spikeHazardSystem: SpikeHazardSystem;
   private readonly creatureSystem: CreatureSystem;
+  private readonly portalSystem: PortalSystem;
   private readonly coinSystem: CoinCollectibleSystem;
   private readonly debugSystem: DebugRuntimeSystem;
 
@@ -133,6 +135,9 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
       levelManager,
     );
     this.registerSystem(this.creatureSystem);
+
+    this.portalSystem = new PortalSystem(renderer, physicsWorld, eventBus, playerController, camera, vehicleManager);
+    this.registerSystem(this.portalSystem);
 
     this.coinSystem = new CoinCollectibleSystem(renderer.scene, eventBus, playerController, vehicleManager);
     this.registerSystem(this.coinSystem);
@@ -620,6 +625,10 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
 
   getHealthState(): HealthDebugState {
     return this.healthSystem.getHealthState();
+  }
+
+  getPortalDebugState(): ReturnType<PortalSystem["getDebugState"]> {
+    return this.portalSystem.getDebugState();
   }
 
   listCreatures(): CreatureDebugEntry[] {

@@ -16,7 +16,7 @@ const REVIEW_SPAWNS = [
   'materials',
   'vfx',
   'navigation',
-  'futureA',
+  'portals',
   'overviewEnd',
 ] as const;
 

@@ -29,7 +29,7 @@ const ALL_STATIONS = [
   'materials',
   'vfx',
   'navigation',
-  'futureA',
+  'portals',
 ] as const;
 
 for (const station of ALL_STATIONS) {

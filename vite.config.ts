@@ -53,6 +53,7 @@ export default defineConfig({
       '@juice': resolve(__dirname, 'src/juice'),
       '@systems': resolve(__dirname, 'src/systems'),
       '@creatures': resolve(__dirname, 'src/creatures'),
+      '@portals': resolve(__dirname, 'src/portals'),
     },
   },
   build: {

@@ -31,7 +31,8 @@
       "@navigation/*": ["./src/navigation/*"],
       "@juice/*": ["./src/juice/*"],
       "@systems/*": ["./src/systems/*"],
-      "@creatures/*": ["./src/creatures/*"]
+      "@creatures/*": ["./src/creatures/*"],
+      "@portals/*": ["./src/portals/*"]
     }
   },
   "include": ["src"]

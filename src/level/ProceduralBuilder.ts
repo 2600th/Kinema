@@ -349,7 +349,7 @@ export class ProceduralBuilder {
       TOY_PALETTE.mint, // materials
       TOY_PALETTE.grape, // vfx
       TOY_PALETTE.peach, // navigation
-      TOY_PALETTE.lemon, // futureA
+      TOY_PALETTE.lemon, // portals
     ];
 
     // Bay pedestals: all in normal mode, single target in station mode.
@@ -551,7 +551,7 @@ export class ProceduralBuilder {
     const zMaterials = getShowcaseStationZ("materials");
     const zVfx = getShowcaseStationZ("vfx");
     const zNavigation = getShowcaseStationZ("navigation");
-    const zFutureA = getShowcaseStationZ("futureA");
+    const zPortals = getShowcaseStationZ("portals");
 
     await this.yieldProgress(0.45);
 
@@ -1384,25 +1384,23 @@ export class ProceduralBuilder {
       await this.createNavcatBay(zNavigation, bayTopY);
     } // end navigation
 
-    if (isTarget("futureA")) {
-      // Reserved bay with "under construction" visual treatment.
-      this.createSectionLabel("Reserved\nFuture demos", new THREE.Vector3(0, 2.5, zFutureA), 8.8, 2.0);
-
-      const yellowMat = new THREE.MeshStandardMaterial({ color: 0xffcc00, roughness: 0.9 });
-      const darkMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.9 });
-      const barrierGeo = new THREE.BoxGeometry(1.2, 1.0, 0.4);
-      const barrierPositions = [0, -4, 4];
-      barrierPositions.forEach((xOff, i) => {
-        const mat = i % 2 === 0 ? yellowMat : darkMat;
-        const barrier = new THREE.Mesh(barrierGeo, mat);
-        barrier.position.set(xOff, bayTopY + 0.5, zFutureA);
-        barrier.castShadow = true;
-        barrier.receiveShadow = true;
-        barrier.name = `FutureA_barrier_${i}`;
-        this.scene.add(barrier);
-        this.meshes.push(barrier);
-      });
-    } // end futureA
+    if (isTarget("portals")) {
+      // Warp rings: PortalSystem builds the rings, props and launcher; this adds the sign and a
+      // rim around the floor ring so the hole in the "floor" reads at a glance.
+      this.createSectionLabel(
+        "Warp Rings\nIn one, out the other • momentum is kept",
+        new THREE.Vector3(0, 3.2, zPortals + 6),
+        11.4,
+        2.25,
+      );
+      const padMat = createToyMaterial(TOY_PALETTE.white, { roughness: 0.4 });
+      const pad = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.16, 12, 48).rotateX(Math.PI / 2), padMat);
+      pad.position.set(3, bayTopY + 0.04, zPortals + 1);
+      pad.name = "WarpPad_floor";
+      pad.receiveShadow = true;
+      this.scene.add(pad);
+      this.meshes.push(pad);
+    } // end portals
 
     await this.yieldProgress(0.92);
 
