@@ -134,3 +134,6 @@ export const COLLISION_GROUP_VEHICLE = (16 << 16) | 0x3; // membership vehicle(b
 /** Dominance groups keep vehicles from being shoved around by the player while still blocking movement. */
 export const PLAYER_DOMINANCE_GROUP = 0;
 export const VEHICLE_DOMINANCE_GROUP = 10;
+
+/** While hanging on a rope the hands grip this far above the capsule centre (m). */
+export const ROPE_GRIP_ABOVE_CENTER = 0.95;

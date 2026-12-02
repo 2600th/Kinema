@@ -100,6 +100,12 @@ export class AirMode implements CharacterMode {
     const hasDir = hasMovement && _movingDirection.lengthSq() > 0.0001;
     if (hasDir) _movingDirection.normalize();
 
+    // Just after a launch (rope jump-off) an idle stick keeps the momentum, and steering
+    // bends the arc without bleeding speed.
+    const carrying = ctx.launchCarryRemaining > 0;
+    ctx.launchCarryRemaining = Math.max(0, ctx.launchCarryRemaining - dt);
+    if (carrying && !hasDir) return;
+
     const accelLambdaGround = 30;
     const stopLambdaGround = 58;
     const sideKillLambdaGround = 82;
@@ -120,9 +126,11 @@ export class AirMode implements CharacterMode {
       const vPerpX0 = lv.x - dirX * vParMag0;
       const vPerpZ0 = lv.z - dirZ * vParMag0;
 
-      const vParMag = vParMag0 + (targetSpeed - vParMag0) * t;
-      const vPerpX = vPerpX0 + (0 - vPerpX0) * tSide;
-      const vPerpZ = vPerpZ0 + (0 - vPerpZ0) * tSide;
+      const parTarget = carrying ? Math.max(targetSpeed, vParMag0) : targetSpeed;
+      const sideKill = carrying ? tSide * 0.25 : tSide;
+      const vParMag = vParMag0 + (parTarget - vParMag0) * t;
+      const vPerpX = vPerpX0 + (0 - vPerpX0) * sideKill;
+      const vPerpZ = vPerpZ0 + (0 - vPerpZ0) * sideKill;
 
       nextVx = dirX * vParMag + vPerpX;
       nextVz = dirZ * vParMag + vPerpZ;

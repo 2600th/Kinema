@@ -23,6 +23,8 @@ export interface PlayerContext {
   verticalVelocity: number;
   prevVerticalVelocity: number;
   jumpActive: boolean;
+  /** Seconds left in which air control keeps a launch's momentum instead of braking it. */
+  launchCarryRemaining: number;
   jumpBufferRemaining: number;
   remainingAirJumps: number;
   isCrouched: boolean;

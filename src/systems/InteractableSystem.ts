@@ -191,7 +191,6 @@ export class InteractableSystem implements RuntimeSystem {
   }
 
   postPhysicsUpdate(_dt: number): void {
-    this.rope?.postPhysicsUpdate();
     for (const throwable of this.throwableObjects.values()) {
       throwable.postPhysicsUpdate();
     }

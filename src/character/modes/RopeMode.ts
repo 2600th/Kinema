@@ -19,8 +19,8 @@ export class RopeMode implements CharacterMode {
     ctx.floatingDistance = ctx.config.capsuleRadius + ctx.config.floatHeight;
     // Reset air jumps so player can jump off rope
     ctx.remainingAirJumps = ctx.config.maxAirJumps;
-    // Ensure rope dynamics are not amplified by carry-over fall gravity
-    ctx.motor.setGravityScale(ctx.body, 1);
+    // The rope drives the hero's velocity outright (PhysicsRope), so gravity stays off.
+    ctx.motor.setGravityScale(ctx.body, 0);
     // Not grounded while on rope
     const wasGrounded = ctx.isGrounded;
     ctx.isGrounded = false;
@@ -35,17 +35,23 @@ export class RopeMode implements CharacterMode {
   }
 
   fixedUpdate(ctx: PlayerContext, _input: InputState, _dt: number): string | null {
-    // While attached, keep clearing jump buffer and enforce air state
-    ctx.jumpBufferRemaining = 0;
-    if (ctx.fsm.current !== STATE.rope) {
-      ctx.fsm.requestState(STATE.rope);
-    }
-
-    // Transition out when rope detaches
+    // Released: hand over to air before anything can pin the FSM back on the rope state.
     if (!ctx.ropeAttached) {
       return "air";
     }
 
+    // While attached, keep clearing the jump buffer and hold the rope state.
+    ctx.jumpBufferRemaining = 0;
+    if (ctx.fsm.current !== STATE.rope) {
+      ctx.fsm.requestState(STATE.rope);
+    }
     return null;
+  }
+
+  exit(ctx: PlayerContext): void {
+    // Whatever ended the hang (jump, drop, respawn), never leave the FSM in the rope pose.
+    if (ctx.fsm.current === STATE.rope) {
+      ctx.fsm.requestState(STATE.air);
+    }
   }
 }

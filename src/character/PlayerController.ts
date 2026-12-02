@@ -1,4 +1,9 @@
-import { DEFAULT_PLAYER_CONFIG, GRAB_CAMERA_CONFIG, PLAYER_DOMINANCE_GROUP } from "@core/constants";
+import {
+  DEFAULT_PLAYER_CONFIG,
+  GRAB_CAMERA_CONFIG,
+  PLAYER_DOMINANCE_GROUP,
+  ROPE_GRIP_ABOVE_CENTER,
+} from "@core/constants";
 import type { EventBus } from "@core/EventBus";
 import {
   type Disposable,
@@ -40,6 +45,10 @@ const _carryForward = new THREE.Vector3();
 const _carryRight = new THREE.Vector3();
 const _carryTargetPos = new THREE.Vector3();
 const _grabPlayerVel = new THREE.Vector3();
+const _ropeJumpPos = new THREE.Vector3();
+/** How long a rope launch keeps its momentum against air braking (s). */
+const ROPE_LAUNCH_CARRY_TIME = 1.4;
+const _armReachTarget = new THREE.Vector3();
 const _carryHandPos = new THREE.Vector3();
 const _worldUp = new THREE.Vector3(0, 1, 0);
 const _ladderProbePoint = new THREE.Vector3();
@@ -94,6 +103,7 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
   private stableGrounded = false;
   private justGrounded = false;
   private jumpActive = false;
+  private launchCarryRemaining = 0;
   public prevVerticalVelocity = 0;
   private jumpBufferRemaining = 0;
   private remainingAirJumps = this.config.maxAirJumps;
@@ -108,6 +118,8 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
   private ladderZones: readonly THREE.Box3[] = [];
   private onLadder = false;
   private ropeAttached = false;
+  /** Set when a rope jump-off already used this step's jump press. */
+  private ropeReleasedThisStep = false;
   private isCrouched = false;
   private crouchReleaseGraceSeconds = 0.18;
   private crouchReleaseGraceRemaining = 0;
@@ -352,6 +364,7 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
       verticalVelocity: this.verticalVelocity,
       prevVerticalVelocity: this.prevVerticalVelocity,
       jumpActive: this.jumpActive,
+      launchCarryRemaining: this.launchCarryRemaining,
       jumpBufferRemaining: this.jumpBufferRemaining,
       remainingAirJumps: this.remainingAirJumps,
       isCrouched: this.isCrouched,
@@ -396,6 +409,7 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     this.verticalVelocity = ctx.verticalVelocity;
     this.prevVerticalVelocity = ctx.prevVerticalVelocity;
     this.jumpActive = ctx.jumpActive;
+    this.launchCarryRemaining = ctx.launchCarryRemaining;
     this.jumpBufferRemaining = ctx.jumpBufferRemaining;
     this.remainingAirJumps = ctx.remainingAirJumps;
     this.isCrouched = ctx.isCrouched;
@@ -490,6 +504,10 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
       }
     }
 
+    // A rope launch spends the jump press; do not let it also fire an air jump.
+    if (this.ropeReleasedThisStep && input.jumpPressed) consumeJumpPressed = true;
+    this.ropeReleasedThisStep = false;
+
     const inputForFsm: InputState =
       consumeInteractPressed || consumeJumpPressed
         ? {
@@ -548,8 +566,8 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
       this.fsm.update(dt);
     }
 
-    // -- Rotation (skip for rope/ladder — no player-driven movement) --
-    if (this.currentMode.id !== "rope" && this.currentMode.id !== "ladder") {
+    // -- Rotation (skip for ladder; on a rope the hero turns toward the push) --
+    if (this.currentMode.id !== "ladder") {
       const grabAxis = this.grabCarry.grabAxis;
       if (this.fsm.current === STATE.grab && grabAxis) {
         // Face the box: rotate toward -grabAxis (face normal points away from player)
@@ -695,6 +713,11 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
         this.animator?.setGrabSpeed(signedSpeed);
       }
     }
+    this.animator?.setArmReach(
+      this.ropeAttached
+        ? _armReachTarget.copy(this.mesh.position).setY(this.mesh.position.y + ROPE_GRIP_ABOVE_CENTER)
+        : null,
+    );
     this.animator?.update(_dt);
 
     this.refreshCarrySocketCache();
@@ -803,9 +826,24 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     this.switchMode("rope");
   }
 
-  detachFromRope(): void {
+  /** Leave the rope (RopeMode then hands over to air). A jump-off plays as a jump. */
+  detachFromRope(jumped = false): void {
     this.ropeAttached = false;
-    // RopeMode.fixedUpdate will detect ropeAttached=false and return 'air'
+    this.ropeReleasedThisStep = true;
+    this.fsm.requestState(jumped ? STATE.jump : STATE.air);
+    // Air control would brake an idle stick to a stop; let the swing carry the hero first.
+    this.launchCarryRemaining = ROPE_LAUNCH_CARRY_TIME;
+    if (jumped) {
+      const position = this.body.translation();
+      _ropeJumpPos.set(position.x, position.y, position.z);
+      this.eventBus.emit("player:jumped", {
+        airJump: false,
+        run: false,
+        jumpVel: this.body.linvel().y,
+        position: _ropeJumpPos.clone(),
+        groundPosition: _ropeJumpPos.clone(),
+      });
+    }
   }
 
   getCameraForward(): THREE.Vector3 {
