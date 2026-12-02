@@ -46,10 +46,12 @@ test.describe("Creature garden", () => {
       (p) => (window as any).__KINEMA__.forcePlayerPosition({ x: p.x + 3, y: p.y + 1.2, z: p.z }),
       chomper.position,
     );
+    // About a second of game time (land, then the alert beat), which the software renderer
+    // the suite runs on can stretch well past five seconds of wall time.
     await page.waitForFunction(
       () => (window as any).__KINEMA__.listCreatures().some((c: CreatureEntry) => c.mode === "chase"),
       undefined,
-      { timeout: 5_000 },
+      { timeout: 30_000 },
     );
   });
 
@@ -79,6 +81,17 @@ test.describe("Creature garden", () => {
     );
     const launched = await page.evaluate(() => (window as any).__KINEMA__.waitFor("p.vy > 8", 4_000));
     expect(launched).toBe(true);
+  });
+
+  test("a chomper that catches a hero standing still costs a heart", async ({ page }) => {
+    const chomper = await firstChomper(page);
+    await page.evaluate(
+      (p) => (window as any).__KINEMA__.forcePlayerPosition({ x: p.x + 3, y: p.y + 1.2, z: p.z }),
+      chomper.position,
+    );
+    await page.waitForFunction(() => (window as any).__KINEMA__.getHealth().current < 3, undefined, {
+      timeout: 60_000,
+    });
   });
 
   test("walking into a chomper costs a heart", async ({ page }) => {

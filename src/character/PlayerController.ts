@@ -51,6 +51,8 @@ const _grabPlayerVel = new THREE.Vector3();
 const _ropeJumpPos = new THREE.Vector3();
 /** How long a rope launch keeps its momentum against air braking (s). */
 const ROPE_LAUNCH_CARRY_TIME = 1.4;
+/** Seconds a knock-back shove keeps its sideways speed before air control reins it in. */
+const KNOCKBACK_CARRY_TIME = 0.22;
 /** How long the victory dance runs if the player leaves the hero alone. */
 const CELEBRATE_SECONDS = 6;
 /** Left standing this long, the hero starts to fidget. */
@@ -864,6 +866,7 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     this.motor.onJumpFired();
     this.jumpActive = false;
     this.verticalVelocity = upSpeed;
+    this.launchCarryRemaining = KNOCKBACK_CARRY_TIME;
   }
 
   suppressInteract(frames = 2): void {
@@ -1159,11 +1162,14 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     this.dropShadow.update(this.shadowHitPoint, this.shadowHitNormal, hit.timeOfImpact - feetOffset);
   }
 
-  /** Position at ground contact (bottom of capsule + float offset). */
+  /**
+   * Where the hero touches the ground: the bottom of the capsule. The capsule rests on the
+   * floor (the float spring is far weaker than the hero's weight), so there is no gap to add.
+   */
   private readonly _groundPos = new THREE.Vector3();
   get groundPosition(): THREE.Vector3 {
-    const feetOffset = this.currentCapsuleHalfHeight + this.config.capsuleRadius + this.config.floatHeight;
-    return this._groundPos.set(this.currPosition.x, this.currPosition.y - feetOffset, this.currPosition.z);
+    const capsuleBottom = this.currentCapsuleHalfHeight + this.config.capsuleRadius;
+    return this._groundPos.set(this.currPosition.x, this.currPosition.y - capsuleBottom, this.currPosition.z);
   }
 
   dispose(): void {
