@@ -381,6 +381,16 @@ async function bootstrap(): Promise<void> {
   // Gated behind DEV to tree-shake new Function() evaluator from production builds.
   if (import.meta.env.DEV) {
     (window as unknown as Record<string, unknown>).__KINEMA__ = {
+      /** Live scene/camera/renderer handles for look-dev tuning in the console. */
+      get scene() {
+        return renderer.scene;
+      },
+      get camera() {
+        return renderer.camera;
+      },
+      get renderer() {
+        return renderer.renderer;
+      },
       get player() {
         const pos = playerController.position;
         const vel = playerController.body.linvel();
