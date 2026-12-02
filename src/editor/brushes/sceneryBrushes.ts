@@ -8,6 +8,7 @@ import {
   createPineTree,
   createRoundTree,
 } from "@level/style/gardenKit";
+import { createGrassPatch } from "@level/style/grass";
 import { createToyMaterial, TOY_PALETTE } from "@level/style/toyStyle";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -15,7 +16,7 @@ import type { BrushDefinition, BrushParams } from "./Brush";
 
 /**
  * Scenery, props and creatures: the same models the built-in levels use, offered as pieces.
- * Trees, rocks and gates are solid; bushes, flowers and balloons are decoration to walk
+ * Trees, rocks and gates are solid; bushes, flowers, grass and balloons are decoration to walk
  * through; a crate can be pushed and carried; a mushroom cap is a bounce pad. Chomper and
  * Critter are markers: when the level is played the creature system walks a live one from
  * each marker.
@@ -145,6 +146,17 @@ export const FlowersBrush: BrushDefinition = {
   icon: "M12 21v-9M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 10a2 2 0 1 0 0-4M16 10a2 2 0 1 1 0-4M9 17c-2 0-3-1-4-3M15 17c2 0 3-1 4-3",
   ...proxy(TOY_PALETTE.bubblegum, [2.4, 0.5, 2.4]),
   createObject: () => kit(createFlowerPatch(1.2, 16, 3)),
+};
+
+export const GrassBrush: BrushDefinition = {
+  id: "grass",
+  label: "Grass",
+  category: "nature",
+  hint: "A patch of lawn that rolls with the wind and parts around the hero. Lay several side by side for a meadow.",
+  collider: "none",
+  icon: "M4 20c1-5 1-8 0-12 3 3 4 7 4 12M10 20c0-7 1-11 3-15 1 5 1 9 0 15M16 20c0-4 1-7 4-10-1 4-1 7-1 10",
+  ...proxy(TOY_PALETTE.lime, [6, 0.3, 6]),
+  createObject: () => kit(createGrassPatch({ width: 6, depth: 6, color: TOY_PALETTE.lime, seed: 11, feather: 1.2 })),
 };
 
 export const RockBrush: BrushDefinition = {

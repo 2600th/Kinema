@@ -141,6 +141,9 @@ export function createStarterLevel(): LevelDataV2 {
     .piece("bush", "Bush", 6.5, 10.5)
     .piece("flowers", "Flowers", -7.5, 5.5)
     .piece("flowers", "Flowers", 4.5, 8.5)
+    .piece("grass", "Grass", -9, 8)
+    .piece("grass", "Grass", 9.5, 7.5)
+    .piece("grass", "Grass", -11, -9.5)
     .piece("rock", "Rock", 10.5, -3)
     .piece("balloon", "Balloon", -13, -15);
   return level("Untitled", [0, ORIGIN_HEIGHT.spawn, 11], builder.objects);
