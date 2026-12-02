@@ -242,11 +242,27 @@ export class InputManager implements Disposable {
     return this.locked;
   }
 
-  /** Initialize touch controls when a touch-capable device is detected. */
+  /**
+   * Initialize touch controls. Phones and tablets get them at once; touch-capable laptops and
+   * desktops (touchscreens report maxTouchPoints > 0 but are usually driven by mouse and
+   * keyboard) only get them after the first real touch, so the joysticks never clutter a
+   * mouse-and-keyboard session.
+   */
   initTouchControls(): void {
     if (!this.detectTouchSupport()) return;
-    this.desiredTouchEnabled = true;
-    this.ensureTouchControls();
+    if (this.isTouchPrimary()) {
+      this.desiredTouchEnabled = true;
+      this.ensureTouchControls();
+      return;
+    }
+    const onPointerDown = (event: PointerEvent): void => {
+      if (event.pointerType !== "touch") return;
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      this.desiredTouchEnabled = true;
+      this.ensureTouchControls();
+    };
+    window.addEventListener("pointerdown", onPointerDown, true);
+    this.unsubs.push(() => window.removeEventListener("pointerdown", onPointerDown, true));
   }
 
   /** Toggle touch controls visibility. */
@@ -489,6 +505,19 @@ export class InputManager implements Disposable {
 
     const userAgent = navigator?.userAgent ?? "";
     return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(userAgent);
+  }
+
+  /** Touch is the main input: phones, tablets (including iPadOS desktop UAs) and coarse primary pointers. */
+  private isTouchPrimary(): boolean {
+    if (this.isMobileUserAgent()) return true;
+    const platform = navigator?.platform ?? "";
+    if (platform === "MacIntel" && (navigator?.maxTouchPoints ?? 0) > 1) return true;
+    if (typeof matchMedia !== "function") return false;
+    try {
+      return matchMedia("(pointer: coarse)").matches;
+    } catch {
+      return false;
+    }
   }
 
   private detectTouchSupport(): boolean {

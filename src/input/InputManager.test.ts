@@ -8,6 +8,7 @@ type TestCanvas = FakeTarget & { requestPointerLock?: ReturnType<typeof vi.fn> }
 type TestDocument = FakeTarget & { pointerLockElement: unknown };
 type InputManagerInternals = {
   touchActive: boolean;
+  desiredTouchEnabled: boolean;
   touchControls: Pick<TouchControlsManager, "dispose" | "getInputState"> | null;
 };
 
@@ -280,6 +281,50 @@ describe("InputManager", () => {
     const manager = new InputManager(new EventBus(), asCanvas(canvasTarget));
 
     expect(manager.supportsTouchControls).toBe(true);
+
+    manager.dispose();
+  });
+
+  it("waits for a real touch before showing touch controls on touch-capable desktops", () => {
+    Object.defineProperty(globalThis, "navigator", {
+      value: {
+        getGamepads: vi.fn(() => []),
+        maxTouchPoints: 10,
+        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/159.0.0.0 Safari/537.36",
+      },
+      configurable: true,
+    });
+    Object.assign(documentTarget, { getElementById: () => null });
+    const manager = new InputManager(new EventBus(), asCanvas(canvasTarget));
+
+    manager.initTouchControls();
+    expect(manager.supportsTouchControls).toBe(true);
+    expect(asManagerInternals(manager).desiredTouchEnabled).toBe(false);
+
+    windowTarget.dispatch("pointerdown", { pointerType: "mouse" });
+    expect(asManagerInternals(manager).desiredTouchEnabled).toBe(false);
+
+    windowTarget.dispatch("pointerdown", { pointerType: "touch" });
+    expect(asManagerInternals(manager).desiredTouchEnabled).toBe(true);
+
+    manager.dispose();
+  });
+
+  it("shows touch controls straight away when touch is the primary pointer", () => {
+    Object.defineProperty(globalThis, "navigator", {
+      value: { getGamepads: vi.fn(() => []), maxTouchPoints: 5, userAgent: "" },
+      configurable: true,
+    });
+    Object.defineProperty(globalThis, "matchMedia", {
+      value: vi.fn((query: string) => ({ matches: query === "(pointer: coarse)" })),
+      configurable: true,
+      writable: true,
+    });
+    Object.assign(documentTarget, { getElementById: () => null });
+    const manager = new InputManager(new EventBus(), asCanvas(canvasTarget));
+
+    manager.initTouchControls();
+    expect(asManagerInternals(manager).desiredTouchEnabled).toBe(true);
 
     manager.dispose();
   });
