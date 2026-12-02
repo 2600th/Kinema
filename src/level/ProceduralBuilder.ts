@@ -42,7 +42,40 @@ import {
   createRoundTree,
 } from "@level/style/gardenKit";
 import { createGrassPatch } from "@level/style/grass";
+import { createPaintMaterial, getPaintMaterial, lighten, paint, paintedMesh } from "@level/style/paint";
+import {
+  createAwningGeometry,
+  createBandBall,
+  createBeachBall,
+  createBottleGeometry,
+  createBrickGeometry,
+  createBulbRow,
+  createBullseyeGeometry,
+  createBuntingGeometry,
+  createCanGeometry,
+  createCoasterGeometry,
+  createCounterGeometry,
+  createCrate,
+  createCrateGeometry,
+  createCrawlTunnel,
+  createDomino,
+  createDrum,
+  createFlatStarGeometry,
+  createKerbGeometry,
+  createLadder,
+  createLampPost,
+  createPlatform,
+  createPlatformGeometry,
+  createPlinthGeometry,
+  createPostGeometry,
+  createSpinner,
+  createStripedPoleGeometry,
+  createToyBlock,
+  createToyBlockGeometry,
+  type PlatformLook,
+} from "@level/style/sandboxKit";
 import { createSignPlaque, SIGN_BODY_FONT, SIGN_TITLE_FONT } from "@level/style/signPlaque";
+import { createStarGeometry } from "@level/style/starGeometry";
 import { createToyboxClouds } from "@level/style/ToyboxClouds";
 import { createToyboxIslands } from "@level/style/ToyboxIslands";
 import { applyBoxProjectedUVs, createToyMaterial, TOY_PALETTE } from "@level/style/toyStyle";
@@ -216,11 +249,7 @@ export class ProceduralBuilder {
     const tileOptions = { tiled: true, maxAnisotropy: this.maxAnisotropy } as const;
     const floorMat = createToyMaterial(TOY_PALETTE.cream, { ...tileOptions, roughness: 0.5 });
     const baseRockMat = createToyMaterial(TOY_PALETTE.rock, { roughness: 0.7 });
-    const stepMat = createToyMaterial(TOY_PALETTE.sky, { roughness: 0.38 });
-    const slopeMat = createToyMaterial(TOY_PALETTE.lime, { roughness: 0.4 });
     const obstacleMat = createToyMaterial(TOY_PALETTE.coral, { roughness: 0.36 });
-    const kinematicPlatformMat = createToyMaterial(TOY_PALETTE.sunny, { roughness: 0.34 });
-    const floatingPlatformMat = createToyMaterial(TOY_PALETTE.teal, { roughness: 0.36 });
 
     // Station filter: when set, only build the target station + a minimal floor.
     const buildAll = this.stationFilterKey === null;
@@ -297,11 +326,7 @@ export class ProceduralBuilder {
       this.meshes.push(hallFloor);
       this.colliders.push(this.colliderFactory.createFixedCuboid(hallFloor.position, hallFloorSize, 0.7));
 
-      const boundaryWallMat = new THREE.MeshStandardMaterial({
-        color: 0x7b8aa5,
-        roughness: 0.45,
-        metalness: 0.08,
-      });
+      // A coral-and-white kerb round the walkway, the same one the vehicle arena has.
       const boundaryWallSize = new THREE.Vector3(0.5, 0.7, hallLength);
       const boundaryEndWallSize = new THREE.Vector3(
         hallWidth - boundaryWallSize.x * 2,
@@ -310,38 +335,38 @@ export class ProceduralBuilder {
       );
       const boundaryWallY = -1.0 + boundaryWallSize.y * 0.5;
       const boundaryEndWallZ = hallLength * 0.5 - boundaryEndWallSize.z * 0.5;
-      this.createFixedStaticBox(
-        "ShowcaseBoundaryWall_L",
-        boundaryWallSize,
-        new THREE.Vector3(-hallWidth * 0.5 + boundaryWallSize.x * 0.5, boundaryWallY, showcaseCenterZ),
-        new THREE.Euler(),
-        boundaryWallMat,
-        "showcase-boundary",
-      );
-      this.createFixedStaticBox(
-        "ShowcaseBoundaryWall_R",
-        boundaryWallSize,
-        new THREE.Vector3(hallWidth * 0.5 - boundaryWallSize.x * 0.5, boundaryWallY, showcaseCenterZ),
-        new THREE.Euler(),
-        boundaryWallMat,
-        "showcase-boundary",
-      );
-      this.createFixedStaticBox(
-        "ShowcaseBoundaryWall_Entrance",
-        boundaryEndWallSize,
-        new THREE.Vector3(0, boundaryWallY, showcaseCenterZ + boundaryEndWallZ),
-        new THREE.Euler(),
-        boundaryWallMat,
-        "showcase-boundary",
-      );
-      this.createFixedStaticBox(
-        "ShowcaseBoundaryWall_End",
-        boundaryEndWallSize,
-        new THREE.Vector3(0, boundaryWallY, showcaseCenterZ - boundaryEndWallZ),
-        new THREE.Euler(),
-        boundaryWallMat,
-        "showcase-boundary",
-      );
+      const boundaryWalls: Array<[string, THREE.Vector3, THREE.Vector3]> = [
+        [
+          "ShowcaseBoundaryWall_L",
+          boundaryWallSize,
+          new THREE.Vector3(-hallWidth * 0.5 + boundaryWallSize.x * 0.5, boundaryWallY, showcaseCenterZ),
+        ],
+        [
+          "ShowcaseBoundaryWall_R",
+          boundaryWallSize,
+          new THREE.Vector3(hallWidth * 0.5 - boundaryWallSize.x * 0.5, boundaryWallY, showcaseCenterZ),
+        ],
+        [
+          "ShowcaseBoundaryWall_Entrance",
+          boundaryEndWallSize,
+          new THREE.Vector3(0, boundaryWallY, showcaseCenterZ + boundaryEndWallZ),
+        ],
+        [
+          "ShowcaseBoundaryWall_End",
+          boundaryEndWallSize,
+          new THREE.Vector3(0, boundaryWallY, showcaseCenterZ - boundaryEndWallZ),
+        ],
+      ];
+      for (const [name, size, position] of boundaryWalls) {
+        this.addFixedModel(
+          paintedMesh(createKerbGeometry(size, 4), name),
+          name,
+          size,
+          position,
+          new THREE.Euler(),
+          "showcase-boundary",
+        );
+      }
 
       // ── Floating sparkle particles throughout the corridor ──
       const sparkles = new SparkleParticles({
@@ -506,25 +531,11 @@ export class ProceduralBuilder {
       const stationColorIdx = SHOWCASE_STATION_ORDER.indexOf(stationKeys[i] ?? stationKeys[0]);
       const stationColor = stationColors[stationColorIdx] ?? 0xffffff;
 
-      // Low lamp post at each station — sits on the pedestal edge.
-      const postMat = new THREE.MeshStandardMaterial({ color: 0x606878, roughness: 0.4, metalness: 0.3 });
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 3.5, 8), postMat);
-      post.position.set(-bayWidth / 2 + 2, bayTopY + 1.75, z);
-      post.castShadow = true;
-      post.name = `StationLamp${i}`;
-      this.scene.add(post);
-      this.meshes.push(post);
-
-      // Glowing lamp head — emissive + bloom stands in for a real light (no per-pixel light cost).
-      const lampMat = new THREE.MeshStandardMaterial({
-        color: stationColor,
-        emissive: stationColor,
-        emissiveIntensity: 2.6,
-        roughness: 0.1,
-      });
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 12), lampMat);
-      lamp.position.set(-bayWidth / 2 + 2, bayTopY + 3.7, z);
-      lamp.name = `StationLampHead${i}`;
+      // A striped lamp post on the pedestal's edge. The globe glows and blooms in place of a
+      // real light, which would cost every pixel it reaches.
+      const lamp = createLampPost(stationColor);
+      lamp.position.set(-bayWidth / 2 + 2, bayTopY, z);
+      lamp.name = `StationLamp${i}`;
       this.scene.add(lamp);
       this.meshes.push(lamp);
     }
@@ -571,40 +582,34 @@ export class ProceduralBuilder {
     // --- Per-station geometry (gated by isTarget) ---
 
     if (isTarget("steps")) {
-      // Rough plane section (materials + footing). Kept inside the showcase corridor.
-      const roughPlane = new THREE.Mesh(new THREE.BoxGeometry(10, 0.6, 10), obstacleMat);
-      roughPlane.position.set(20, bayTopY + 0.3, zSteps + 2);
-      roughPlane.rotation.set(-0.08, 0.12, 0.06);
-      roughPlane.name = "RoughPlane_col";
-      roughPlane.receiveShadow = true;
-      this.scene.add(roughPlane);
-      this.meshes.push(roughPlane);
-      roughPlane.updateWorldMatrix(true, false);
-      this.colliders.push(this.colliderFactory.createTrimesh(roughPlane));
+      // A big tilted board: uneven footing, and a slope for the loose toys to roll down.
+      const boardSize = new THREE.Vector3(10, 0.6, 10);
+      this.addFixedModel(
+        createPlatform(boardSize, { color: TOY_PALETTE.coral, mark: "star" }, "RoughPlane"),
+        "RoughPlane",
+        boardSize,
+        new THREE.Vector3(20, bayTopY + 0.3, zSteps + 2),
+        new THREE.Euler(-0.08, 0.12, 0.06),
+      );
 
-      // Step series
-      const addStep = (name: string, size: THREE.Vector3, pos: THREE.Vector3) => {
-        const step = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z), stepMat);
-        step.position.copy(pos);
-        step.name = name;
-        step.receiveShadow = true;
-        this.scene.add(step);
-        this.meshes.push(step);
-        step.updateWorldMatrix(true, false);
-        this.colliders.push(this.colliderFactory.createTrimesh(step));
-      };
-      addStep("Step0_col", new THREE.Vector3(4, 0.14, 0.55), new THREE.Vector3(-8, bayTopY + 0.07, zSteps - 6));
-      addStep("Step1_col", new THREE.Vector3(4, 0.14, 0.55), new THREE.Vector3(-8, bayTopY + 0.07, zSteps - 5));
-      addStep("Step2_col", new THREE.Vector3(4, 0.14, 0.55), new THREE.Vector3(-8, bayTopY + 0.07, zSteps - 4));
-      addStep("Step3_col", new THREE.Vector3(4, 0.14, 0.55), new THREE.Vector3(-8, bayTopY + 0.07, zSteps - 3));
-      addStep("Step4_col", new THREE.Vector3(4, 0.2, 4), new THREE.Vector3(-8, bayTopY + 0.1, zSteps));
+      // Four low sills the hero steps over without jumping, then a low platform.
+      const addStep = (name: string, size: THREE.Vector3, pos: THREE.Vector3, look: PlatformLook) =>
+        this.addFixedModel(createPlatform(size, look, name), name, size, pos);
+      const sill = new THREE.Vector3(4, 0.14, 0.55);
+      [TOY_PALETTE.sunny, TOY_PALETTE.tangerine, TOY_PALETTE.coral, TOY_PALETTE.bubblegum].forEach((color, i) => {
+        addStep(`Step${i}`, sill, new THREE.Vector3(-8, bayTopY + 0.07, zSteps - 6 + i), { color });
+      });
+      addStep("Step4", new THREE.Vector3(4, 0.2, 4), new THREE.Vector3(-8, bayTopY + 0.1, zSteps), {
+        color: TOY_PALETTE.sunny,
+        mark: "star",
+      });
       this.createSectionLabel(
         "Steps & Autostep\nAutomatic stair climbing",
         new THREE.Vector3(0, 2.0, zSteps + 3),
         8.4,
         1.75,
       );
-      this.createStaircase(new THREE.Vector3(8, bayTopY, zSteps - 6), 10, 0.14, 0.78, 4.8, stepMat);
+      this.createStaircase(new THREE.Vector3(8, bayTopY, zSteps - 6), 10, 0.14, 0.78, 4.8);
       this.createStepsPhysicsPlayground(zSteps, bayTopY);
     } // end steps
 
@@ -619,11 +624,8 @@ export class ProceduralBuilder {
         const width = 6.0;
         const length = THREE.MathUtils.clamp(desiredRise / Math.max(0.001, Math.sin(angle)), 3.6, 11.5);
 
-        const slope = new THREE.Mesh(new THREE.BoxGeometry(width, thickness, length), slopeMat);
         // Positive X rotation drops the +Z end: the low end faces the player walking in from +Z
         // and the ramp climbs away toward -Z (the coin trail in CoinLayout follows that rise).
-        slope.rotation.x = angle;
-
         // Place the low end's top edge flush with the bay surface, inside the pedestal footprint.
         const cos = Math.cos(angle);
         const sin = Math.sin(angle);
@@ -635,13 +637,35 @@ export class ProceduralBuilder {
         const centerZ = lowEndZ - lowEndLocalZ;
 
         const laneX = [-10, 0, 10][i] ?? 0;
-        slope.position.set(laneX, centerY, centerZ);
-        slope.name = `Slope${Math.round(deg)}_col`;
-        slope.receiveShadow = true;
-        this.scene.add(slope);
-        this.meshes.push(slope);
-        slope.updateWorldMatrix(true, false);
-        this.colliders.push(this.colliderFactory.createTrimesh(slope));
+        const name = `Slope${Math.round(deg)}`;
+        const size = new THREE.Vector3(width, thickness, length);
+        // Green walks, yellow slows the climb, red slides back: the tread says which.
+        const color = [TOY_PALETTE.mint, TOY_PALETTE.sunny, TOY_PALETTE.coral][i] ?? TOY_PALETTE.mint;
+        this.addFixedModel(
+          createPlatform(size, { color, mark: "forward", rails: true }, name),
+          name,
+          size,
+          new THREE.Vector3(laneX, centerY, centerZ),
+          new THREE.Euler(angle, 0, 0),
+        );
+
+        // Two posts hold up the high end, set in a little so their tops are inside the ramp.
+        const postInset = 0.3;
+        const postZ = centerZ - length * 0.5 * cos - thickness * 0.5 * sin + postInset;
+        const postHeight = length * sin - thickness * cos - postInset * Math.tan(angle) + 0.15;
+        const posts: THREE.BufferGeometry[] = [];
+        for (const side of [-1, 1]) {
+          const postX = side * (width / 2 - 0.7);
+          for (const part of createPostGeometry(postHeight, 0.14, color)) posts.push(part.translate(postX, 0, 0));
+          this.addFixedBox(
+            new THREE.Vector3(laneX + postX, bayTopY + postHeight / 2, postZ),
+            new THREE.Vector3(0.28, postHeight, 0.28),
+          );
+        }
+        const postMesh = paintedMesh(posts, `${name}Posts`);
+        postMesh.position.set(laneX, bayTopY, postZ);
+        this.scene.add(postMesh);
+        this.meshes.push(postMesh);
       });
       this.createSectionLabel(
         "Slopes\n23.5\u00B0 \u2022 43.1\u00B0 \u2022 62.7\u00B0",
@@ -655,8 +679,35 @@ export class ProceduralBuilder {
 
     if (isTarget("movement")) {
       // Combined movement bay: ladder + crouch + rope in a single platform stage.
-      this.createLadder("MainLadder", new THREE.Vector3(14, bayTopY, zMovement), 4.2, obstacleMat);
-      this.createCrouchCourse(new THREE.Vector3(0, bayTopY, zMovement), obstacleMat);
+      this.createLadder("MainLadder", new THREE.Vector3(14, bayTopY, zMovement), 4.2);
+      // The rope hangs from a striped mast with an arm, set back out of the swing's reach
+      // (InteractableSystem anchors the rope at the end of the arm).
+      const mastHeight = 6.5;
+      const armLength = 3.8;
+      const mast = paintedMesh(
+        [
+          ...createStripedPoleGeometry(mastHeight, 0.15, TOY_PALETTE.coral),
+          paint(
+            new THREE.CylinderGeometry(0.09, 0.09, armLength + 0.3, 12)
+              .rotateZ(Math.PI / 2)
+              .translate(armLength / 2 + 0.15, mastHeight - 0.2, 0),
+            TOY_PALETTE.white,
+          ),
+          paint(
+            new THREE.SphereGeometry(0.16, 14, 10).translate(armLength + 0.3, mastHeight - 0.2, 0),
+            TOY_PALETTE.sunny,
+          ),
+        ],
+        "RopeMast_col",
+      );
+      mast.position.set(-14 - armLength, bayTopY, zMovement + 2);
+      this.scene.add(mast);
+      this.meshes.push(mast);
+      this.addFixedBox(
+        new THREE.Vector3(-14 - armLength, bayTopY + mastHeight / 2, zMovement + 2),
+        new THREE.Vector3(0.4, mastHeight, 0.4),
+      );
+      this.createCrouchCourse(new THREE.Vector3(0, bayTopY, zMovement));
       this.createSectionLabel(
         "Movement\nW/S climb \u2022 C crouch \u2022 Space jump off rope",
         new THREE.Vector3(0, 3.0, zMovement + 6),
@@ -666,7 +717,7 @@ export class ProceduralBuilder {
     } // end movement
 
     if (isTarget("doubleJump")) {
-      this.createDoubleJumpCourse(new THREE.Vector3(-6, bayTopY, zDoubleJump), stepMat);
+      this.createDoubleJumpCourse(new THREE.Vector3(-6, bayTopY, zDoubleJump));
       this.createSectionLabel(
         "Double Jump\nSpace \u2022 Multi-tier jump platforms",
         new THREE.Vector3(-2, 4.9, zDoubleJump),
@@ -679,583 +730,309 @@ export class ProceduralBuilder {
 
     if (isTarget("grab")) {
       this.createSectionLabel("Grab & Pull\nPress F to grab / release", new THREE.Vector3(0, 2.55, zGrab), 10.2, 2.2);
-      const grabbableMat = new THREE.MeshPhysicalMaterial({
-        color: 0x4fa8d8,
-        roughness: 0.3,
-        metalness: 0.0,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.05,
+      // Three crates to drag, light to heavy: the warmer the colour, the more it weighs.
+      const crates = [
+        { name: "PushCubeS", x: -4, edge: 1.0, color: TOY_PALETTE.sunny, grabWeight: 0.85, mass: 18 },
+        { name: "PushCubeM", x: 0, edge: 1.3, color: TOY_PALETTE.tangerine, grabWeight: 0.6, mass: 30 },
+        { name: "PushCubeL", x: 4.4, edge: 1.6, color: TOY_PALETTE.coral, grabWeight: 0.4, mass: 46 },
+      ];
+      crates.forEach((crate, i) => {
+        const size = new THREE.Vector3(crate.edge, crate.edge, crate.edge);
+        this.createDynamicBox(
+          crate.name,
+          new THREE.Vector3(crate.x, bayTopY + crate.edge / 2, zGrab - 0.5),
+          size,
+          createCrate(size, crate.color, crate.name),
+          {
+            grabbable: true,
+            grabWeight: crate.grabWeight,
+            mass: crate.mass,
+            linearDamping: 0.5 + i * 0.06,
+            angularDamping: 1.1 + i * 0.1,
+          },
+        );
       });
-      this.createDynamicBox(
-        "PushCubeS",
-        new THREE.Vector3(-4, bayTopY + 0.5, zGrab - 0.5),
-        new THREE.Vector3(1.0, 1.0, 1.0),
-        grabbableMat,
-        { grabbable: true, grabWeight: 0.85, mass: 18, linearDamping: 0.5, angularDamping: 1.1 },
-      );
-      this.createDynamicBox(
-        "PushCubeM",
-        new THREE.Vector3(0, bayTopY + 0.65, zGrab - 0.5),
-        new THREE.Vector3(1.3, 1.3, 1.3),
-        grabbableMat,
-        { grabbable: true, grabWeight: 0.6, mass: 30, linearDamping: 0.56, angularDamping: 1.2 },
-      );
-      this.createDynamicBox(
-        "PushCubeL",
-        new THREE.Vector3(4.4, bayTopY + 0.8, zGrab - 0.5),
-        new THREE.Vector3(1.6, 1.6, 1.6),
-        grabbableMat,
-        { grabbable: true, grabWeight: 0.4, mass: 46, linearDamping: 0.62, angularDamping: 1.3 },
-      );
-      this.createDynamicBox(
-        "PushCubeTinyA",
-        new THREE.Vector3(2.2, bayTopY + 0.25, zGrab + 3),
-        new THREE.Vector3(0.5, 0.5, 0.5),
-        obstacleMat,
-        { grabbable: false, mass: 7.5, linearDamping: 0.42, angularDamping: 0.9 },
-      );
-      this.createDynamicBox(
-        "PushCubeTinyB",
-        new THREE.Vector3(-2.2, bayTopY + 0.25, zGrab + 3),
-        new THREE.Vector3(0.5, 0.5, 0.5),
-        obstacleMat,
-        { grabbable: false, mass: 7.5, linearDamping: 0.42, angularDamping: 0.9 },
-      );
-      // A low curb behind the boxes: push one into it and it stops; the player can hop it.
-      this.createFixedStaticBox(
+      // Two small blocks to kick about: too light to need grabbing.
+      const tiny = new THREE.Vector3(0.5, 0.5, 0.5);
+      [
+        { name: "PushCubeTinyA", x: 2.2, color: TOY_PALETTE.grape, accent: TOY_PALETTE.sunny },
+        { name: "PushCubeTinyB", x: -2.2, color: TOY_PALETTE.berry, accent: TOY_PALETTE.sky },
+      ].forEach((block) => {
+        this.createDynamicBox(
+          block.name,
+          new THREE.Vector3(block.x, bayTopY + 0.25, zGrab + 3),
+          tiny,
+          createToyBlock(tiny, block.color, block.accent, block.name),
+          { grabbable: false, mass: 7.5, linearDamping: 0.42, angularDamping: 0.9 },
+        );
+      });
+      // A low kerb behind the crates: push one into it and it stops; the player can hop it.
+      const curbSize = new THREE.Vector3(16, 0.45, 0.5);
+      this.addFixedModel(
+        paintedMesh(createKerbGeometry(curbSize, 1), "GrabCurb"),
         "GrabCurb",
-        new THREE.Vector3(16, 0.45, 0.5),
+        curbSize,
         new THREE.Vector3(0, bayTopY + 0.225, zGrab - 4.6),
-        new THREE.Euler(),
-        obstacleMat,
       );
-      this.createSpinningToy(new THREE.Vector3(14, 2.5, zGrab - 2), obstacleMat);
+      this.createSpinningToy(new THREE.Vector3(14, 2.5, zGrab - 2));
     } // end grab
 
     if (isTarget("throw")) {
       this.createSectionLabel(
         "Pick Up & Throw\nF to pick up \u2022 LMB to throw \u2022 C to drop",
-        new THREE.Vector3(0, 3.6, zThrow + 5),
+        // Over the awning like a marquee, clear of the targets.
+        new THREE.Vector3(0, bayTopY + 5.75, zThrow - 4.3),
         11.0,
         2.25,
       );
 
-      // ── THROW STATION — CARNIVAL GALLERY ENVIRONMENT ──────────────────────
+      // ── THROW STATION: A FAIRGROUND KNOCK-DOWN STALL ──────────────────────
       //
-      // Layout (viewed from above, player spawns at zThrow+4 facing -Z):
+      // Seen from above; the player walks in from +Z facing the targets.
       //
-      //   zThrow+4   PLAYER SPAWN (facing toward targets)
-      //   zThrow+2   ──── Throwing line (glowing floor strip) ────
-      //   zThrow+1   ┌──Shelf──┐  Pickup objects on display shelf
-      //   zThrow     │         │
-      //   zThrow-1   └─────────┘
-      //   zThrow-2   ┌─LANE─┬─LANE─┬─LANE─┐  Three target lanes
-      //              │Bottle│Brick │ Cans  │
-      //   zThrow-3   │      │ Wall │       │
-      //   zThrow-4   └──────┴──────┴───────┘
-      //   zThrow-5   ═══ BACKDROP WALL (catches debris) ═══
+      //   +2.5   counter (3 throwables)   stand here   counter (3 throwables)
+      //   +1.2   ───────────────── throwing line ─────────────────
+      //    0     lane            lane            lane
+      //   -2.5   bottles         brick wall      cans        on three counters
+      //   -3.4   target board    target board    target board
+      //   -4.4   ═══════════ striped back wall under an awning ═══════════
       //
-      //   x:  -8 ──── -5 ──── 0 ──── +5 ──── +8
-
-      const targetZ = zThrow - 2.45;
-      const throwLineZ = zThrow + 1.7;
-      const throwMarkZ = zThrow + 2.45;
-      const pickupConsoleZ = zThrow + 2.55;
-      const backdropZ = zThrow - 4.35;
-      const laneStartZ = throwLineZ - 0.35;
-      const laneEndZ = targetZ + 0.9;
-      const laneLength = laneStartZ - laneEndZ;
-      const laneThemes = [
-        { x: -5, color: 0x4aa6ff, glow: 0x77d7ff, name: "Bottle" },
-        { x: 0, color: 0xff7a38, glow: 0xffb066, name: "Impact" },
-        { x: 5, color: 0x54df94, glow: 0x94ffc2, name: "Can" },
+      //   x:     -5              0               +5
+      //
+      // Everything fixed is one painted model, built around the middle of the bay floor.
+      const targetZ = -2.45;
+      const lanes = [
+        { x: -5, color: TOY_PALETTE.sky },
+        { x: 0, color: TOY_PALETTE.coral },
+        { x: 5, color: TOY_PALETTE.mint },
       ] as const;
-      const addStaticMesh = (mesh: THREE.Mesh, name: string, withCollider = true): THREE.Mesh => {
-        mesh.name = name;
+      const boothOrigin = new THREE.Vector3(0, bayTopY, zThrow);
+      const booth: THREE.BufferGeometry[] = [];
+      const place = (parts: THREE.BufferGeometry[], x: number, y: number, z: number): void => {
+        for (const part of parts) booth.push(part.translate(x, y, z));
+      };
+      /** A piece the size of its collider, centred at (x, y, z) from the booth's origin. */
+      const solid = (parts: THREE.BufferGeometry[], size: THREE.Vector3, x: number, y: number, z: number): void => {
+        place(parts, x, y, z);
+        this.addFixedBox(new THREE.Vector3(x, y, z).add(boothOrigin), size, new THREE.Euler(), "throw-station");
+      };
+      const flat = (geometry: THREE.BufferGeometry): THREE.BufferGeometry => geometry.rotateX(-Math.PI / 2);
+
+      // The floor mat, a lane to each target, and where to stand.
+      const deckSize = new THREE.Vector3(19.2, 0.18, 10.4);
+      const deckTop = deckSize.y;
+      solid(createPlatformGeometry(deckSize, { color: TOY_PALETTE.cream }), deckSize, 0, deckSize.y / 2, -0.15);
+      for (const lane of lanes) {
+        const laneSize = new THREE.Vector3(3.4, 0.02, 3.1);
+        place(createPlatformGeometry(laneSize, { color: lane.color, mark: "forward" }), lane.x, deckTop + 0.01, -0.55);
+      }
+      place(createKerbGeometry(new THREE.Vector3(13.6, 0.008, 0.16), 0.8), 0, deckTop + 0.006, 1.2);
+      place(
+        [
+          paint(flat(new THREE.CircleGeometry(1.3, 48)), TOY_PALETTE.coral).translate(0, 0.012, 0),
+          paint(flat(new THREE.CircleGeometry(1.05, 48)), TOY_PALETTE.white).translate(0, 0.018, 0),
+          paint(createFlatStarGeometry(0.66), TOY_PALETTE.sunny).translate(0, 0.022, 0),
+        ],
+        0,
+        deckTop,
+        2.6,
+      );
+
+      // The back wall catches whatever is thrown: striped panels in a coral frame.
+      const wallSize = new THREE.Vector3(18.8, 4.2, 0.34);
+      solid(
+        [paint(new RoundedBoxGeometry(wallSize.x, wallSize.y, wallSize.z, 3, 0.08), TOY_PALETTE.coral)],
+        wallSize,
+        0,
+        2.25,
+        -4.39,
+      );
+      const panelsSize = new THREE.Vector3(16.9, 3.25, 0.16);
+      const panelCount = 13;
+      const panels: THREE.BufferGeometry[] = [];
+      for (let i = 0; i < panelCount; i++) {
+        const width = panelsSize.x / panelCount;
+        panels.push(
+          paint(
+            new THREE.BoxGeometry(width, panelsSize.y, panelsSize.z).translate(
+              (i + 0.5) * width - panelsSize.x / 2,
+              0,
+              0,
+            ),
+            i % 2 ? lighten(TOY_PALETTE.sunny, 0.45) : TOY_PALETTE.cream,
+          ),
+        );
+      }
+      solid(panels, panelsSize, 0, 1.75, -4.27);
+
+      // A sign board with a row of stars, bulbs under it, and an awning over the lot.
+      const signSize = new THREE.Vector3(9.8, 0.48, 0.5);
+      const stars = [-3.6, -1.8, 0, 1.8, 3.6].map((x) =>
+        paint(createStarGeometry(0.17, 0.03), TOY_PALETTE.white).translate(x, 0, signSize.z / 2 - 0.01),
+      );
+      solid(
+        [paint(new RoundedBoxGeometry(signSize.x, signSize.y, signSize.z, 3, 0.1), TOY_PALETTE.sunny), ...stars],
+        signSize,
+        0,
+        3.82,
+        -4.23,
+      );
+      place(createAwningGeometry(19.6, 1.15, 0.3, TOY_PALETTE.coral), 0, 4.66, -4.58);
+      const bulbs = createBulbRow(9, 16);
+      bulbs.position.set(0, bayTopY + 3.46, zThrow - 3.94);
+      this.scene.add(bulbs);
+      this.meshes.push(bulbs);
+
+      // A stack of blocks at each side, carrying a pole; bunting runs between the poles.
+      const towerSize = new THREE.Vector3(1.05, 3.2, 1.2);
+      const blockSize = new THREE.Vector3(towerSize.x, towerSize.y / 3, towerSize.z);
+      const towerColors = [
+        [TOY_PALETTE.sky, TOY_PALETTE.sunny, TOY_PALETTE.mint],
+        [TOY_PALETTE.mint, TOY_PALETTE.coral, TOY_PALETTE.sky],
+      ];
+      [-8.25, 8.25].forEach((x, side) => {
+        const tower: THREE.BufferGeometry[] = [];
+        towerColors[side].forEach((color, level) => {
+          for (const part of createToyBlockGeometry(blockSize, color, TOY_PALETTE.white)) {
+            tower.push(part.translate(0, (level - 1) * blockSize.y, 0));
+          }
+        });
+        solid(tower, towerSize, x, 0.02 + towerSize.y / 2, -0.1);
+        place(createStripedPoleGeometry(1.3, 0.07, TOY_PALETTE.coral), x, 0.02 + towerSize.y, -0.1);
+      });
+      place(createBuntingGeometry(16.5, 0.55), 0, 4.5, -0.1);
+
+      // Two counters hold the things to throw, each on its own coaster.
+      const counterSize = new THREE.Vector3(4.2, 0.72, 1.85);
+      for (const x of [-5.8, 5.8]) {
+        solid(createCounterGeometry(counterSize, TOY_PALETTE.coral), counterSize, x, counterSize.y / 2, 2.55);
+      }
+      const coasterColors = [TOY_PALETTE.sky, TOY_PALETTE.sunny, TOY_PALETTE.mint];
+      [-6.65, -5.4, -4.15, 4.15, 5.4, 6.65].forEach((x, i) => {
+        const coaster = createCoasterGeometry(0.44, coasterColors[i % 3]).map((part) => part.scale(1, 0.3, 1));
+        place(coaster, x, counterSize.y, 2.11);
+      });
+
+      // Spare crates stacked in the back corners.
+      for (const side of [-1, 1]) {
+        const lower = new THREE.Vector3(1.25, 0.8, 1.05);
+        const upper = new THREE.Vector3(0.8, 0.52, 0.8);
+        solid(createCrateGeometry(lower, TOY_PALETTE.sunny), lower, side * 8.05, 0.4, -2.2);
+        solid(createCrateGeometry(upper, TOY_PALETTE.sky), upper, side * 8.39, 1.06, -2.06);
+      }
+
+      // Each lane ends in a target board, with a counter in front of it for the targets.
+      const boardSize = new THREE.Vector3(3.1, 2.3, 0.18);
+      for (const lane of lanes) {
+        solid(
+          [
+            paint(new RoundedBoxGeometry(boardSize.x, boardSize.y, boardSize.z, 3, 0.07), lane.color),
+            paint(new RoundedBoxGeometry(2.72, 1.92, 0.04, 2, 0.015), TOY_PALETTE.white).translate(0, 0, 0.09),
+            ...createBullseyeGeometry(0.8).map((ring) => ring.translate(0, 0.08, 0.1)),
+          ],
+          boardSize,
+          lane.x,
+          1.52,
+          targetZ - 0.95,
+        );
+        const tableSize = lane.x === 0 ? new THREE.Vector3(3.55, 0.78, 2.45) : new THREE.Vector3(3.2, 0.72, 2.3);
+        solid(createCounterGeometry(tableSize, lane.color), tableSize, lane.x, tableSize.y / 2, targetZ);
+      }
+
+      const boothMesh = paintedMesh(booth, "ThrowBooth_col");
+      boothMesh.position.copy(boothOrigin);
+      this.scene.add(boothMesh);
+      this.meshes.push(boothMesh);
+
+      // ── Targets ──
+      const addTarget = (
+        mesh: THREE.Mesh,
+        position: THREE.Vector3,
+        collider: RAPIER.ColliderDesc,
+        linearDamping: number,
+        angularDamping: number,
+      ): void => {
+        mesh.position.copy(position);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
         this.scene.add(mesh);
         this.meshes.push(mesh);
-        if (withCollider) {
-          mesh.updateWorldMatrix(true, false);
-          this.colliders.push(this.colliderFactory.createTrimesh(mesh));
-        }
-        return mesh;
-      };
-      const addFixedCuboidCollider = (center: THREE.Vector3, size: THREE.Vector3, kind = "throw-station"): void => {
         const body = this.physicsWorld.world.createRigidBody(
-          RAPIER.RigidBodyDesc.fixed().setTranslation(center.x, center.y, center.z),
+          RAPIER.RigidBodyDesc.dynamic().setTranslation(position.x, position.y, position.z),
         );
-        body.userData = { kind };
-        const collider = this.physicsWorld.world.createCollider(
-          RAPIER.ColliderDesc.cuboid(size.x / 2, size.y / 2, size.z / 2)
-            .setFriction(0.7)
-            .setCollisionGroups(COLLISION_GROUP_WORLD),
-          body,
-        );
+        body.setLinearDamping(linearDamping);
+        body.setAngularDamping(angularDamping);
+        this.physicsWorld.world.createCollider(collider.setCollisionGroups(COLLISION_GROUP_WORLD), body);
+        body.userData = { kind: "throwable" };
         this.bodies.push(body);
-        this.colliders.push(collider);
+        this.dynamicBodiesArr.push({
+          mesh,
+          body,
+          prevPos: position.clone(),
+          currPos: position.clone(),
+          prevQuat: new THREE.Quaternion(),
+          currQuat: new THREE.Quaternion(),
+          hasPose: false,
+        });
       };
+      const paintMaterial = getPaintMaterial();
+      const targetsZ = zThrow + targetZ;
 
-      const throwShellMat = new THREE.MeshPhysicalMaterial({
-        color: 0xff6a1a,
-        roughness: 0.28,
-        metalness: 0.0,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.08,
-        emissive: 0x9a3100,
-        emissiveIntensity: 0.12,
-      });
-      const throwPanelMat = new THREE.MeshStandardMaterial({
-        color: 0x1f2734,
-        roughness: 0.72,
-        metalness: 0.18,
-      });
-      const throwDeckMat = new THREE.MeshStandardMaterial({
-        color: 0x2b3240,
-        roughness: 0.82,
-        metalness: 0.08,
-      });
-      const throwTrimMat = new THREE.MeshStandardMaterial({
-        color: 0x0b141f,
-        roughness: 0.24,
-        metalness: 0.2,
-        emissive: 0x52d6ff,
-        emissiveIntensity: 1.65,
-      });
-      const throwGlowMat = new THREE.MeshStandardMaterial({
-        color: 0x090a0d,
-        roughness: 0.15,
-        metalness: 0.0,
-        emissive: 0xff934d,
-        emissiveIntensity: 2.2,
-      });
-      const throwMarkOuterMat = new THREE.MeshStandardMaterial({
-        color: 0xff7b2e,
-        roughness: 0.28,
-        metalness: 0.0,
-        emissive: 0xaa3200,
-        emissiveIntensity: 0.16,
-      });
-      throwMarkOuterMat.polygonOffset = true;
-      throwMarkOuterMat.polygonOffsetFactor = -2;
-      throwMarkOuterMat.polygonOffsetUnits = -4;
-      const throwMarkInnerMat = new THREE.MeshStandardMaterial({
-        color: 0x263140,
-        roughness: 0.72,
-        metalness: 0.16,
-      });
-      throwMarkInnerMat.polygonOffset = true;
-      throwMarkInnerMat.polygonOffsetFactor = -3;
-      throwMarkInnerMat.polygonOffsetUnits = -5;
-      const throwMarkTrimMat = new THREE.MeshStandardMaterial({
-        color: 0x151c24,
-        roughness: 0.18,
-        metalness: 0.0,
-        emissive: 0xff964f,
-        emissiveIntensity: 1.8,
-      });
-      throwMarkTrimMat.polygonOffset = true;
-      throwMarkTrimMat.polygonOffsetFactor = -4;
-      throwMarkTrimMat.polygonOffsetUnits = -6;
-      const throwSupportMat = new THREE.MeshStandardMaterial({
-        color: 0x637184,
-        roughness: 0.4,
-        metalness: 0.45,
-      });
-
-      const arenaBase = new THREE.Mesh(new RoundedBoxGeometry(19.2, 0.18, 10.4, 4, 0.08), throwDeckMat);
-      arenaBase.position.set(0, bayTopY + 0.09, zThrow - 0.15);
-      arenaBase.receiveShadow = true;
-      addStaticMesh(arenaBase, "ThrowArenaBase_col", false);
-      addFixedCuboidCollider(new THREE.Vector3(0, bayTopY + 0.09, zThrow - 0.15), new THREE.Vector3(19.2, 0.18, 10.4));
-
-      const centralRunway = new THREE.Mesh(new RoundedBoxGeometry(12.2, 0.08, 3.0, 4, 0.05), throwPanelMat);
-      centralRunway.position.set(0, bayTopY + 0.14, zThrow - 0.75);
-      centralRunway.receiveShadow = true;
-      addStaticMesh(centralRunway, "ThrowRunway_col", false);
-      addFixedCuboidCollider(new THREE.Vector3(0, bayTopY + 0.14, zThrow - 0.75), new THREE.Vector3(12.2, 0.08, 3.0));
-
-      const throwDiscOuter = new THREE.Mesh(new THREE.CircleGeometry(1.65, 40), throwMarkOuterMat);
-      throwDiscOuter.rotation.x = -Math.PI / 2;
-      throwDiscOuter.position.set(0, bayTopY + 0.187, throwMarkZ);
-      addStaticMesh(throwDiscOuter, "ThrowDiscOuter_col", false);
-
-      const throwDiscInner = new THREE.Mesh(new THREE.CircleGeometry(1.12, 40), throwMarkInnerMat);
-      throwDiscInner.rotation.x = -Math.PI / 2;
-      throwDiscInner.position.set(0, bayTopY + 0.189, throwMarkZ);
-      addStaticMesh(throwDiscInner, "ThrowDiscInner_col", false);
-
-      const throwDiscRing = new THREE.Mesh(new THREE.RingGeometry(1.19, 1.34, 48), throwMarkTrimMat);
-      throwDiscRing.rotation.x = -Math.PI / 2;
-      throwDiscRing.position.set(0, bayTopY + 0.191, throwMarkZ);
-      addStaticMesh(throwDiscRing, "ThrowDiscRing", false);
-
-      const throwLine = new THREE.Mesh(new THREE.PlaneGeometry(13.6, 0.18), throwMarkTrimMat);
-      throwLine.rotation.x = -Math.PI / 2;
-      throwLine.position.set(0, bayTopY + 0.192, throwLineZ);
-      addStaticMesh(throwLine, "ThrowLine", false);
-
-      const overheadFrame = new THREE.Mesh(new RoundedBoxGeometry(18.8, 4.2, 0.34, 4, 0.08), throwShellMat);
-      overheadFrame.position.set(0, bayTopY + 2.25, backdropZ - 0.04);
-      addStaticMesh(overheadFrame, "ThrowBackdropFrame_col", false);
-      addFixedCuboidCollider(
-        new THREE.Vector3(0, bayTopY + 2.25, backdropZ - 0.04),
-        new THREE.Vector3(18.8, 4.2, 0.34),
-      );
-
-      const backdropInset = new THREE.Mesh(new THREE.BoxGeometry(16.9, 3.25, 0.16), throwPanelMat);
-      backdropInset.position.set(0, bayTopY + 1.75, backdropZ + 0.08);
-      backdropInset.receiveShadow = true;
-      addStaticMesh(backdropInset, "ThrowBackdrop_col", false);
-      addFixedCuboidCollider(
-        new THREE.Vector3(0, bayTopY + 1.75, backdropZ + 0.08),
-        new THREE.Vector3(16.9, 3.25, 0.16),
-      );
-
-      const backdropHeader = new THREE.Mesh(new RoundedBoxGeometry(9.8, 0.48, 0.5, 4, 0.08), throwGlowMat);
-      backdropHeader.position.set(0, bayTopY + 3.82, backdropZ + 0.12);
-      addStaticMesh(backdropHeader, "ThrowBackdropHeader", false);
-      addFixedCuboidCollider(new THREE.Vector3(0, bayTopY + 3.82, backdropZ + 0.12), new THREE.Vector3(9.8, 0.48, 0.5));
-
-      for (const px of [-8.25, 8.25]) {
-        const tower = new THREE.Mesh(new RoundedBoxGeometry(1.05, 3.2, 1.2, 4, 0.07), throwSupportMat);
-        tower.position.set(px, bayTopY + 1.62, zThrow - 0.1);
-        tower.castShadow = true;
-        tower.receiveShadow = true;
-        addStaticMesh(tower, `ThrowSideTower_${px < 0 ? "L" : "R"}_col`, false);
-        addFixedCuboidCollider(new THREE.Vector3(px, bayTopY + 1.62, zThrow - 0.1), new THREE.Vector3(1.05, 3.2, 1.2));
-
-        const towerStrip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.5, 0.14), throwTrimMat);
-        towerStrip.position.set(px + (px < 0 ? 0.34 : -0.34), bayTopY + 1.7, zThrow + 0.05);
-        addStaticMesh(towerStrip, `ThrowSideTowerGlow_${px < 0 ? "L" : "R"}`, false);
-      }
-
-      const consoleShellMat = new THREE.MeshPhysicalMaterial({
-        color: 0xf46b2c,
-        roughness: 0.34,
-        metalness: 0.0,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.08,
-        emissive: 0x6d2500,
-        emissiveIntensity: 0.08,
-      });
-      const consoleTopMat = new THREE.MeshStandardMaterial({
-        color: 0x253140,
-        roughness: 0.6,
-        metalness: 0.25,
-      });
-      for (const side of [-1, 1]) {
-        const consoleX = side * 5.8;
-        const console = new THREE.Mesh(new RoundedBoxGeometry(4.2, 0.72, 1.85, 4, 0.07), consoleShellMat);
-        console.position.set(consoleX, bayTopY + 0.36, pickupConsoleZ);
-        console.castShadow = true;
-        console.receiveShadow = true;
-        addStaticMesh(console, `ThrowPickupConsole_${side < 0 ? "L" : "R"}_col`, false);
-        addFixedCuboidCollider(
-          new THREE.Vector3(consoleX, bayTopY + 0.36, pickupConsoleZ),
-          new THREE.Vector3(4.2, 0.72, 1.85),
-        );
-
-        const consoleTop = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.08, 1.18), consoleTopMat);
-        consoleTop.position.set(consoleX, bayTopY + 0.73, pickupConsoleZ - 0.05);
-        addStaticMesh(consoleTop, `ThrowPickupConsoleTop_${side < 0 ? "L" : "R"}`, false);
-      }
-
-      const pickupPadXs = [-6.65, -5.4, -4.15, 4.15, 5.4, 6.65];
-      for (const padX of pickupPadXs) {
-        const padBase = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.05, 24), throwPanelMat);
-        padBase.position.set(padX, bayTopY + 0.73, pickupConsoleZ - 0.44);
-        addStaticMesh(padBase, `ThrowPickupPadBase_${padX.toFixed(2)}`, false);
-
-        const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.05, 24), throwTrimMat);
-        pad.position.set(padX, bayTopY + 0.77, pickupConsoleZ - 0.44);
-        addStaticMesh(pad, `ThrowPickupPad_${padX.toFixed(2)}`, false);
-      }
-
-      const propCrateMat = new THREE.MeshStandardMaterial({
-        color: 0x4a5568,
-        roughness: 0.55,
-        metalness: 0.32,
-      });
-      const propAccentMat = new THREE.MeshStandardMaterial({
-        color: 0x131920,
-        roughness: 0.18,
-        metalness: 0.08,
-        emissive: 0xff8a4d,
-        emissiveIntensity: 1.2,
-      });
-      for (const side of [-1, 1]) {
-        const propX = side * 8.05;
-        const propZ = zThrow - 2.2;
-
-        const crateBase = new THREE.Mesh(new RoundedBoxGeometry(1.25, 0.8, 1.05, 3, 0.05), propCrateMat);
-        crateBase.position.set(propX, bayTopY + 0.4, propZ);
-        crateBase.castShadow = true;
-        crateBase.receiveShadow = true;
-        addStaticMesh(crateBase, `ThrowPropCrateBase_${side < 0 ? "L" : "R"}`, false);
-        addFixedCuboidCollider(new THREE.Vector3(propX, bayTopY + 0.4, propZ), new THREE.Vector3(1.25, 0.8, 1.05));
-
-        const crateTop = new THREE.Mesh(new RoundedBoxGeometry(0.8, 0.52, 0.8, 3, 0.04), propCrateMat);
-        crateTop.position.set(propX + side * 0.34, bayTopY + 1.06, propZ + 0.14);
-        crateTop.castShadow = true;
-        crateTop.receiveShadow = true;
-        addStaticMesh(crateTop, `ThrowPropCrateTop_${side < 0 ? "L" : "R"}`, false);
-        addFixedCuboidCollider(
-          new THREE.Vector3(propX + side * 0.34, bayTopY + 1.06, propZ + 0.14),
-          new THREE.Vector3(0.8, 0.52, 0.8),
-        );
-
-        for (let i = 0; i < 3; i++) {
-          const canister = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.58, 12), propAccentMat);
-          canister.position.set(propX + side * (-0.35 + i * 0.24), bayTopY + 0.3, zThrow + 3.05);
-          addStaticMesh(canister, `ThrowPropCanister_${side < 0 ? "L" : "R"}_${i}`, false);
-        }
-      }
-
-      for (const side of [-1, 1]) {
-        for (let i = 0; i < 3; i++) {
-          const decal = new THREE.Mesh(
-            new THREE.BoxGeometry(0.55, 0.015, 0.4),
-            new THREE.MeshStandardMaterial({
-              color: 0x15181d,
-              roughness: 0.2,
-              metalness: 0.0,
-              emissive: i === 1 ? 0xff934d : 0x52d6ff,
-              emissiveIntensity: 1.3,
-            }),
-          );
-          decal.position.set(side * 7.4, bayTopY + 0.11, zThrow + 1.15 - i * 1.15);
-          decal.rotation.y = side * 0.42;
-          addStaticMesh(decal, `ThrowEdgeDecal_${side < 0 ? "L" : "R"}_${i}`, false);
-        }
-      }
-
-      for (const theme of laneThemes) {
-        const laneDeck = new THREE.Mesh(new RoundedBoxGeometry(3.4, 0.12, laneLength + 1.1, 4, 0.04), throwPanelMat);
-        laneDeck.position.set(theme.x, bayTopY + 0.13, (laneStartZ + laneEndZ) * 0.5);
-        laneDeck.receiveShadow = true;
-        addStaticMesh(laneDeck, `ThrowLaneDeck_${theme.name}`, false);
-
-        const laneBorder = new THREE.Mesh(
-          new THREE.BoxGeometry(3.05, 0.04, laneLength + 0.4),
-          new THREE.MeshStandardMaterial({
-            color: 0x0b0d11,
-            roughness: 0.18,
-            metalness: 0.0,
-            emissive: theme.color,
-            emissiveIntensity: 1.4,
-          }),
-        );
-        laneBorder.position.set(theme.x, bayTopY + 0.2, (laneStartZ + laneEndZ) * 0.5);
-        addStaticMesh(laneBorder, `ThrowLaneBorder_${theme.name}`, false);
-
-        const laneGuide = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, laneLength + 0.7), throwTrimMat);
-        laneGuide.position.set(theme.x, bayTopY + 0.24, (laneStartZ + laneEndZ) * 0.5);
-        addStaticMesh(laneGuide, `ThrowLaneGuide_${theme.name}`, false);
-
-        const laneBackboard = new THREE.Mesh(
-          new RoundedBoxGeometry(3.1, 2.3, 0.18, 4, 0.06),
-          new THREE.MeshStandardMaterial({
-            color: 0x202631,
-            roughness: 0.7,
-            metalness: 0.18,
-            emissive: theme.color,
-            emissiveIntensity: 0.16,
-          }),
-        );
-        laneBackboard.position.set(theme.x, bayTopY + 1.52, targetZ - 0.95);
-        addStaticMesh(laneBackboard, `ThrowLaneBackboard_${theme.name}`, false);
-        addFixedCuboidCollider(
-          new THREE.Vector3(theme.x, bayTopY + 1.52, targetZ - 0.95),
-          new THREE.Vector3(3.1, 2.3, 0.18),
-        );
-
-        const laneHalo = new THREE.Mesh(
-          new RoundedBoxGeometry(2.5, 0.18, 0.16, 4, 0.04),
-          new THREE.MeshStandardMaterial({
-            color: 0x111317,
-            roughness: 0.2,
-            metalness: 0.0,
-            emissive: theme.glow,
-            emissiveIntensity: 2.0,
-          }),
-        );
-        laneHalo.position.set(theme.x, bayTopY + 2.42, targetZ - 0.77);
-        addStaticMesh(laneHalo, `ThrowLaneHalo_${theme.name}`, false);
-      }
-
-      const bottlePedestal = new THREE.Mesh(
-        new RoundedBoxGeometry(3.2, 0.72, 2.3, 4, 0.06),
-        new THREE.MeshStandardMaterial({
-          color: 0x305f9a,
-          roughness: 0.45,
-          metalness: 0.22,
-        }),
-      );
-      bottlePedestal.position.set(-5, bayTopY + 0.36, targetZ);
-      bottlePedestal.receiveShadow = true;
-      addStaticMesh(bottlePedestal, "BottlePedestal_col", false);
-      addFixedCuboidCollider(new THREE.Vector3(-5, bayTopY + 0.36, targetZ), new THREE.Vector3(3.2, 0.72, 2.3));
-
-      const bottlePedestalTop = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.08, 1.6), throwPanelMat);
-      bottlePedestalTop.position.set(-5, bayTopY + 0.74, targetZ);
-      addStaticMesh(bottlePedestalTop, "BottlePedestalTop", false);
-
-      const bottleMat = new THREE.MeshStandardMaterial({
-        color: 0xf4e2c8,
-        roughness: 0.24,
-        metalness: 0.05,
-      });
+      // Lane 1: six milk bottles in a pyramid.
       const bottleR = 0.12;
       const bottleH = 0.22;
-      const bottleBaseX = -5;
-      const bottleTop = bayTopY + 0.74;
+      const bottleGeometry = createBottleGeometry(bottleR, bottleH * 2, TOY_PALETTE.sky);
       const bottleSpacing = bottleR * 2.8;
-      [
-        [bottleBaseX - bottleSpacing, bottleBaseX, bottleBaseX + bottleSpacing],
-        [bottleBaseX - bottleSpacing * 0.5, bottleBaseX + bottleSpacing * 0.5],
-        [bottleBaseX],
-      ].forEach((row, rowIdx) => {
-        row.forEach((x) => {
-          const y = bottleTop + bottleH + rowIdx * bottleH * 2;
-          const mesh = new THREE.Mesh(new THREE.CylinderGeometry(bottleR * 0.65, bottleR, bottleH * 2, 10), bottleMat);
-          mesh.position.set(x, y, targetZ);
-          mesh.castShadow = true;
-          mesh.receiveShadow = true;
-          this.scene.add(mesh);
-          this.meshes.push(mesh);
-          const bd = RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, targetZ);
-          const body = this.physicsWorld.world.createRigidBody(bd);
-          body.setLinearDamping(0.18);
-          body.setAngularDamping(0.48);
-          this.physicsWorld.world.createCollider(
-            RAPIER.ColliderDesc.cylinder(bottleH, bottleR)
-              .setFriction(0.5)
-              .setRestitution(0.15)
-              .setMass(0.72)
-              .setCollisionGroups(COLLISION_GROUP_WORLD),
-            body,
+      [[-1, 0, 1], [-0.5, 0.5], [0]].forEach((row, rowIdx) => {
+        for (const slot of row) {
+          addTarget(
+            new THREE.Mesh(bottleGeometry, paintMaterial),
+            new THREE.Vector3(-5 + slot * bottleSpacing, bayTopY + 0.74 + bottleH + rowIdx * bottleH * 2, targetsZ),
+            RAPIER.ColliderDesc.cylinder(bottleH, bottleR).setFriction(0.5).setRestitution(0.15).setMass(0.72),
+            0.18,
+            0.48,
           );
-          body.userData = { kind: "throwable" };
-          this.bodies.push(body);
-          this.dynamicBodiesArr.push({
-            mesh,
-            body,
-            prevPos: new THREE.Vector3(x, y, targetZ),
-            currPos: new THREE.Vector3(x, y, targetZ),
-            prevQuat: new THREE.Quaternion(),
-            currQuat: new THREE.Quaternion(),
-            hasPose: false,
-          });
-        });
+        }
       });
 
-      const impactPedestal = new THREE.Mesh(new RoundedBoxGeometry(3.55, 0.78, 2.45, 4, 0.06), throwShellMat);
-      impactPedestal.position.set(0, bayTopY + 0.39, targetZ);
-      impactPedestal.receiveShadow = true;
-      addStaticMesh(impactPedestal, "ImpactPedestal_col", false);
-      addFixedCuboidCollider(new THREE.Vector3(0, bayTopY + 0.39, targetZ), new THREE.Vector3(3.55, 0.78, 2.45));
-
-      const impactFace = new THREE.Mesh(
-        new THREE.BoxGeometry(2.7, 1.7, 0.1),
-        new THREE.MeshStandardMaterial({
-          color: 0x31160d,
-          roughness: 0.65,
-          metalness: 0.1,
-          emissive: 0xff7a38,
-          emissiveIntensity: 0.18,
-        }),
+      // Lane 2: a wall of toy bricks.
+      const brickSize = new THREE.Vector3(0.4, 0.25, 0.22);
+      const brickGeometries = [TOY_PALETTE.coral, TOY_PALETTE.sunny, TOY_PALETTE.sky, TOY_PALETTE.mint].map((color) =>
+        createBrickGeometry(brickSize, color),
       );
-      impactFace.position.set(0, bayTopY + 1.18, targetZ - 0.78);
-      addStaticMesh(impactFace, "ImpactLaneFace", false);
-
-      const targetMat = new THREE.MeshStandardMaterial({
-        color: 0xb52e2e,
-        roughness: 0.62,
-        metalness: 0.04,
-        emissive: 0x240707,
-        emissiveIntensity: 0.08,
-      });
       for (let row = 0; row < 5; row++) {
         for (let col = 0; col < 6; col++) {
-          const brickW = 0.4;
-          const brickH = 0.25;
-          const brickD = 0.22;
-          const xOff = row % 2 === 0 ? 0 : brickW * 0.5;
-          const x = (col - 2.5) * brickW + xOff;
-          const y = bayTopY + 0.79 + brickH * 0.5 + row * brickH;
+          const xOff = row % 2 === 0 ? 0 : brickSize.x * 0.5;
           this.createDynamicBox(
             `Target_${row}_${col}`,
-            new THREE.Vector3(x, y, targetZ),
-            new THREE.Vector3(brickW, brickH, brickD),
-            targetMat,
+            new THREE.Vector3(
+              (col - 2.5) * brickSize.x + xOff,
+              bayTopY + 0.79 + brickSize.y * 0.5 + row * brickSize.y,
+              targetsZ,
+            ),
+            brickSize,
+            new THREE.Mesh(brickGeometries[(row + col) % brickGeometries.length], paintMaterial),
             { mass: 0.65, linearDamping: 0.35, angularDamping: 0.9 },
           );
         }
       }
 
-      const canPedestal = new THREE.Mesh(
-        new RoundedBoxGeometry(3.2, 0.72, 2.3, 4, 0.06),
-        new THREE.MeshStandardMaterial({
-          color: 0x287653,
-          roughness: 0.42,
-          metalness: 0.25,
-        }),
-      );
-      canPedestal.position.set(5, bayTopY + 0.36, targetZ);
-      canPedestal.receiveShadow = true;
-      addStaticMesh(canPedestal, "CanPedestal_col", false);
-      addFixedCuboidCollider(new THREE.Vector3(5, bayTopY + 0.36, targetZ), new THREE.Vector3(3.2, 0.72, 2.3));
-
-      const canPedestalTop = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.08, 1.6), throwPanelMat);
-      canPedestalTop.position.set(5, bayTopY + 0.74, targetZ);
-      addStaticMesh(canPedestalTop, "CanPedestalTop", false);
-
-      const canMat = new THREE.MeshStandardMaterial({
-        color: 0xc8d0d5,
-        roughness: 0.22,
-        metalness: 0.84,
-      });
+      // Lane 3: ten tin cans in a pyramid.
       const canR = 0.1;
       const canH = 0.14;
-      const canBaseX = 5;
-      const canTop = bayTopY + 0.74;
+      const canGeometries = [TOY_PALETTE.coral, TOY_PALETTE.sky, TOY_PALETTE.sunny].map((color) =>
+        createCanGeometry(canR, canH * 2, color),
+      );
       const canSpacing = canR * 2.7;
-      [
-        [-1.5, -0.5, 0.5, 1.5].map((i) => canBaseX + i * canSpacing),
-        [-1, 0, 1].map((i) => canBaseX + i * canSpacing),
-        [-0.5, 0.5].map((i) => canBaseX + i * canSpacing),
-        [canBaseX],
-      ].forEach((row, rowIdx) => {
-        row.forEach((x) => {
-          const y = canTop + canH + rowIdx * canH * 2;
-          const mesh = new THREE.Mesh(new THREE.CylinderGeometry(canR, canR, canH * 2, 8), canMat);
-          mesh.position.set(x, y, targetZ);
-          mesh.castShadow = true;
-          this.scene.add(mesh);
-          this.meshes.push(mesh);
-          const bd = RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, targetZ);
-          const body = this.physicsWorld.world.createRigidBody(bd);
-          body.setLinearDamping(0.24);
-          body.setAngularDamping(0.64);
-          this.physicsWorld.world.createCollider(
-            RAPIER.ColliderDesc.cylinder(canH, canR)
-              .setFriction(0.3)
-              .setRestitution(0.35)
-              .setMass(0.16)
-              .setCollisionGroups(COLLISION_GROUP_WORLD),
-            body,
+      [[-1.5, -0.5, 0.5, 1.5], [-1, 0, 1], [-0.5, 0.5], [0]].forEach((row, rowIdx) => {
+        row.forEach((slot, i) => {
+          addTarget(
+            new THREE.Mesh(canGeometries[(rowIdx + i) % canGeometries.length], paintMaterial),
+            new THREE.Vector3(5 + slot * canSpacing, bayTopY + 0.74 + canH + rowIdx * canH * 2, targetsZ),
+            RAPIER.ColliderDesc.cylinder(canH, canR).setFriction(0.3).setRestitution(0.35).setMass(0.16),
+            0.24,
+            0.64,
           );
-          body.userData = { kind: "throwable" };
-          this.bodies.push(body);
-          this.dynamicBodiesArr.push({
-            mesh,
-            body,
-            prevPos: new THREE.Vector3(x, y, targetZ),
-            currPos: new THREE.Vector3(x, y, targetZ),
-            prevQuat: new THREE.Quaternion(),
-            currQuat: new THREE.Quaternion(),
-            hasPose: false,
-          });
         });
       });
     } // end throw
@@ -1285,7 +1062,7 @@ export class ProceduralBuilder {
         "x",
         0.5,
         5,
-        kinematicPlatformMat,
+        { color: TOY_PALETTE.sunny, mark: "sideways" },
       );
       this.createKinematicPlatform(
         "ElevatePlatform",
@@ -1294,7 +1071,7 @@ export class ProceduralBuilder {
         "yRotate",
         0.5,
         2,
-        kinematicPlatformMat,
+        { color: TOY_PALETTE.coral, mark: "lift" },
       );
       this.createKinematicPlatform(
         "RotatePlatform",
@@ -1303,7 +1080,7 @@ export class ProceduralBuilder {
         "rotateY",
         0.5,
         0,
-        kinematicPlatformMat,
+        { color: TOY_PALETTE.grape, mark: "spin" },
       );
       this.createSectionLabel(
         "Moving Platforms\nSide \u2022 Elevating \u2022 Rotating",
@@ -1319,30 +1096,13 @@ export class ProceduralBuilder {
       // Platform stage B: readable physics interactions.
       // A pad launches at 1.9 times a jump's speed: about 7 m up, whether or not jump is held.
       const boostPadJumpMultiplier = 1.9;
-      const boostPlatformMat = new THREE.MeshPhysicalMaterial({
-        color: 0x6cf7c9,
-        roughness: 0.22,
-        metalness: 0.0,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.08,
-        emissive: 0x21d19d,
-        emissiveIntensity: 0.18,
-      });
-      const drumPlatformMat = new THREE.MeshPhysicalMaterial({
-        color: 0xffd36b,
-        roughness: 0.22,
-        metalness: 0.0,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.08,
-        emissive: 0xffaa1f,
-        emissiveIntensity: 0.16,
-      });
-      this.createFixedStaticBox(
+      const boostSize = new THREE.Vector3(5.2, 0.28, 5.2);
+      this.addFixedModel(
+        createPlatform(boostSize, { color: TOY_PALETTE.mint, mark: "boost" }, "BoostPlatformStatic"),
         "BoostPlatformStatic",
-        new THREE.Vector3(5.2, 0.28, 5.2),
+        boostSize,
         new THREE.Vector3(-12, bayTopY + 0.14, zPlatformsPhysics + 2.25),
         new THREE.Euler(),
-        boostPlatformMat,
         "boost-platform",
         { jumpBoostMultiplier: boostPadJumpMultiplier, autoBounce: true },
       );
@@ -1353,13 +1113,12 @@ export class ProceduralBuilder {
         9.5,
         "rotateX",
         0.85,
-        drumPlatformMat,
       );
       this.createFloatingPlatform(
         "BoostMovingPlatform",
         new THREE.Vector3(4.2, 0.22, 4.2),
         new THREE.Vector3(12, bayTopY + 1.15, zPlatformsPhysics - 2.75),
-        floatingPlatformMat,
+        { color: TOY_PALETTE.sunny, mark: "boost", pod: true },
         { lockX: false, lockY: false, lockZ: true, rotX: true, rotY: false, rotZ: true },
         { minX: 8, maxX: 16, speedX: 2.35 },
         { kind: "boost-platform", jumpBoostMultiplier: boostPadJumpMultiplier, autoBounce: true },
@@ -1511,7 +1270,12 @@ export class ProceduralBuilder {
       const name = `Adventure${platform.name}`;
       if (platform.ride) {
         const { axis, speed, amplitude } = platform.ride;
-        this.createKinematicPlatform(name, size, center, axis, speed, amplitude, materialFor(platform.color));
+        // Rides hover between the islands: a pod underneath, and a mark for which way they go.
+        this.createKinematicPlatform(name, size, center, axis, speed, amplitude, {
+          color: TOY_PALETTE[platform.color],
+          mark: axis === "x" ? "sideways" : "lift",
+          pod: true,
+        });
         return;
       }
       this.createFixedStaticBox(name, size, center, new THREE.Euler(), materialFor(platform.color));
@@ -1552,26 +1316,15 @@ export class ProceduralBuilder {
         materialFor("sunny"),
       );
     }
-    this.createCrouchCourse(at(ADVENTURE_TUNNEL), materialFor("coral"));
-    this.createLadder(
-      "AdventureLadder",
-      at(ADVENTURE_LADDER.base),
-      ADVENTURE_LADDER.height,
-      createToyMaterial(TOY_PALETTE.white, { roughness: 0.4 }),
-    );
+    this.createCrouchCourse(at(ADVENTURE_TUNNEL));
+    this.createLadder("AdventureLadder", at(ADVENTURE_LADDER.base), ADVENTURE_LADDER.height);
 
-    const crateMat = new THREE.MeshPhysicalMaterial({
-      color: 0x4fa8d8,
-      roughness: 0.3,
-      clearcoat: 1,
-      clearcoatRoughness: 0.05,
-    });
-    const crate = ADVENTURE_CRATE.size;
+    const crateSize = new THREE.Vector3(ADVENTURE_CRATE.size, ADVENTURE_CRATE.size, ADVENTURE_CRATE.size);
     this.createDynamicBox(
       "AdventureCrate",
       at(ADVENTURE_CRATE.position),
-      new THREE.Vector3(crate, crate, crate),
-      crateMat,
+      crateSize,
+      createCrate(crateSize, TOY_PALETTE.tangerine, "AdventureCrate"),
       {
         grabbable: true,
         grabWeight: 0.6,
@@ -1671,7 +1424,8 @@ export class ProceduralBuilder {
     name: string,
     position: THREE.Vector3,
     size: THREE.Vector3,
-    material: THREE.Material,
+    /** A material for a plain box of `size`, or a finished model that fits it. */
+    look: THREE.Material | THREE.Mesh,
     options?: {
       grabbable?: boolean;
       grabWeight?: number;
@@ -1685,10 +1439,23 @@ export class ProceduralBuilder {
       roundness?: number;
     },
   ): void {
-    const geometry = options?.rounded
-      ? new RoundedBoxGeometry(size.x, size.y, size.z, 4, options.roundness ?? Math.min(size.x, size.y, size.z) * 0.12)
-      : new THREE.BoxGeometry(size.x, size.y, size.z);
-    const mesh = new THREE.Mesh(geometry, material);
+    let mesh: THREE.Mesh;
+    if (look instanceof THREE.Mesh) {
+      mesh = look;
+      // A grabbable glows when the player can take hold of it, so it cannot share the paint.
+      if (options?.grabbable) mesh.material = createPaintMaterial();
+    } else {
+      const geometry = options?.rounded
+        ? new RoundedBoxGeometry(
+            size.x,
+            size.y,
+            size.z,
+            4,
+            options.roundness ?? Math.min(size.x, size.y, size.z) * 0.12,
+          )
+        : new THREE.BoxGeometry(size.x, size.y, size.z);
+      mesh = new THREE.Mesh(geometry, look);
+    }
     mesh.position.copy(position);
     if (options?.rotation) {
       mesh.rotation.copy(options.rotation);
@@ -1739,7 +1506,8 @@ export class ProceduralBuilder {
     name: string,
     position: THREE.Vector3,
     radius: number,
-    material: THREE.Material,
+    /** A material for a plain sphere of `radius`, or a finished model that fits it. */
+    look: THREE.Material | THREE.Mesh,
     options?: {
       mass?: number;
       linearDamping?: number;
@@ -1748,7 +1516,7 @@ export class ProceduralBuilder {
       friction?: number;
     },
   ): void {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 24, 20), material);
+    const mesh = look instanceof THREE.Mesh ? look : new THREE.Mesh(new THREE.SphereGeometry(radius, 24, 20), look);
     mesh.position.copy(position);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -1786,49 +1554,42 @@ export class ProceduralBuilder {
     });
   }
 
+  /** Loose toys on the tilted board: push them and they roll or topple down it. */
   private createStepsPhysicsPlayground(zSteps: number, bayTopY: number): void {
-    const rollerBeachMat = this.createShowcasePropMaterial("frosted-sphere", 0x8adfff, 0x5fd3ff);
-    const rollerPinballMat = this.createShowcasePropMaterial("reactor-sphere", 0x6f81ff, 0xff72ba);
-    const cubeMat = this.createShowcasePropMaterial("gloss-panel", 0x2e475e, 0x78d8ff);
-    const slabMat = this.createShowcasePropMaterial("matte-panel", 0x35363c, 0xffab59);
-    this.registerAnimatedMaterial(rollerPinballMat, 0.22, 2.2);
-    this.registerAnimatedMaterial(cubeMat, 0.16, 1.7);
-    this.registerAnimatedMaterial(slabMat, 0.14, 1.9);
-
     this.createDynamicSphere(
       "StepsRollerA",
       new THREE.Vector3(15.6, bayTopY + 1.3, zSteps + 1.4),
       0.72,
-      rollerBeachMat,
+      createBeachBall(0.72, "StepsRollerA"),
       { mass: 9, linearDamping: 0.1, angularDamping: 0.12, restitution: 0.16 },
     );
     this.createDynamicSphere(
       "StepsRollerB",
       new THREE.Vector3(18.5, bayTopY + 1.35, zSteps + 2.5),
       0.62,
-      rollerPinballMat,
+      createBandBall(0.62, TOY_PALETTE.grape, "StepsRollerB"),
       { mass: 7.5, linearDamping: 0.1, angularDamping: 0.12, restitution: 0.14 },
     );
+    const block = new THREE.Vector3(1.15, 1.15, 1.15);
     this.createDynamicBox(
       "StepsPanelCube",
       new THREE.Vector3(16.9, bayTopY + 1.05, zSteps + 2.05),
-      new THREE.Vector3(1.15, 1.15, 1.15),
-      cubeMat,
-      { mass: 14, linearDamping: 0.28, angularDamping: 0.82, rounded: true, roundness: 0.16 },
+      block,
+      createToyBlock(block, TOY_PALETTE.mint, TOY_PALETTE.coral, "StepsPanelCube"),
+      { mass: 14, linearDamping: 0.28, angularDamping: 0.82 },
     );
+    const slab = new THREE.Vector3(0.4, 2.05, 1.55);
     this.createDynamicBox(
       "StepsSignalSlab",
       new THREE.Vector3(19.2, bayTopY + 1.22, zSteps + 0.7),
-      new THREE.Vector3(0.4, 2.05, 1.55),
-      slabMat,
+      slab,
+      createDomino(slab, [3, 5], TOY_PALETTE.sky, "StepsSignalSlab"),
       {
         mass: 18,
         linearDamping: 0.42,
         angularDamping: 0.96,
         restitution: 0.08,
         rotation: new THREE.Euler(0, 0.28, 0),
-        rounded: true,
-        roundness: 0.08,
       },
     );
   }
@@ -1908,117 +1669,69 @@ export class ProceduralBuilder {
     });
   }
 
+  /** Things to drive into: crates, balls and two big dominoes, all light enough to fly. */
   private createVehicleCrashPlayground(zVehicles: number, bayTopY: number): void {
-    const cubeMat = this.createShowcasePropMaterial("gloss-panel", 0x35516e, 0x86deff);
-    const targetSphereMat = this.createShowcasePropMaterial("frosted-sphere", 0x8dd9ff, 0xffbf6e);
-    const reactorSphereMat = this.createShowcasePropMaterial("reactor-sphere", 0x6b75ff, 0x8effdf);
-    const wallMat = this.createShowcasePropMaterial("matte-panel", 0x39332d, 0xff9d52);
-    this.registerAnimatedMaterial(cubeMat, 0.18, 1.8);
-    this.registerAnimatedMaterial(targetSphereMat, 0.14, 2.1);
-    this.registerAnimatedMaterial(reactorSphereMat, 0.24, 1.9);
-    this.registerAnimatedMaterial(wallMat, 0.12, 1.6);
-
-    this.createDynamicBox(
-      "CrashCubeA",
-      new THREE.Vector3(-2.5, bayTopY + 0.72, zVehicles - 3.4),
-      new THREE.Vector3(1.25, 1.25, 1.25),
-      cubeMat,
-      {
-        mass: 7.5,
-        linearDamping: 0.12,
-        angularDamping: 0.32,
-        friction: 0.32,
-        restitution: 0.16,
-        rounded: true,
-        roundness: 0.18,
-      },
-    );
-    this.createDynamicBox(
-      "CrashCubeB",
-      new THREE.Vector3(0.2, bayTopY + 0.62, zVehicles - 6.0),
-      new THREE.Vector3(1.05, 1.05, 1.05),
-      cubeMat,
-      {
-        mass: 5.8,
-        linearDamping: 0.1,
-        angularDamping: 0.28,
-        friction: 0.28,
-        restitution: 0.18,
-        rounded: true,
-        roundness: 0.14,
-      },
-    );
-    this.createDynamicBox(
-      "CrashCubeC",
-      new THREE.Vector3(2.9, bayTopY + 0.82, zVehicles - 4.6),
-      new THREE.Vector3(1.45, 1.45, 1.45),
-      cubeMat,
-      {
-        mass: 9.6,
-        linearDamping: 0.14,
-        angularDamping: 0.36,
-        friction: 0.34,
-        restitution: 0.14,
-        rounded: true,
-        roundness: 0.2,
-      },
-    );
+    const crates = [
+      { name: "CrashCubeA", x: -2.5, z: -3.4, edge: 1.25, color: TOY_PALETTE.sunny, mass: 7.5, friction: 0.32 },
+      { name: "CrashCubeB", x: 0.2, z: -6.0, edge: 1.05, color: TOY_PALETTE.sky, mass: 5.8, friction: 0.28 },
+      { name: "CrashCubeC", x: 2.9, z: -4.6, edge: 1.45, color: TOY_PALETTE.mint, mass: 9.6, friction: 0.34 },
+    ];
+    for (const crate of crates) {
+      const size = new THREE.Vector3(crate.edge, crate.edge, crate.edge);
+      this.createDynamicBox(
+        crate.name,
+        new THREE.Vector3(crate.x, bayTopY + crate.edge / 2 + 0.1, zVehicles + crate.z),
+        size,
+        createCrate(size, crate.color, crate.name),
+        {
+          mass: crate.mass,
+          linearDamping: 0.12,
+          angularDamping: 0.32,
+          friction: crate.friction,
+          restitution: 0.16,
+        },
+      );
+    }
     this.createDynamicSphere(
       "CrashSphereA",
       new THREE.Vector3(-5.2, bayTopY + 0.74, zVehicles - 7.2),
       0.74,
-      targetSphereMat,
+      createBeachBall(0.74, "CrashSphereA"),
       { mass: 3.6, linearDamping: 0.04, angularDamping: 0.06, restitution: 0.42, friction: 0.22 },
     );
     this.createDynamicSphere(
       "CrashSphereB",
       new THREE.Vector3(5.1, bayTopY + 0.88, zVehicles - 8.1),
       0.88,
-      reactorSphereMat,
+      createBandBall(0.88, TOY_PALETTE.bubblegum, "CrashSphereB"),
       { mass: 4.8, linearDamping: 0.05, angularDamping: 0.08, restitution: 0.36, friction: 0.24 },
     );
-    this.createDynamicBox(
-      "CrashWallA",
-      new THREE.Vector3(-0.9, bayTopY + 1.16, zVehicles - 9.1),
-      new THREE.Vector3(0.42, 2.15, 1.95),
-      wallMat,
-      {
-        mass: 10.5,
-        linearDamping: 0.18,
-        angularDamping: 0.42,
-        friction: 0.36,
-        restitution: 0.14,
-        rotation: new THREE.Euler(0, 0.34, 0),
-        rounded: true,
-        roundness: 0.08,
-      },
-    );
-    this.createDynamicBox(
-      "CrashWallB",
-      new THREE.Vector3(2.8, bayTopY + 1.04, zVehicles - 11.0),
-      new THREE.Vector3(0.36, 1.95, 1.5),
-      wallMat,
-      {
-        mass: 8.4,
-        linearDamping: 0.16,
-        angularDamping: 0.38,
-        friction: 0.34,
-        restitution: 0.16,
-        rotation: new THREE.Euler(0, -0.22, 0),
-        rounded: true,
-        roundness: 0.07,
-      },
-    );
+    const dominoes = [
+      { name: "CrashWallA", size: new THREE.Vector3(0.42, 2.15, 1.95), x: -0.9, y: 1.16, z: -9.1, turn: 0.34 },
+      { name: "CrashWallB", size: new THREE.Vector3(0.36, 1.95, 1.5), x: 2.8, y: 1.04, z: -11.0, turn: -0.22 },
+    ];
+    dominoes.forEach((domino, i) => {
+      this.createDynamicBox(
+        domino.name,
+        new THREE.Vector3(domino.x, bayTopY + domino.y, zVehicles + domino.z),
+        domino.size,
+        createDomino(domino.size, i === 0 ? [6, 4] : [2, 5], TOY_PALETTE.coral, domino.name),
+        {
+          mass: i === 0 ? 10.5 : 8.4,
+          linearDamping: i === 0 ? 0.18 : 0.16,
+          angularDamping: i === 0 ? 0.42 : 0.38,
+          friction: i === 0 ? 0.36 : 0.34,
+          restitution: i === 0 ? 0.14 : 0.16,
+          rotation: new THREE.Euler(0, domino.turn, 0),
+        },
+      );
+    });
   }
 
   private createMaterialsPhysicsProps(base: THREE.Vector3, bayWidth: number): void {
     const edgeX = Math.max(18, bayWidth * 0.36);
     const glassMat = this.createShowcasePropMaterial("frosted-sphere", 0xbfe9ff, 0x72e7ef);
-    const panelMat = this.createShowcasePropMaterial("gloss-panel", 0x5b6070, 0xc698ff);
-    const wallMat = this.createShowcasePropMaterial("matte-panel", 0x293445, 0x9de88c);
     this.registerAnimatedMaterial(glassMat, 0.12, 1.4);
-    this.registerAnimatedMaterial(panelMat, 0.16, 1.8);
-    this.registerAnimatedMaterial(wallMat, 0.12, 1.7);
 
     this.createDynamicSphere(
       "MaterialsGlassOrb",
@@ -2027,185 +1740,120 @@ export class ProceduralBuilder {
       glassMat,
       { mass: 10.5, linearDamping: 0.1, angularDamping: 0.14, restitution: 0.18, friction: 0.3 },
     );
+    const cube = new THREE.Vector3(1.2, 1.2, 1.2);
     this.createDynamicBox(
       "MaterialsIridescentCube",
       new THREE.Vector3(edgeX, base.y + 0.82, base.z - 4.25),
-      new THREE.Vector3(1.2, 1.2, 1.2),
-      panelMat,
-      { mass: 18, linearDamping: 0.26, angularDamping: 0.78, rounded: true, roundness: 0.14 },
+      cube,
+      createCrate(cube, TOY_PALETTE.lilac, "MaterialsIridescentCube"),
+      { mass: 18, linearDamping: 0.26, angularDamping: 0.78 },
     );
+    const wall = new THREE.Vector3(0.38, 2.05, 1.2);
     this.createDynamicBox(
       "MaterialsSignalWall",
       new THREE.Vector3(edgeX - 1.4, base.y + 1.08, base.z + 4.9),
-      new THREE.Vector3(0.38, 2.05, 1.2),
-      wallMat,
+      wall,
+      createDomino(wall, [4, 2], TOY_PALETTE.grape, "MaterialsSignalWall"),
       {
         mass: 19,
         linearDamping: 0.42,
         angularDamping: 0.98,
         restitution: 0.05,
         rotation: new THREE.Euler(0, -0.32, 0),
-        rounded: true,
-        roundness: 0.07,
       },
     );
   }
 
-  private createStaircase(
-    base: THREE.Vector3,
-    stepCount: number,
-    rise: number,
-    run: number,
-    width: number,
-    material: THREE.Material,
-  ): void {
+  /**
+   * A flight of solid steps climbing toward +Z from `base`, each tread its own colour so the
+   * rise of every step reads from any angle.
+   */
+  private createStaircase(base: THREE.Vector3, stepCount: number, rise: number, run: number, width: number): void {
+    const treads = [
+      TOY_PALETTE.coral,
+      TOY_PALETTE.tangerine,
+      TOY_PALETTE.sunny,
+      TOY_PALETTE.lime,
+      TOY_PALETTE.mint,
+      TOY_PALETTE.teal,
+      TOY_PALETTE.sky,
+      TOY_PALETTE.lilac,
+      TOY_PALETTE.grape,
+      TOY_PALETTE.bubblegum,
+    ];
+    const parts: THREE.BufferGeometry[] = [];
     for (let i = 0; i < stepCount; i++) {
-      const y = base.y + rise * i + rise * 0.5;
-      const z = base.z + run * i + run * 0.5;
-      const step = new THREE.Mesh(new THREE.BoxGeometry(width, rise, run), material);
-      step.position.set(base.x, y, z);
-      step.castShadow = true;
-      step.receiveShadow = true;
-      step.name = `StairStep${i}_col`;
-      this.scene.add(step);
-      this.meshes.push(step);
-      step.updateWorldMatrix(true, false);
-      this.colliders.push(this.colliderFactory.createTrimesh(step));
+      const size = new THREE.Vector3(width, rise * (i + 1), run);
+      const center = new THREE.Vector3(0, size.y / 2, run * (i + 0.5));
+      for (const part of createPlatformGeometry(size, { color: treads[i % treads.length] })) {
+        parts.push(part.translate(center.x, center.y, center.z));
+      }
+      this.addFixedBox(center.add(base), size);
     }
+    const stairs = paintedMesh(parts, "Staircase_col");
+    stairs.position.copy(base);
+    this.scene.add(stairs);
+    this.meshes.push(stairs);
   }
 
-  private createCrouchCourse(base: THREE.Vector3, material: THREE.Material): void {
+  /**
+   * The crawl tunnel: a low roof on a fence of posts, with a lower bar across each mouth so the
+   * hero has to be crouching before going in.
+   */
+  private createCrouchCourse(base: THREE.Vector3): void {
     const roofY = base.y + 1.29;
     const wallY = base.y + 0.66;
     const gateY = base.y + 1.28;
+    const roof = new THREE.Vector3(2.8, 0.14, 9.6);
+    const wall = new THREE.Vector3(0.18, 1.32, 9.6);
+    const gate = new THREE.Vector3(2.8, 0.24, 0.36);
+    this.addFixedBox(new THREE.Vector3(base.x, roofY, base.z), roof);
+    this.addFixedBox(new THREE.Vector3(base.x - 1.4, wallY, base.z), wall);
+    this.addFixedBox(new THREE.Vector3(base.x + 1.4, wallY, base.z), wall);
+    this.addFixedBox(new THREE.Vector3(base.x, gateY, base.z - 5.04), gate);
+    this.addFixedBox(new THREE.Vector3(base.x, gateY, base.z + 5.04), gate);
 
-    // Replace simple boxes with an arched/angular sci-fi tunnel structure
-    // For colliders we still use boxes as they are simple
-    this.createStaticColliderBox(
-      "CrouchRoof_col",
-      new THREE.Vector3(2.8, 0.14, 9.6),
-      new THREE.Vector3(base.x, roofY, base.z),
-      material,
-    );
-    this.createStaticColliderBox(
-      "CrouchWallL_col",
-      new THREE.Vector3(0.18, 1.32, 9.6),
-      new THREE.Vector3(base.x - 1.4, wallY, base.z),
-      material,
-    );
-    this.createStaticColliderBox(
-      "CrouchWallR_col",
-      new THREE.Vector3(0.18, 1.32, 9.6),
-      new THREE.Vector3(base.x + 1.4, wallY, base.z),
-      material,
-    );
-    this.createStaticColliderBox(
-      "CrouchCeilingGate_col",
-      new THREE.Vector3(2.8, 0.24, 0.36),
-      new THREE.Vector3(base.x, gateY, base.z - 5.04),
-      material,
-    );
-    this.createStaticColliderBox(
-      "CrouchCeilingGateOut_col",
-      new THREE.Vector3(2.8, 0.24, 0.36),
-      new THREE.Vector3(base.x, gateY, base.z + 5.04),
-      material,
-    );
+    const tunnel = createCrawlTunnel(2.8 + wall.x, roofY - roof.y / 2 - base.y, roof.z, "CrouchTunnel_col");
+    tunnel.position.copy(base);
+    this.scene.add(tunnel);
+    this.meshes.push(tunnel);
+  }
 
-    // Visual embellishments (sci-fi arches)
-    const archMat = new THREE.MeshStandardMaterial({
-      color: 0x222222,
-      metalness: 0.15,
-      roughness: 0.6,
-      emissive: 0x0088ff,
-      emissiveIntensity: 1.5,
+  /** Four steps to the top, each higher than the last: the upper three hover. */
+  private createDoubleJumpCourse(base: THREE.Vector3): void {
+    const steps: Array<{ size: THREE.Vector3; offset: THREE.Vector3; look: PlatformLook }> = [
+      {
+        size: new THREE.Vector3(3.2, 0.5, 3.2),
+        offset: new THREE.Vector3(0, 0.25, 0),
+        look: { color: TOY_PALETTE.sky },
+      },
+      {
+        size: new THREE.Vector3(2.8, 0.45, 2.8),
+        offset: new THREE.Vector3(3.2, 1.3, 0),
+        look: { color: TOY_PALETTE.mint, pod: true },
+      },
+      {
+        size: new THREE.Vector3(2.6, 0.45, 2.6),
+        offset: new THREE.Vector3(6.3, 2.9, 0),
+        look: { color: TOY_PALETTE.sunny, pod: true },
+      },
+      {
+        size: new THREE.Vector3(3.8, 0.5, 3.8),
+        offset: new THREE.Vector3(10.2, 4.1, 0),
+        look: { color: TOY_PALETTE.coral, mark: "star", pod: true },
+      },
+    ];
+    steps.forEach((step, i) => {
+      const name = `DoubleJumpStep${i}`;
+      this.addFixedModel(createPlatform(step.size, step.look, name), name, step.size, step.offset.add(base));
     });
-    for (let zOffset = -4; zOffset <= 4; zOffset += 2) {
-      const arch = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.1, 0.2), archMat);
-      arch.position.set(base.x, base.y + 1.4, base.z + zOffset);
-      this.scene.add(arch);
-      this.meshes.push(arch);
-      const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.5, 0.2), archMat);
-      sideL.position.set(base.x - 1.4, base.y + 0.75, base.z + zOffset);
-      this.scene.add(sideL);
-      this.meshes.push(sideL);
-      const sideR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.5, 0.2), archMat);
-      sideR.position.set(base.x + 1.4, base.y + 0.75, base.z + zOffset);
-      this.scene.add(sideR);
-      this.meshes.push(sideR);
-    }
   }
 
-  private createDoubleJumpCourse(base: THREE.Vector3, material: THREE.Material): void {
-    this.createStaticColliderBox(
-      "DoubleJumpStep0_col",
-      new THREE.Vector3(3.2, 0.5, 3.2),
-      new THREE.Vector3(base.x, base.y + 0.25, base.z),
-      material,
-    );
-    this.createStaticColliderBox(
-      "DoubleJumpStep1_col",
-      new THREE.Vector3(2.8, 0.45, 2.8),
-      new THREE.Vector3(base.x + 3.2, base.y + 1.3, base.z),
-      material,
-    );
-    this.createStaticColliderBox(
-      "DoubleJumpStep2_col",
-      new THREE.Vector3(2.6, 0.45, 2.6),
-      new THREE.Vector3(base.x + 6.3, base.y + 2.9, base.z),
-      material,
-    );
-    this.createStaticColliderBox(
-      "DoubleJumpStep3_col",
-      new THREE.Vector3(3.8, 0.5, 3.8),
-      new THREE.Vector3(base.x + 10.2, base.y + 4.1, base.z),
-      material,
-    );
-  }
-
-  private createStaticColliderBox(
-    name: string,
-    size: THREE.Vector3,
-    position: THREE.Vector3,
-    material: THREE.Material,
-  ): void {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z), material);
-    mesh.position.copy(position);
-    mesh.name = name;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    this.scene.add(mesh);
-    this.meshes.push(mesh);
-    mesh.updateWorldMatrix(true, false);
-    this.colliders.push(this.colliderFactory.createTrimesh(mesh));
-  }
-
-  private createLadder(name: string, base: THREE.Vector3, height: number, material: THREE.Material): void {
-    const railGeom = new THREE.BoxGeometry(0.12, height, 0.12);
-    const rungGeom = new THREE.BoxGeometry(1.2, 0.08, 0.1);
-    const leftRail = new THREE.Mesh(railGeom, material);
-    const rightRail = new THREE.Mesh(railGeom, material);
-    leftRail.position.set(base.x - 0.6, base.y + height * 0.5, base.z);
-    rightRail.position.set(base.x + 0.6, base.y + height * 0.5, base.z);
-    leftRail.castShadow = true;
-    rightRail.castShadow = true;
-    leftRail.receiveShadow = true;
-    rightRail.receiveShadow = true;
-    this.scene.add(leftRail);
-    this.scene.add(rightRail);
-    this.meshes.push(leftRail, rightRail);
-
-    const rungCount = Math.max(4, Math.floor(height / 0.45));
-    for (let i = 0; i < rungCount; i++) {
-      const rung = new THREE.Mesh(rungGeom, material);
-      rung.position.set(base.x, base.y + 0.4 + (i * (height - 0.7)) / (rungCount - 1), base.z);
-      rung.castShadow = true;
-      rung.receiveShadow = true;
-      rung.name = `${name}_rung_${i}`;
-      this.scene.add(rung);
-      this.meshes.push(rung);
-    }
-
+  private createLadder(name: string, base: THREE.Vector3, height: number): void {
+    const ladder = createLadder(height, name);
+    ladder.position.copy(base);
+    this.scene.add(ladder);
+    this.meshes.push(ladder);
     const ladderBody = this.physicsWorld.world.createRigidBody(
       RAPIER.RigidBodyDesc.fixed().setTranslation(base.x, base.y + height * 0.5, base.z - 0.1),
     );
@@ -2225,13 +1873,10 @@ export class ProceduralBuilder {
     this.ladderZonesArr.push(ladderZone);
   }
 
-  private createSpinningToy(position: THREE.Vector3, material: THREE.Material): void {
-    // Truncated cone visual (cylinderGeometry [2.5, 0.2, 0.5]).
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 0.2, 0.5, 24), material);
+  private createSpinningToy(position: THREE.Vector3): void {
+    // A spinning top's disc: 2.5 m across the top, tapering to a point 0.5 m below.
+    const mesh = createSpinner(2.5, 0.5, "SpinningToy_dyn");
     mesh.position.copy(position);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.name = "SpinningToy_dyn";
     this.scene.add(mesh);
     this.meshes.push(mesh);
 
@@ -2270,14 +1915,11 @@ export class ProceduralBuilder {
     mode: "x" | "y" | "rotateY" | "rotateX" | "xy" | "yRotate",
     speed: number,
     amplitude: number,
-    material: THREE.Material,
+    look: PlatformLook,
     extraUserData?: Record<string, unknown>,
   ): void {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z), material);
+    const mesh = createPlatform(size, look, `${name}_col`);
     mesh.position.copy(base);
-    mesh.name = `${name}_col`;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
     this.scene.add(mesh);
     this.meshes.push(mesh);
 
@@ -2389,17 +2031,43 @@ export class ProceduralBuilder {
   ): void {
     // Box-projected UVs keep tiled toy materials at 1 m per tile; untextured materials ignore them.
     const mesh = new THREE.Mesh(applyBoxProjectedUVs(new THREE.BoxGeometry(size.x, size.y, size.z), 1), material);
-    mesh.name = `${name}_col`;
-    mesh.position.copy(position);
-    mesh.rotation.copy(rotation);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    this.scene.add(mesh);
-    this.meshes.push(mesh);
+    this.addFixedModel(mesh, name, size, position, rotation, kind, extraUserData);
+  }
 
+  /**
+   * Place a model in the scene with a fixed box collider of `size` centred on it. The collider
+   * is the box whatever the model looks like, so a station plays the same when its look changes.
+   */
+  private addFixedModel(
+    model: THREE.Object3D,
+    name: string,
+    size: THREE.Vector3,
+    position: THREE.Vector3,
+    rotation = new THREE.Euler(),
+    kind = "showcase-static",
+    extraUserData?: Record<string, unknown>,
+  ): void {
+    model.name = `${name}_col`;
+    model.position.copy(position);
+    model.rotation.copy(rotation);
+    this.scene.add(model);
+    this.meshes.push(model);
+    this.addFixedBox(position, size, rotation, kind, extraUserData);
+  }
+
+  /** A fixed box collider with nothing drawn: the model it belongs to is placed separately. */
+  private addFixedBox(
+    center: THREE.Vector3,
+    size: THREE.Vector3,
+    rotation = new THREE.Euler(),
+    kind = "showcase-static",
+    extraUserData?: Record<string, unknown>,
+  ): void {
     const quat = new THREE.Quaternion().setFromEuler(rotation);
     const bodyDesc = RAPIER.RigidBodyDesc.fixed()
-      .setTranslation(position.x, position.y, position.z)
+      .setTranslation(center.x, center.y, center.z)
       .setRotation({ x: quat.x, y: quat.y, z: quat.z, w: quat.w });
     const body = this.physicsWorld.world.createRigidBody(bodyDesc);
     body.userData = { kind, ...extraUserData };
@@ -2417,16 +2085,13 @@ export class ProceduralBuilder {
     name: string,
     size: THREE.Vector3,
     position: THREE.Vector3,
-    material: THREE.Material,
+    look: PlatformLook,
     lockConfig?: { lockX: boolean; lockY: boolean; lockZ: boolean; rotX: boolean; rotY: boolean; rotZ: boolean },
     movingConfig?: { minX: number; maxX: number; speedX: number },
     extraUserData?: Record<string, unknown>,
   ): void {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z), material);
+    const mesh = createPlatform(size, look, `${name}_dyn`);
     mesh.position.copy(position);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.name = `${name}_dyn`;
     this.scene.add(mesh);
     this.meshes.push(mesh);
 
@@ -2488,40 +2153,10 @@ export class ProceduralBuilder {
     length: number,
     mode: "rotateX" | "rotateY",
     speed: number,
-    material: THREE.Material,
   ): void {
-    const stripeCanvas = document.createElement("canvas");
-    stripeCanvas.width = 256;
-    stripeCanvas.height = 256;
-    const sctx = stripeCanvas.getContext("2d")!;
-    const stripeCount = 8;
-    const stripeH = stripeCanvas.height / stripeCount;
-    for (let i = 0; i < stripeCount; i++) {
-      sctx.fillStyle = i % 2 === 0 ? "#ff4444" : "#ffffff";
-      sctx.fillRect(0, i * stripeH, stripeCanvas.width, stripeH);
-    }
-    const stripeTex = new THREE.CanvasTexture(stripeCanvas);
-    stripeTex.wrapS = THREE.RepeatWrapping;
-    stripeTex.wrapT = THREE.RepeatWrapping;
-    stripeTex.needsUpdate = true;
-
-    const drumSourceMat = material as THREE.MeshPhysicalMaterial;
-    const drumMat = new THREE.MeshPhysicalMaterial({
-      map: stripeTex,
-      roughness: drumSourceMat.roughness,
-      metalness: drumSourceMat.metalness,
-      clearcoat: drumSourceMat.clearcoat,
-      clearcoatRoughness: drumSourceMat.clearcoatRoughness,
-      emissive: drumSourceMat.emissive,
-      emissiveIntensity: drumSourceMat.emissiveIntensity,
-    });
-
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 28), drumMat);
+    const mesh = createDrum(radius, length, `${name}_col`);
     mesh.position.copy(base);
     mesh.rotation.z = Math.PI / 2;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.name = `${name}_col`;
     this.scene.add(mesh);
     this.meshes.push(mesh);
 
@@ -2854,6 +2489,23 @@ export class ProceduralBuilder {
     };
     placeRow(frontRow, frontZ);
     placeRow(backRow, backZ);
+
+    // Each sample sits on a plinth, so it is on show and not hovering over the floor.
+    const plinthHeight = 0.25;
+    const plinths: THREE.BufferGeometry[] = [];
+    for (const rowZ of [frontZ, backZ]) {
+      for (let i = 0; i < 5; i++) {
+        const x = startX + i * spacing;
+        for (const part of createPlinthGeometry(1.05, plinthHeight, TOY_PALETTE.sunny)) {
+          plinths.push(part.translate(x, 0, rowZ - base.z));
+        }
+        this.addFixedCylinder(new THREE.Vector3(x, base.y + plinthHeight / 2, rowZ), 1.05, plinthHeight / 2);
+      }
+    }
+    const plinthMesh = paintedMesh(plinths, "MatSamplePlinths");
+    plinthMesh.position.set(0, base.y, base.z);
+    this.scene.add(plinthMesh);
+    this.meshes.push(plinthMesh);
 
     // Backplate removed — open-air design, no walls.
   }
