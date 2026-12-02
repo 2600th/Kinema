@@ -314,14 +314,11 @@ export function buildRendererPipeline(args: BuildRendererPipelineArgs): BuildRen
     const metalnessNode = (scenePassMetalrough as TSLNode & { r: TSLNode }).r;
     const roughnessNode = (scenePassMetalrough as TSLNode & { g: TSLNode }).g;
     const builtSsrNode = trackTempNode(
-      ssr(
-        scenePassColor as never,
-        scenePassDepth as never,
-        prePassNormal as never,
-        metalnessNode as never,
-        roughnessNode as never,
+      ssr(scenePassColor as never, scenePassDepth as never, prePassNormal as never, {
+        metalnessNode: metalnessNode as never,
+        roughnessNode: roughnessNode as never,
         camera,
-      ),
+      }),
     ) as TSLNode;
     (builtSsrNode as unknown as { resolutionScale: number }).resolutionScale = ssrResolutionScale;
     const u = builtSsrNode as unknown as {
@@ -329,8 +326,8 @@ export function buildRendererPipeline(args: BuildRendererPipelineArgs): BuildRen
       thickness: { value: number };
       quality: { value: number };
     };
-    const blurQ = builtSsrNode as unknown as { blurQuality: { value: number } };
-    blurQ.blurQuality.value = 3;
+    // three r187 bakes blur quality into the shader: a plain number whose setter rebuilds the blur pass.
+    (builtSsrNode as unknown as { blurQuality: number }).blurQuality = 3;
     u.maxDistance.value = 2.5;
     u.thickness.value = 0.03;
     u.quality.value = 0.7;
