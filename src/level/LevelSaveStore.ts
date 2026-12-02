@@ -26,8 +26,11 @@ export class LevelSaveStore {
     }
   }
 
-  /** Save (or overwrite) a level. Reuses existing key for known levels; generates UUID key for new ones. */
-  static save(data: LevelDataV2): void {
+  /**
+   * Save (or overwrite) a level. Reuses existing key for known levels; generates UUID key for new ones.
+   * Returns false when the browser's storage is full and nothing was written.
+   */
+  static save(data: LevelDataV2): boolean {
     const index = LevelSaveStore.list();
 
     // For existing levels, reuse the stored key so we don't create duplicates.
@@ -39,7 +42,7 @@ export class LevelSaveStore {
     } catch (err) {
       if (err instanceof DOMException && err.name === "QuotaExceededError") {
         console.error("[LevelSaveStore] Storage quota exceeded — level not saved.", err);
-        return;
+        return false;
       }
       throw err;
     }
@@ -57,6 +60,7 @@ export class LevelSaveStore {
       index.push(meta);
     }
     localStorage.setItem(INDEX_KEY, JSON.stringify(index));
+    return true;
   }
 
   /** Load full level data by key. Returns null if missing or corrupt. */

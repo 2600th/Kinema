@@ -25,6 +25,7 @@ export class AssetLoader {
   private dracoLoader: DRACOLoader;
   private ktx2Loader: KTX2Loader;
   private cache = new Map<string, GLTF>();
+  private sessionOnly = new Set<string>();
 
   constructor(renderer?: THREE.WebGLRenderer | WebGPURenderer) {
     this.loader = new GLTFLoader();
@@ -52,13 +53,19 @@ export class AssetLoader {
     return { ...gltf, scene: skeletonClone(gltf.scene) as THREE.Group };
   }
 
-  /** Register a pre-loaded GLTF under a canonical path so it can be retrieved by load(). */
+  /**
+   * Register a pre-loaded GLTF under a canonical path so it can be retrieved by load().
+   * Such a model came from a file the user picked and cannot be fetched again, so it stays
+   * cached until clearAll().
+   */
   put(url: string, gltf: GLTF): void {
     this.cache.set(url, gltf);
+    this.sessionOnly.add(url);
   }
 
   /** Clear a specific entry from the cache, disposing GPU resources. */
   evict(url: string): void {
+    if (this.sessionOnly.has(url)) return;
     const gltf = this.cache.get(url);
     if (gltf) {
       gltf.scene.traverse((child) => {
@@ -100,6 +107,7 @@ export class AssetLoader {
       });
     }
     this.cache.clear();
+    this.sessionOnly.clear();
   }
 
   /** Configure KTX2 transcoder with the active renderer for optimal format selection. */
