@@ -214,10 +214,10 @@ export class BrushPlacementTool implements EditorTool {
 
     // Extract material properties for editor object
     const matProps: NonNullable<EditorObject["material"]> = {
-      color: "#" + material.color.getHexString(),
+      color: `#${material.color.getHexString()}`,
       roughness: material.roughness,
       metalness: material.metalness,
-      emissive: "#" + material.emissive.getHexString(),
+      emissive: `#${material.emissive.getHexString()}`,
       emissiveIntensity: material.emissiveIntensity,
       opacity: material.opacity,
     };

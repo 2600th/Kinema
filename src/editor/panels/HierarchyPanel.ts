@@ -291,7 +291,7 @@ export class HierarchyPanel extends EditorPanel {
     const isLocked = obj.locked === true;
 
     const row = document.createElement("div");
-    row.className = "ke-tree-row" + (isSelected ? " ke-tree-row-selected" : "");
+    row.className = `ke-tree-row${isSelected ? " ke-tree-row-selected" : ""}`;
     row.draggable = true;
 
     /* indent */
@@ -302,7 +302,7 @@ export class HierarchyPanel extends EditorPanel {
 
     /* expand / collapse toggle */
     const toggle = document.createElement("span");
-    toggle.className = "ke-tree-row-toggle" + (isExpanded ? " expanded" : "");
+    toggle.className = `ke-tree-row-toggle${isExpanded ? " expanded" : ""}`;
     if (hasChildren) {
       toggle.appendChild(this.svgIcon(ICON_TOGGLE, 14));
       toggle.addEventListener("click", (e) => {
@@ -457,7 +457,7 @@ export class HierarchyPanel extends EditorPanel {
 
     for (const item of items) {
       const row = document.createElement("div");
-      row.className = "ke-context-menu-item" + (item.disabled ? " ke-context-menu-item-disabled" : "");
+      row.className = `ke-context-menu-item${item.disabled ? " ke-context-menu-item-disabled" : ""}`;
       row.textContent = item.label;
       row.addEventListener("click", (e) => {
         e.stopPropagation();

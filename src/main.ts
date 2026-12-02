@@ -581,7 +581,7 @@ async function bootstrap(): Promise<void> {
                 depthWrite: material.depthWrite,
                 emissive:
                   "emissive" in material && material.emissive instanceof THREE.Color
-                    ? "#" + material.emissive.getHexString()
+                    ? `#${material.emissive.getHexString()}`
                     : null,
                 emissiveIntensity:
                   "emissiveIntensity" in material && typeof material.emissiveIntensity === "number"

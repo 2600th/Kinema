@@ -1683,7 +1683,6 @@ export class ProceduralBuilder {
           emissive,
           emissiveIntensity: 0.12,
         });
-      case "gloss-panel":
       default:
         return new THREE.MeshPhysicalMaterial({
           color,

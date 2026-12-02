@@ -109,7 +109,7 @@ export class ParticleSystem implements RuntimeSystem {
     );
     this.unsubs.push(
       this.eventBus.on("interaction:holdProgress", (payload) => {
-        if (!payload || payload.id !== "beacon1") {
+        if (payload?.id !== "beacon1") {
           this.beaconChargeState = null;
           this.beaconChargeTimer = 0;
           return;

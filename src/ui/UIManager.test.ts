@@ -29,7 +29,6 @@ vi.mock("./components/HUD", () => ({
 vi.mock("./components/FadeScreen", () => ({
   FadeScreen: class {
     dispose = fadeDispose;
-    constructor(_parent: HTMLElement) {}
   },
 }));
 
@@ -37,7 +36,6 @@ vi.mock("./components/DebugPanel", () => ({
   DebugPanel: class {
     toggle = vi.fn();
     dispose = debugDispose;
-    constructor(_parent: HTMLElement) {}
   },
 }));
 
@@ -54,7 +52,6 @@ vi.mock("./components/DeathEffect", () => ({
   DeathEffect: class {
     play = vi.fn();
     dispose = vi.fn();
-    constructor(_eventBus: any) {}
   },
 }));
 

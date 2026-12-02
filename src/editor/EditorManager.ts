@@ -795,10 +795,10 @@ export class EditorManager {
     }
     if (matSource) {
       material = {
-        color: "#" + matSource.color.getHexString(),
+        color: `#${matSource.color.getHexString()}`,
         roughness: matSource.roughness,
         metalness: matSource.metalness,
-        emissive: "#" + matSource.emissive.getHexString(),
+        emissive: `#${matSource.emissive.getHexString()}`,
         emissiveIntensity: matSource.emissiveIntensity,
         opacity: matSource.opacity,
       };

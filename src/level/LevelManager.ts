@@ -704,7 +704,7 @@ export class LevelManager implements Disposable {
         platform.body,
         (c) => !c.isSensor(),
       );
-      if (rayHit && rayHit.collider.parent()) {
+      if (rayHit?.collider.parent()) {
         const lv = platform.body.linvel();
         const floatingForce =
           platform.springK * (platform.floatingDistance - rayHit.timeOfImpact) - lv.y * platform.dampingC;

@@ -116,7 +116,7 @@ export class LevelSelectMenu {
         }, 3000);
         deleteBtn.dataset.timer = timer.toString();
       } else {
-        clearTimeout(parseInt(deleteBtn.dataset.timer || "0"));
+        clearTimeout(parseInt(deleteBtn.dataset.timer || "0", 10));
         LevelSaveStore.delete(meta.key);
         this.refreshList();
       }
