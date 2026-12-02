@@ -20,7 +20,7 @@ const CLIPS = {
   "02-run": [["open", 160, 328, 128]],
   "03-rope": [["rope", 142, 270]],
   "04-bounce": [["bounce", 0, 127]],
-  "05-stomp": [["chase", 60, 188]],
+  "05-stomp": [["chase", 32, 160]],
   "07-drone": [["drone", 60, 188]],
   "08-buggy": [["buggy", 12, 140]],
   "08b-throw": [["throw", 6, 133]],
@@ -32,7 +32,7 @@ const CLIPS = {
     ["open", 262, 277],
     ["rope", 232, 247],
     ["buggy", 84, 99],
-    ["chase", 92, 107],
+    ["chase", 64, 79],
   ],
 };
 

@@ -27,8 +27,9 @@ npx hyperframes render --quality delivery --output ../kinema-trailer.mp4
 
 `shots.mjs` takes shot names (`open`, `rope`, `bounce`, `chase`, `buggy`, `drone`, `throw`, `build`)
 to record just those. Creatures decide for themselves, so the `chase` shot rolls takes until one
-has a clean stomp, and where the stomp falls differs between runs: look at `footage/chase.mp4`
-and set the frames in `cut.mjs` before cutting.
+has a clean stomp and a hero who never stalls, and where the stomp falls differs between runs:
+the script prints the stomp frames, so set `05-stomp` in `cut.mjs` to start 36 frames before the
+first one (and the recap's stomp beat 4 frames before it) before cutting.
 
 ## How the footage is captured
 

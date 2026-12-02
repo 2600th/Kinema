@@ -42,8 +42,8 @@
 - The rope (8.6-12.9 s): the clip ends as the hero comes down into the garden, a few frames
   before the landing; the follow camera lets the hero drop out of frame for a moment there.
 - The drone (25.7-30.0 s): a steady climb from behind. It shows the corridor, not the flying.
-- The chomper stomp (17.1-21.4 s): the stomp lands beside a wall, and the bounce off the
-  chomper carries the hero high enough that the meadow leaves the frame for a second. The take is whichever one the creatures gave; `shots.mjs` only guarantees a stomp with
+- The chomper stomp (17.1-21.4 s): the clip opens with the hero already in the air; the run-up
+  is not in it. It does keep moving: one chomper stomped, then straight on to a second. The take is whichever one the creatures gave; `shots.mjs` only guarantees a stomp with
   no hit taken.
 - Dropped: warp rings (the follow camera loses the hero in the floor-to-ceiling loop).
 

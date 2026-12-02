@@ -146,10 +146,12 @@ const SHOTS = {
   /**
    * Chompers give chase across the meadow; the hero turns, stomps one flat and keeps clear of the rest.
    * Where the creatures are when a take starts is not repeatable, so takes are rolled until one has a
-   * clean stomp with room either side of it for the cut.
+   * clean stomp with room either side of it for the cut, and a hero who is on the move for the whole
+   * clip: a hedge between hero and chomper leaves the hero walking on the spot against it.
    */
   async chase(browser) {
-    for (let take = 1; take <= 6; take++) {
+    const LEAD_IN = 36; // frames of the clip before the stomp (see cut.mjs)
+    for (let take = 1; take <= 10; take++) {
       const page = await openGame(browser, "/?station=adventure");
       const garden = await plat(page, "AdventureGarden_col");
       const inMeadow = (x, z) => ({
@@ -162,6 +164,7 @@ const SHOTS = {
       let phase = "bait";
       let flat = 0;
       let hurtAt = -1;
+      const stalled = [];
       const stomps = [];
       const log = [];
       await record(page, "chase", 330, async (f) => {
@@ -180,41 +183,43 @@ const SHOTS = {
           // Stand a moment so a chomper notices and charges; meet it rather than outrun it.
           if (f > 24 || (near && near.d < 5)) phase = "turn";
         } else if (phase === "turn") {
-          if (near) cmd.to = { x: near.position.x, z: near.position.z };
+          // After a stomp the hero runs straight on at the next chomper: never standing about.
+          cmd.to = near
+            ? { x: near.position.x, z: near.position.z }
+            : inMeadow(garden.x + (hero.x > garden.x ? -1 : 1) * garden.hx, garden.z);
           cmd.sprint = false;
-          cmd.power = near && near.d < 6 ? 0.45 : 1;
-          cmd.jump = Boolean(near && near.d < 2.5 && hero.grounded);
+          // A running jump. It comes down about 0.75 s later, so take off that far out: the
+          // hero covers 5.2 m/s of the gap and a charging chomper another 3.6.
+          const takeOff = near && near.mode === "chase" ? 6.2 : 3.8;
+          cmd.jump = Boolean(near && near.d < takeOff && hero.grounded);
           if (!hero.grounded && hero.vy > 2) phase = "air";
-        } else if (phase === "air") {
+        } else {
           if (near) cmd.to = { x: near.position.x, z: near.position.z };
           cmd.jump = hero.vy > 0;
-          // Missed: line up and jump again.
-          if (hero.grounded) phase = stomps.length ? "clear" : "turn";
-        } else {
-          // Keep the others at arm's length, without leaving the meadow.
-          const threatened = Boolean(near && near.d < 9);
-          const away = threatened ? { x: hero.x - near.position.x, z: hero.z - near.position.z } : { x: 0, z: 0 };
-          const length = Math.hypot(away.x, away.z) || 1;
-          cmd.to = inMeadow(hero.x + (away.x / length) * 5, hero.z + (away.z / length) * 5);
-          cmd.power = threatened ? 1 : 0;
+          // Landed, on it or beside it: line up on the next one.
+          if (hero.grounded) phase = "turn";
         }
-        await frame(page, cmd);
+        const after = await frame(page, cmd);
+        if (after.grounded && Math.hypot(after.vx, after.vz) < 1.2) stalled.push(f);
         if (f % 10 === 0) log.push(`${f}:${phase} ${near ? near.mode : "-"} d${near ? near.d.toFixed(1) : "-"}`);
         // No stomp, or hurt too soon after it: this take cannot be cut, so stop paying for it.
         const stomp = stomps[0] ?? -1;
-        if ((stomp < 0 && (f > 150 || hurtAt >= 0)) || (stomp >= 0 && hurtAt >= 0 && hurtAt < stomp + 90)) return "stop";
+        if ((stomp < 0 && (f > 150 || hurtAt >= 0)) || (stomp >= 0 && hurtAt >= 0 && hurtAt < stomp + 92)) return "stop";
         return stomp >= 0 && f > stomp + 100 ? "stop" : undefined;
       });
       await page.context().close();
       const stomp = stomps[0] ?? -1;
-      const clean = stomp >= 24 && (hurtAt < 0 || hurtAt >= stomp + 90);
-      console.log(`chase take ${take}: stomp at ${stomp}, hurt at ${hurtAt}${clean ? "" : " (rolling again)"}`);
+      const stalledInClip = stalled.filter((f) => f >= stomp - LEAD_IN && f < stomp + 92).length;
+      const clean = stomp >= LEAD_IN && stalledInClip <= 6 && (hurtAt < 0 || hurtAt >= stomp + 92);
+      console.log(
+        `chase take ${take}: stomps at ${stomps.join(", ") || "-"}, hurt at ${hurtAt}, stalled for ${stalledInClip} frames of the clip${clean ? "" : " (rolling again)"}`,
+      );
       if (clean) {
         console.log(log.join(" | "));
         return;
       }
     }
-    throw new Error("chase: no clean take in six tries");
+    throw new Error("chase: no clean take in ten tries");
   },
 
   /** Tear down the corridor in the buggy. */
