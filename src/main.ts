@@ -1,5 +1,5 @@
 import { shouldUseCompatibilityRenderer } from "@core/mobilePlatform";
-import type { InputState } from "@core/types";
+import type { EventMap, InputState } from "@core/types";
 import { detectGraphicsProfile, readDeviceHints } from "@renderer/qualityTier";
 import * as THREE from "three";
 import "./ui/theme.css";
@@ -364,7 +364,28 @@ async function bootstrap(): Promise<void> {
   // Expose debug API for automated testing (Playwright, etc.)
   // Gated behind DEV to tree-shake new Function() evaluator from production builds.
   if (import.meta.env.DEV) {
+    const recordedEvents: { name: string; payload: unknown; time: number }[] = [];
     (window as unknown as Record<string, unknown>).__KINEMA__ = {
+      /** Start recording the named bus events (payloads as JSON-safe copies) for automation. */
+      recordEvents(names: (keyof EventMap)[]) {
+        for (const name of names) {
+          eventBus.on(name, (payload) => {
+            let copy: unknown = null;
+            try {
+              copy = JSON.parse(JSON.stringify(payload ?? null));
+            } catch {
+              // Payloads holding live objects (e.g. a vehicle) are recorded by name only.
+            }
+            recordedEvents.push({ name, payload: copy, time: performance.now() });
+          });
+        }
+      },
+      /** Events recorded since `recordEvents`; `clear` empties the list after reading. */
+      takeRecordedEvents(clear = true) {
+        const events = [...recordedEvents];
+        if (clear) recordedEvents.length = 0;
+        return events;
+      },
       /** Live scene/camera/renderer handles for look-dev tuning in the console. */
       get scene() {
         return renderer.scene;
