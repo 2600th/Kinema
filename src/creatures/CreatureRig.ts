@@ -1,4 +1,5 @@
 import { type SpringState, stepSpring } from "@core/spring";
+import { easeOutBack } from "@juice/easing";
 import { SquashStretch, volumePreservingScale } from "@juice/SquashStretch";
 import { applyRimLight } from "@level/style/rimLight";
 import { createToyMaterial, TOY_PALETTE } from "@level/style/toyStyle";
@@ -156,12 +157,6 @@ function part(geo: THREE.BufferGeometry, mat: THREE.Material, scale: THREE.Vecto
   mesh.position.set(...pos);
   mesh.castShadow = true;
   return mesh;
-}
-
-function easeOutBack(t: number): number {
-  const c = 1.9;
-  const x = t - 1;
-  return 1 + (c + 1) * x * x * x + c * x * x;
 }
 
 /**
@@ -457,7 +452,7 @@ export class CreatureRig {
       this.alertTime += dt;
       const t = this.alertTime;
       const out = this.alertDuration - 0.15;
-      const scale = t < 0.22 ? easeOutBack(t / 0.22) : t > out ? Math.max(0, 1 - (t - out) / 0.15) : 1;
+      const scale = t < 0.22 ? easeOutBack(t / 0.22, 1.9) : t > out ? Math.max(0, 1 - (t - out) / 0.15) : 1;
       this.alert.scale.setScalar(scale * r * 1.3);
       if (t >= this.alertDuration) {
         this.alertTime = -1;
