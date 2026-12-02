@@ -53,6 +53,9 @@ const _ropeJumpPos = new THREE.Vector3();
 const ROPE_LAUNCH_CARRY_TIME = 1.4;
 /** How long the victory dance runs if the player leaves the hero alone. */
 const CELEBRATE_SECONDS = 6;
+/** Left standing this long, the hero starts to fidget. */
+const IDLE_FIDGET_AFTER = 7;
+const IDLE_FIDGET_SECONDS = 3.2;
 const _armReachTarget = new THREE.Vector3();
 const _grabScrapePos = new THREE.Vector3();
 const _carryHandPos = new THREE.Vector3();
@@ -104,7 +107,10 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
   private prevPosition = new THREE.Vector3();
   private currPosition = new THREE.Vector3();
   private lastInput: InputState | null = null;
+  /** Time left on a pose that overrides the state machine (victory dance, idle fidget). */
   private celebrateRemaining = 0;
+  private idleSeconds = 0;
+  private idleFidgetIndex = 0;
 
   private canJump = false;
   private stableGrounded = false;
@@ -391,6 +397,7 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     // Reset animation one-shot override (e.g., death) so FSM animations resume
     this.animator?.resetOneShot();
     this.celebrateRemaining = 0;
+    this.idleSeconds = 0;
     this.respawnPoint = {
       position: spawn.position.clone(),
       rotation: spawn.rotation?.clone(),
@@ -757,14 +764,24 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     const hangTarget = this.ropeAttached ? ROPE_HANG_BACK : 0;
     this.ropeHangBack += (hangTarget - this.ropeHangBack) * (1 - Math.exp(-12 * _dt));
     this.characterModel?.setHangBack(this.ropeHangBack);
+    const stillStanding = this.fsm.current === STATE.idle || this.fsm.current === STATE.interact;
     if (this.celebrateRemaining > 0) {
-      // The dance holds while the hero stands still; any move or jump ends it early.
+      // A dance or fidget holds while the hero stands still; any move or jump ends it early.
       this.celebrateRemaining -= _dt;
-      const stillStanding = this.fsm.current === STATE.idle || this.fsm.current === STATE.interact;
+      this.idleSeconds = 0;
       if (this.celebrateRemaining <= 0 || !stillStanding) {
         this.celebrateRemaining = 0;
         this.animator?.stopLoopOverride();
       }
+    } else if (this.fsm.current === STATE.idle && this.isGrounded) {
+      this.idleSeconds += _dt;
+      const fidgets = PLAYER_PROFILE.idleFidgetClips;
+      if (this.idleSeconds > IDLE_FIDGET_AFTER && fidgets?.length) {
+        this.celebrateRemaining = IDLE_FIDGET_SECONDS;
+        this.animator?.playLoopOverride(fidgets[this.idleFidgetIndex++ % fidgets.length], 0.4);
+      }
+    } else {
+      this.idleSeconds = 0;
     }
     const sprinting = this.cachedHorizontalSpeed > this.config.moveSpeed * 1.12;
     this.characterModel?.face?.mood.setBase(baseMoodFor(this.fsm.current, fallSpeed, sprinting));

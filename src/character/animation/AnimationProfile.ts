@@ -55,6 +55,8 @@ export interface AnimationProfile {
   spikeDamageClipCandidates?: string[];
   /** Clip names that should play as additive overlays (upper body over locomotion). */
   additiveOneShots?: string[];
+  /** Looping clips the hero drifts into when left standing for a while, picked in turn. */
+  idleFidgetClips?: string[];
   /** Looping clip for the victory dance when a level is cleared. */
   celebrateClip?: string;
   /** Animation time markers for gameplay events (e.g. throw release, footstep). */

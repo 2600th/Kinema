@@ -42,6 +42,7 @@ export const PLAYER_PROFILE: AnimationProfile = {
   },
   deathClip: "Death01",
   celebrateClip: "Dance_Loop",
+  idleFidgetClips: ["Idle_FoldArms_Loop", "Yes"],
   throwClip: "OverhandThrow",
   spikeDamageClipCandidates: ["Hit_Chest", "Hit_Head"],
   additiveOneShots: ["OverhandThrow", "Interact", "Hit_Chest", "Hit_Head"],
