@@ -7,6 +7,7 @@ export const FloorBrush: BrushDefinition = {
   id: "floor",
   label: "Floor",
   shortcut: "2",
+  hint: "A wide, thin platform.",
   // Flat rectangle icon
   icon: "M2 16l10 4 10-4-10-4zM2 16v-2l10-4 10 4v2",
   defaultParams: { current: new THREE.Vector3(4, 0, 4) },
@@ -29,8 +30,8 @@ export const FloorBrush: BrushDefinition = {
 
   getDefaultMaterial(): THREE.MeshStandardMaterial {
     return new THREE.MeshStandardMaterial({
-      color: 0xa0a0a0,
-      roughness: 0.6,
+      color: 0x8bd448,
+      roughness: 0.42,
       metalness: 0,
     });
   },

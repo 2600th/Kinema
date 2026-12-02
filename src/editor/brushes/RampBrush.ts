@@ -5,6 +5,7 @@ export const RampBrush: BrushDefinition = {
   id: "ramp",
   label: "Ramp",
   shortcut: "5",
+  hint: "A slope to run or drive up.",
   // Wedge/ramp icon — triangle shape
   icon: "M2 20L22 20L2 4z",
   defaultParams: { current: new THREE.Vector3(2, 0, 4), height: 2 },
@@ -139,8 +140,8 @@ export const RampBrush: BrushDefinition = {
 
   getDefaultMaterial(): THREE.MeshStandardMaterial {
     return new THREE.MeshStandardMaterial({
-      color: 0x888888,
-      roughness: 0.65,
+      color: 0xffc93c,
+      roughness: 0.42,
       metalness: 0,
     });
   },

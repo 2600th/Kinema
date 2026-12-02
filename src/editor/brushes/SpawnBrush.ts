@@ -8,6 +8,8 @@ export const SpawnBrush: BrushDefinition = {
   id: "spawn",
   label: "Spawn",
   shortcut: "7",
+  hint: "Where the hero starts. The level uses the first one.",
+  marker: true,
   // Arrow pointing up — spawn marker icon
   icon: "M12 2l6 10h-4v8h-4v-8H6z",
 

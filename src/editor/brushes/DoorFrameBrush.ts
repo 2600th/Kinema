@@ -8,6 +8,7 @@ export const DoorFrameBrush: BrushDefinition = {
   id: "doorframe",
   label: "Door Frame",
   shortcut: "6",
+  hint: "An archway to walk through.",
   // Door frame icon — rectangular opening with frame
   icon: "M4 2v20h3V6h10v16h3V2zM7 6h10v16H7z",
   defaultParams: { current: new THREE.Vector3(1.4, 0, 0.3), height: 2.4 },
@@ -59,8 +60,8 @@ export const DoorFrameBrush: BrushDefinition = {
 
   getDefaultMaterial(): THREE.MeshStandardMaterial {
     return new THREE.MeshStandardMaterial({
-      color: 0x707070,
-      roughness: 0.75,
+      color: 0xff6f61,
+      roughness: 0.42,
       metalness: 0,
     });
   },

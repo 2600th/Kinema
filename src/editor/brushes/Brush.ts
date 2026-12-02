@@ -1,4 +1,4 @@
-import type * as THREE from "three";
+import * as THREE from "three";
 
 /** Minimum dimension for any brush axis to prevent degenerate geometry */
 export const MIN_BRUSH_DIMENSION = 0.1;
@@ -36,6 +36,45 @@ export interface BrushDefinition {
 
   /** Get default material for this brush */
   getDefaultMaterial(): THREE.MeshStandardMaterial;
+
+  /** "build" pieces are level geometry, "play" pieces are gameplay objects. Defaults to "build". */
+  category?: "build" | "play";
+  /** One line on what the piece does, shown under the brush bar and in tooltips. */
+  hint?: string;
+  /**
+   * A marker only records a spot: it has no collider and is hidden while playing, when the
+   * game puts the real thing (a spinning coin, a checkpoint flag) in its place.
+   */
+  marker?: boolean;
+  /** How far above the surface under the cursor the piece is placed (a coin hovers). */
+  placementLift?: number;
+  /** Builds the whole object for a piece made of several meshes; replaces geometry + material. */
+  createObject?(): THREE.Object3D;
+}
+
+/** Brush defaults merged with the generic 1 m footprint. */
+export function defaultBrushParams(brush: BrushDefinition): BrushParams {
+  const bp = brush.defaultParams;
+  return {
+    anchor: bp?.anchor?.clone() ?? new THREE.Vector3(0, 0, 0),
+    current: bp?.current?.clone() ?? new THREE.Vector3(1, 0, 1),
+    normal: bp?.normal?.clone() ?? new THREE.Vector3(0, 1, 0),
+    height: bp?.height ?? 1,
+  };
+}
+
+/** The object a brush places, at the origin with unit scale. */
+export function createBrushObject(brush: BrushDefinition): THREE.Object3D {
+  const object =
+    brush.createObject?.() ??
+    new THREE.Mesh(brush.buildPreviewGeometry(defaultBrushParams(brush)), brush.getDefaultMaterial());
+  object.traverse((child) => {
+    if (child instanceof THREE.Mesh) {
+      child.castShadow = true;
+      child.receiveShadow = true;
+    }
+  });
+  return object;
 }
 
 export function snapValue(value: number, step: number): number {

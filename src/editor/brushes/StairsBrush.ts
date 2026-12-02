@@ -8,6 +8,7 @@ export const StairsBrush: BrushDefinition = {
   id: "stairs",
   label: "Stairs",
   shortcut: "4",
+  hint: "Steps the hero walks straight up.",
   // Staircase icon — ascending steps
   icon: "M2 20h4v-4h4v-4h4v-4h4v-4h2v20H2z",
   defaultParams: { current: new THREE.Vector3(2, 0, 3), height: 3 },
@@ -48,8 +49,8 @@ export const StairsBrush: BrushDefinition = {
 
   getDefaultMaterial(): THREE.MeshStandardMaterial {
     return new THREE.MeshStandardMaterial({
-      color: 0x909090,
-      roughness: 0.7,
+      color: 0xffb38a,
+      roughness: 0.42,
       metalness: 0,
     });
   },

@@ -5,6 +5,7 @@ export const PillarBrush: BrushDefinition = {
   id: "pillar",
   label: "Pillar",
   shortcut: "3",
+  hint: "A round column.",
   // Cylinder outline icon
   icon: "M6 4a6 3 0 0 1 12 0v16a6 3 0 0 1-12 0zM6 4a6 3 0 0 0 12 0",
   defaultParams: { current: new THREE.Vector3(0.5, 0, 0.5), height: 3 },
@@ -30,8 +31,8 @@ export const PillarBrush: BrushDefinition = {
 
   getDefaultMaterial(): THREE.MeshStandardMaterial {
     return new THREE.MeshStandardMaterial({
-      color: 0x606060,
-      roughness: 0.8,
+      color: 0xf7f8fb,
+      roughness: 0.42,
       metalness: 0,
     });
   },
