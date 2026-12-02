@@ -38,7 +38,8 @@
       pointer-events: none;
       z-index: 10;
     }
-    #ui-overlay * { pointer-events: auto; }
+    /* Zero specificity, so a decorative layer can opt out with pointer-events: none in its own rule. */
+    :where(#ui-overlay) * { pointer-events: auto; }
   </style>
 </head>
 <body>
