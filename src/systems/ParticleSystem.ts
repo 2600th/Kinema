@@ -95,6 +95,10 @@ export class ParticleSystem implements RuntimeSystem {
         const at = position.clone();
         emit((p) => p.portalBurst(at));
       }),
+      this.eventBus.on("player:healed", () => {
+        const at = this.playerController.position.clone();
+        emit((p) => p.healBurst(at));
+      }),
     );
     this.unsubs.push(
       this.eventBus.on("collectible:collected", ({ position }) => {

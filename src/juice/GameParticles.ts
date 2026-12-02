@@ -361,6 +361,19 @@ export class GameParticles {
     });
   }
 
+  /** Heart restored: a column of warm glitter rising around the hero. */
+  healBurst(position: THREE.Vector3): void {
+    _emitPos.copy(position);
+    _glowVelMin.set(-0.25, 1.4, -0.25);
+    _glowVelMax.set(0.25, 3.2, 0.25);
+    this.coinGlowPool.emit(_emitPos, 20, {
+      velocityMin: _glowVelMin,
+      velocityMax: _glowVelMax,
+      lifetime: 0.6,
+      spread: 0.5,
+    });
+  }
+
   update(dt: number, camera?: THREE.Camera): void {
     this.dustPool.update(dt, camera);
     this.sparkPool.update(dt, camera);

@@ -448,6 +448,9 @@ export class AudioManager implements AudioController {
       this.eventBus.on("bounce:launched", ({ strength }) => {
         this.sfxEngine.boing(strength);
       }),
+      this.eventBus.on("player:healed", () => {
+        this.sfxEngine.heal();
+      }),
       this.eventBus.on("portal:warped", ({ position, player }) => {
         if (player || nearHero(position, 18)) this.sfxEngine.portalWhoosh(player);
       }),

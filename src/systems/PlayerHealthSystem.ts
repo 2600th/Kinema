@@ -25,6 +25,8 @@ export interface DamageResult {
 
 const DEFAULT_HEARTS = 3;
 const SPIKE_IFRAMES_SECONDS = 2.5;
+/** Every this many coins collected in a run restores one heart (classic platformer economy). */
+export const COINS_PER_HEART = 10;
 
 export class PlayerHealthSystem implements RuntimeSystem {
   readonly id = "player-health";
@@ -34,8 +36,15 @@ export class PlayerHealthSystem implements RuntimeSystem {
   private invulnerabilityRemaining = 0;
   private invulnerabilityReason: DamageReason | null = null;
   private pendingDeath: PendingDeathResolution | null = null;
+  private readonly unsubs: (() => void)[] = [];
 
-  constructor(private readonly eventBus: EventBus) {}
+  constructor(private readonly eventBus: EventBus) {
+    this.unsubs.push(
+      eventBus.on("collectible:collected", ({ count, position }) => {
+        if (count > 0 && count % COINS_PER_HEART === 0) this.heal(position);
+      }),
+    );
+  }
 
   setupLevel(): void {
     this.resetHearts();
@@ -107,8 +116,21 @@ export class PlayerHealthSystem implements RuntimeSystem {
   }
 
   dispose(): void {
+    for (const unsub of this.unsubs) unsub();
+    this.unsubs.length = 0;
     this.setInvulnerability(0, null);
     this.pendingDeath = null;
+  }
+
+  private heal(position: THREE.Vector3): void {
+    if (this.pendingDeath || this.currentHearts >= this.maxHearts) return;
+    this.currentHearts += 1;
+    this.eventBus.emit("health:changed", { current: this.currentHearts, max: this.maxHearts });
+    this.eventBus.emit("player:healed", {
+      current: this.currentHearts,
+      max: this.maxHearts,
+      position: position.clone(),
+    });
   }
 
   private resetHearts(): void {

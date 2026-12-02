@@ -104,4 +104,36 @@ describe("PlayerHealthSystem", () => {
     });
     expect(dying).toHaveBeenCalledTimes(1);
   });
+
+  it("restores a heart for every 10 coins, up to the maximum", () => {
+    const eventBus = new EventBus();
+    const healed = vi.fn();
+    eventBus.on("player:healed", healed);
+    const system = new PlayerHealthSystem(eventBus);
+    system.setupLevel();
+    const collect = (count: number) =>
+      eventBus.emit("collectible:collected", { id: `c${count}`, position: new THREE.Vector3(), count, value: 1 });
+
+    collect(10);
+    expect(healed).not.toHaveBeenCalled();
+
+    system.applySpikeDamage(new THREE.Vector3());
+    collect(19);
+    expect(system.getHealthState().current).toBe(2);
+    collect(20);
+    expect(system.getHealthState().current).toBe(3);
+    expect(healed).toHaveBeenCalledTimes(1);
+    expect(healed.mock.calls[0][0]).toMatchObject({ current: 3, max: 3 });
+  });
+
+  it("does not heal while a death is resolving", () => {
+    const eventBus = new EventBus();
+    const system = new PlayerHealthSystem(eventBus);
+    system.setupLevel();
+    system.applyFallDamage(new THREE.Vector3());
+
+    eventBus.emit("collectible:collected", { id: "c", position: new THREE.Vector3(), count: 10, value: 1 });
+
+    expect(system.getHealthState().current).toBe(2);
+  });
 });

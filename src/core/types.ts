@@ -187,6 +187,7 @@ export interface EventMap {
   };
   "player:respawned": { reason: string };
   "player:damaged": { current: number; max: number; reason: "spike" | "enemy" | "fall"; position: THREE.Vector3 };
+  "player:healed": { current: number; max: number; position: THREE.Vector3 };
   "player:invulnerabilityChanged": {
     active: boolean;
     remaining: number;

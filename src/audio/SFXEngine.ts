@@ -882,6 +882,25 @@ export class SFXEngine {
     setTimeout(() => thump.dispose(), 700);
   }
 
+  /** Heart restored: a bright rising glockenspiel run. */
+  heal(): void {
+    if (Tone.getContext().state !== "running") return;
+    const now = Tone.now();
+    const bell = new Tone.FMSynth({
+      harmonicity: 3.5,
+      modulationIndex: 6,
+      oscillator: { type: "sine" },
+      modulation: { type: "sine" },
+      envelope: { attack: 0.002, decay: 0.45, sustain: 0, release: 0.4 },
+      modulationEnvelope: { attack: 0.002, decay: 0.2, sustain: 0, release: 0.2 },
+      volume: -12,
+    }).connect(this.effectsBus);
+    ["G5", "C6", "E6", "G6"].forEach((note, i) => {
+      bell.triggerAttackRelease(note, 0.12, now + i * 0.07);
+    });
+    setTimeout(() => bell.dispose(), 1200);
+  }
+
   // ── Death / Respawn SFX ──────────────────────────────────
 
   /** Dramatic chromatic descent G4→C3, square wave, 50ms per note */
