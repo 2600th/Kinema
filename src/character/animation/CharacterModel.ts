@@ -188,6 +188,13 @@ export class CharacterModel implements Disposable {
     this.root.position.y = this.baseRootY + this.visualLift + this.squashLift;
   }
 
+  /** Bank sideways by `angle` (radians about the facing axis), pivoting on the feet. */
+  setLean(angle: number): void {
+    this.root.rotation.z = angle;
+    // Feet sit (FEET_OFFSET_Y - baseRootY) from the root origin; slide the root so they stay put.
+    this.root.position.x = (FEET_OFFSET_Y - this.baseRootY) * Math.sin(angle);
+  }
+
   setDamagePulse(weight: number): void {
     const clamped = Math.max(0, Math.min(1, weight));
     for (const [material, base] of this.baseMaterialState.entries()) {

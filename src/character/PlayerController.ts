@@ -34,6 +34,7 @@ import { GroundedMode } from "./modes/GroundedMode";
 import { LadderMode } from "./modes/LadderMode";
 import { RopeMode } from "./modes/RopeMode";
 import { refreshPlayerGroundState, resolveStableGroundedState } from "./playerGrounding";
+import { computeRunLean } from "./runLean";
 
 const _forward = new THREE.Vector3();
 const _right = new THREE.Vector3();
@@ -168,6 +169,10 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
   private characterModel: CharacterModel | null = null;
   private animator: AnimationController | null = null;
   private readonly squashStretch = new SquashStretch();
+  /** Facing turn rate over the last fixed step (rad/s) and the yaw it was measured from. */
+  private turnRate = 0;
+  private turnRateBaseYaw = 0;
+  private runLean = 0;
   private readonly dropShadow = new DropShadow();
   private readonly shadowRayOrigin = new THREE.Vector3();
   private readonly shadowHitPoint = new THREE.Vector3();
@@ -304,6 +309,9 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     if (spawn.rotation) {
       this.mesh.rotation.y = spawn.rotation.y;
     }
+    this.turnRateBaseYaw = this.mesh.rotation.y;
+    this.turnRate = 0;
+    this.runLean = 0;
 
     this.verticalVelocity = 0;
     this.prevVerticalVelocity = 0;
@@ -581,6 +589,12 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
       }
     }
 
+    // The facing only turns in fixed steps, so measure its rate here for the run lean.
+    const facing = this.mesh.rotation.y;
+    const turned = ((facing - this.turnRateBaseYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    this.turnRate = turned / dt;
+    this.turnRateBaseYaw = facing;
+
     // -- Delegate to current mode --
     const ctx = this.buildContext();
     const nextModeId = this.currentMode.fixedUpdate(ctx, inputForFsm, dt);
@@ -693,6 +707,11 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     const fallSpeed = this.isGrounded ? 0 : -this.verticalVelocity;
     this.squashStretch.setTarget(Math.min(0.07, Math.max(0, (fallSpeed - 3) * 0.012)));
     this.characterModel?.setSquashStretch(this.squashStretch.update(_dt));
+    // Bank into turns while running on the ground (carrying included); ease back upright otherwise.
+    const running = this.isGrounded && (this.fsm.current === STATE.move || this.fsm.current === STATE.carry);
+    const leanTarget = running ? computeRunLean(this.cachedHorizontalSpeed, this.turnRate) : 0;
+    this.runLean += (leanTarget - this.runLean) * (1 - Math.exp(-10 * _dt));
+    this.characterModel?.setLean(this.runLean);
     this.damagePulse += (0 - this.damagePulse) * (1 - Math.exp(-18 * _dt));
     if (this.damageBlinkActive) {
       this.damageBlinkTime += _dt;
@@ -759,6 +778,8 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     this.prevPosition.copy(center);
     this.mesh.position.copy(center);
     this.mesh.rotation.y += yawDelta;
+    // A portal turn is a teleport, not a turn: keep it out of the run lean.
+    this.turnRateBaseYaw += yawDelta;
     this.verticalVelocity = velocity.y;
   }
 
