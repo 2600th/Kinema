@@ -24,6 +24,7 @@ import type { ShowcaseStationKey } from "@level/ShowcaseLayout";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import { PortalSystem } from "@portals/PortalSystem";
 import type { RendererManager } from "@renderer/RendererManager";
+import { BouncePadSystem } from "@systems/BouncePadSystem";
 import { CheckpointObjectiveSystem } from "@systems/CheckpointObjectiveSystem";
 import { CoinCollectibleSystem, type CoinDebugEntry } from "@systems/CoinCollectibleSystem";
 import { DebugRuntimeSystem } from "@systems/DebugRuntimeSystem";
@@ -135,6 +136,8 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
       levelManager,
     );
     this.registerSystem(this.creatureSystem);
+
+    this.registerSystem(new BouncePadSystem(renderer.scene, eventBus, playerController, vehicleManager));
 
     this.portalSystem = new PortalSystem(renderer, physicsWorld, eventBus, playerController, camera, vehicleManager);
     this.registerSystem(this.portalSystem);

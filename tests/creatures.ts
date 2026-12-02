@@ -70,6 +70,17 @@ test.describe("Creature garden", () => {
     expect(health.current).toBe(health.max);
   });
 
+  test("mushroom caps bounce the hero high", async ({ page }) => {
+    const cap = await page.evaluate(() => (window as any).__KINEMA__.getLevelObjectState("BounceMushroom0"));
+    expect(cap).toBeTruthy();
+    await page.evaluate(
+      (p) => (window as any).__KINEMA__.forcePlayerPosition({ x: p.x, y: p.y + 3, z: p.z }),
+      cap.position,
+    );
+    const launched = await page.evaluate(() => (window as any).__KINEMA__.waitFor("p.vy > 8", 4_000));
+    expect(launched).toBe(true);
+  });
+
   test("walking into a chomper costs a heart", async ({ page }) => {
     const chomper = await firstChomper(page);
     await page.evaluate(

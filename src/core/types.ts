@@ -198,6 +198,8 @@ export interface EventMap {
   "creature:alerted": { position: THREE.Vector3 };
   /** Something passed through a warp ring (position is where it came out). */
   "portal:warped": { position: THREE.Vector3; player: boolean };
+  /** A bounce pad launched the hero. */
+  "bounce:launched": { position: THREE.Vector3; strength: number };
   /** The portal bay's cannon fired a ball. */
   "portal:launched": { position: THREE.Vector3 };
   "interaction:focusChanged": { id: string | null; label: string | null };

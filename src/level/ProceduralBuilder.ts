@@ -1400,6 +1400,7 @@ export class ProceduralBuilder {
       pad.receiveShadow = true;
       this.scene.add(pad);
       this.meshes.push(pad);
+      this.createTrampoline(new THREE.Vector3(-2, bayTopY, zPortals - 4));
     } // end portals
 
     await this.yieldProgress(0.92);
@@ -2113,6 +2114,53 @@ export class ProceduralBuilder {
     this.createFixedStaticBox(name, size, position, rotation, material, "showcase-ramp");
   }
 
+  /** Invisible fixed cylinder collider (for tops of round props such as mushroom caps). */
+  private addFixedCylinder(center: THREE.Vector3, radius: number, halfHeight: number): void {
+    const body = this.physicsWorld.world.createRigidBody(
+      RAPIER.RigidBodyDesc.fixed().setTranslation(center.x, center.y, center.z),
+    );
+    body.userData = { kind: "showcase-static" };
+    const collider = this.physicsWorld.world.createCollider(
+      RAPIER.ColliderDesc.cylinder(halfHeight, radius).setCollisionGroups(COLLISION_GROUP_WORLD),
+      body,
+    );
+    this.bodies.push(body);
+    this.colliders.push(collider);
+  }
+
+  /** Toy trampoline: legs, a chunky rim and a dark mat. Bounces the hero via BouncePadSystem. */
+  private createTrampoline(base: THREE.Vector3): void {
+    const group = new THREE.Group();
+    group.name = "Trampoline";
+    group.position.copy(base);
+    const height = 0.42;
+    const legMat = createToyMaterial(TOY_PALETTE.white, { roughness: 0.4 });
+    const rimMat = createToyMaterial(TOY_PALETTE.coral, { roughness: 0.3 });
+    const matMat = createToyMaterial(TOY_PALETTE.charcoal, { roughness: 0.6 });
+    const legGeometry = new THREE.CylinderGeometry(0.07, 0.09, height, 10);
+    for (let i = 0; i < 4; i++) {
+      const angle = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const leg = new THREE.Mesh(legGeometry, legMat);
+      leg.position.set(Math.cos(angle) * 0.85, height / 2, Math.sin(angle) * 0.85);
+      group.add(leg);
+    }
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.13, 12, 40).rotateX(Math.PI / 2), rimMat);
+    rim.position.y = height;
+    const mat = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.05, 32), matMat);
+    mat.position.y = height;
+    group.add(rim, mat);
+    group.traverse((child) => {
+      if (child instanceof THREE.Mesh) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+      }
+    });
+    group.userData.bouncePad = { strength: 13.5, radius: 0.95 };
+    this.scene.add(group);
+    this.meshes.push(group);
+    this.addFixedCylinder(new THREE.Vector3(base.x, base.y + height - 0.12, base.z), 1.05, 0.14);
+  }
+
   private createFixedStaticBox(
     name: string,
     size: THREE.Vector3,
@@ -2368,8 +2416,12 @@ export class ProceduralBuilder {
       cap.scale.y = 0.7;
       cap.position.set(x, surfaceY + 1.45, zStation + z);
       cap.castShadow = true;
+      cap.name = `BounceMushroom${i}`;
+      // Springy cap (BouncePadSystem) with a solid top to land on.
+      cap.userData.bouncePad = { strength: 12, radius: 0.9 };
       this.scene.add(cap);
       this.meshes.push(cap);
+      this.addFixedCylinder(new THREE.Vector3(x, surfaceY + 1.45 + 0.95 * 0.7 - 0.15, zStation + z), 0.9, 0.15);
     }
 
     // Ensure world matrices are up to date for geometry extraction
