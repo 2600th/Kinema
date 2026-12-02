@@ -1,6 +1,7 @@
 import type { PlayerController } from "@character/PlayerController";
 import type { EventBus } from "@core/EventBus";
 import type { RuntimeSystem } from "@core/RuntimeSystem";
+import { easeInCubic } from "@juice/easing";
 import { type CoinPlacement, getProceduralCoinPlacements } from "@level/CoinLayout";
 import type { ShowcaseStationKey } from "@level/ShowcaseLayout";
 import { createCoinBodyGeometry, createCoinTrimGeometry } from "@level/style/coinModel";
@@ -31,6 +32,8 @@ interface CoinEntry {
   mesh: THREE.Group;
   bobPhase: number;
   bobTime: number;
+  /** 0 while resting; climbs to 1 as the coin flies to the hero. */
+  pull: number;
 }
 
 export interface CoinDebugEntry {
@@ -41,6 +44,9 @@ export interface CoinDebugEntry {
 }
 
 const COIN_PICKUP_RADIUS = 1.15;
+/** Coins this close leap to the hero, so a near miss still pays out. */
+const COIN_MAGNET_RADIUS = 2.3;
+const COIN_MAGNET_SECONDS = 0.26;
 const COIN_BOB_AMPLITUDE = 0.14;
 const COIN_BOB_FREQUENCY = 2.75;
 const COIN_SPIN_SPEED = Math.PI * 1.8;
@@ -51,6 +57,11 @@ const COIN_POP_PEAK_SCALE = 1.5;
 
 const _eventPosition = new THREE.Vector3();
 const _playerPos = new THREE.Vector3();
+/** True when a resting coin is close enough to start flying to the hero. */
+export function isWithinCoinMagnet(coin: THREE.Vector3, player: THREE.Vector3): boolean {
+  return coin.distanceToSquared(player) <= COIN_MAGNET_RADIUS * COIN_MAGNET_RADIUS;
+}
+
 const _noRaycast: THREE.Object3D["raycast"] = () => {};
 
 export class CoinCollectibleSystem implements RuntimeSystem {
@@ -124,11 +135,20 @@ export class CoinCollectibleSystem implements RuntimeSystem {
   }
 
   update(dt: number, _alpha: number): void {
+    const magnetActive = this.playerController.isActive && !this.vehicleManager.isActive();
+    if (magnetActive) _playerPos.copy(this.playerController.position);
     for (const coin of this.coins) {
       coin.bobTime += dt;
-      coin.mesh.rotation.y += dt * COIN_SPIN_SPEED;
-      coin.mesh.position.y =
-        coin.basePosition.y + Math.sin(coin.bobTime * COIN_BOB_FREQUENCY + coin.bobPhase) * COIN_BOB_AMPLITUDE;
+      const bob = Math.sin(coin.bobTime * COIN_BOB_FREQUENCY + coin.bobPhase) * COIN_BOB_AMPLITUDE;
+      if (magnetActive && (coin.pull > 0 || isWithinCoinMagnet(coin.basePosition, _playerPos))) {
+        // Once a coin starts it always arrives: it speeds up as it closes in.
+        coin.pull = Math.min(1, coin.pull + dt / COIN_MAGNET_SECONDS);
+      }
+      const fly = easeInCubic(coin.pull);
+      coin.mesh.rotation.y += dt * COIN_SPIN_SPEED * (1 + fly * 4);
+      coin.mesh.position.copy(coin.basePosition);
+      coin.mesh.position.y += bob;
+      if (fly > 0) coin.mesh.position.lerp(_playerPos, fly);
     }
     for (let index = this.popping.length - 1; index >= 0; index--) {
       const pop = this.popping[index];
@@ -204,6 +224,7 @@ export class CoinCollectibleSystem implements RuntimeSystem {
         mesh,
         bobPhase: index * 0.43,
         bobTime: index * 0.11,
+        pull: 0,
       });
     }
 

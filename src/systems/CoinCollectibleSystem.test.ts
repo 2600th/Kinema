@@ -62,6 +62,31 @@ describe("CoinCollectibleSystem", () => {
     system.dispose();
   });
 
+  it("flies a nearby coin to the hero, and leaves a far one where it is", () => {
+    const { player, system } = createSystem();
+    system.setupStation("door");
+    const [coin] = system.listRemainingCoins();
+    const before = system.listRemainingCoins().length;
+
+    // Out of reach of the pickup radius, inside the magnet.
+    player.position.set(coin.position.x + 2, coin.position.y, coin.position.z);
+    system.fixedUpdate(1 / 60);
+    expect(system.listRemainingCoins()).toHaveLength(before);
+    for (let i = 0; i < 30; i++) {
+      system.update(1 / 60, 1);
+      system.fixedUpdate(1 / 60);
+    }
+    expect(system.getCollectedCount()).toBe(1);
+
+    // Nothing else was near enough to be pulled along.
+    for (let i = 0; i < 60; i++) {
+      system.update(1 / 60, 1);
+      system.fixedUpdate(1 / 60);
+    }
+    expect(system.getCollectedCount()).toBe(1);
+    system.dispose();
+  });
+
   it("skips collection while the player is inactive or seated in a vehicle", () => {
     const { player, vehicleManager, system } = createSystem();
     system.setupStation("vehicles");
