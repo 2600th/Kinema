@@ -16,6 +16,7 @@ import { type CreatureDebugEntry, CreatureSystem } from "@creatures/CreatureSyst
 import type { EditorManager } from "@editor/EditorManager";
 import type { InputManager, LookState } from "@input/InputManager";
 import type { InteractionManager } from "@interaction/InteractionManager";
+import { easeInOutCubic } from "@juice/easing";
 import { FeedbackPlayer } from "@juice/FeedbackPlayer";
 import { FOVPunch } from "@juice/FOVPunch";
 import { Hitstop } from "@juice/Hitstop";
@@ -29,6 +30,7 @@ import { CheckpointObjectiveSystem } from "@systems/CheckpointObjectiveSystem";
 import { CoinCollectibleSystem, type CoinDebugEntry } from "@systems/CoinCollectibleSystem";
 import { DebugRuntimeSystem } from "@systems/DebugRuntimeSystem";
 import { InteractableSystem } from "@systems/InteractableSystem";
+import { LevelClearSystem } from "@systems/LevelClearSystem";
 import { ParticleSystem } from "@systems/ParticleSystem";
 import { type HealthDebugState, PlayerHealthSystem } from "@systems/PlayerHealthSystem";
 import { type HazardDebugEntry, SpikeHazardSystem } from "@systems/SpikeHazardSystem";
@@ -77,6 +79,7 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
 
   // Juice systems
   readonly feedbackPlayer = new FeedbackPlayer();
+  private celebrateOrbitFrom = 0;
   readonly hitstop = new Hitstop();
   readonly fovPunch = new FOVPunch();
 
@@ -154,15 +157,13 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
 
     const checkpointSystem = new CheckpointObjectiveSystem(renderer, physicsWorld, eventBus, playerController);
     this.registerSystem(checkpointSystem);
+    this.registerSystem(new LevelClearSystem(eventBus, () => this.coinSystem.getTotalValue()));
 
     // Respawn at the midpoint of the iris wipe (screen is black)
     this.unsubs.push(
       this.eventBus.on("player:deathMidpoint", () => {
         const pendingResolution = this.healthSystem.consumePendingDeathResolution();
-        if (pendingResolution?.mode === "full-reset") {
-          this.eventBus.emit("run:restartRequested", { reason: "health-depleted" });
-          return;
-        }
+        if (pendingResolution?.mode === "refill") this.healthSystem.refill();
         this.playerController.respawn();
         this.eventBus.emit("player:respawned", { reason: pendingResolution?.reason ?? "fall" });
         this.isDying = false;
@@ -240,6 +241,24 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
         this.feedbackPlayer.play([
           { duration: 0, onStart: () => this.fovPunch.punch(1.5) },
           { duration: 0, onStart: () => this.hitstop.trigger(0.06) },
+        ]);
+      }),
+      this.eventBus.on("level:cleared", () => {
+        this.feedbackPlayer.play([
+          { duration: 0, onStart: () => this.hitstop.trigger(0.09) },
+          { duration: 0, onStart: () => this.fovPunch.punch(3.2) },
+          { duration: 0, onStart: () => this.camera.addTrauma(0.2) },
+          // Swing the camera round to the hero's front for the victory dance.
+          {
+            duration: 1.5,
+            onStart: () => {
+              this.celebrateOrbitFrom = this.camera.getYaw();
+            },
+            onUpdate: (t) => {
+              const turn = easeInOutCubic(t) * Math.PI * 0.82;
+              this.camera.snapToAngle(this.celebrateOrbitFrom + turn, 0.16);
+            },
+          },
         ]);
       }),
       this.eventBus.on("player:damaged", ({ reason }) => {
@@ -688,8 +707,11 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
     return this.teleportPlayer(target.clone().add(new THREE.Vector3(0, 0.32, 0)));
   }
 
+  /** Debug teleport: moves the hero without moving where a tumble sends them back to. */
   teleportPlayer(position: THREE.Vector3): boolean {
+    const respawnPoint = this.playerController.getRespawnPoint();
     this.playerController.spawn({ position });
+    if (respawnPoint) this.playerController.setRespawnPoint(respawnPoint);
     this.camera.snapToTarget();
     return true;
   }

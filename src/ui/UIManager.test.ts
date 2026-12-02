@@ -55,6 +55,14 @@ vi.mock("./components/DeathEffect", () => ({
   },
 }));
 
+vi.mock("./components/ResultsCard", () => ({
+  ResultsCard: class {
+    show = vi.fn();
+    hide = vi.fn();
+    dispose = vi.fn();
+  },
+}));
+
 import { UIManager } from "./UIManager";
 
 describe("UIManager", () => {

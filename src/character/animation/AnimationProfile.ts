@@ -55,6 +55,8 @@ export interface AnimationProfile {
   spikeDamageClipCandidates?: string[];
   /** Clip names that should play as additive overlays (upper body over locomotion). */
   additiveOneShots?: string[];
+  /** Looping clip for the victory dance when a level is cleared. */
+  celebrateClip?: string;
   /** Animation time markers for gameplay events (e.g. throw release, footstep). */
   animationEvents?: Record<string, { time: number; event: string }[]>;
 }

@@ -83,7 +83,7 @@ describe("PlayerHealthSystem", () => {
     expect(dying).toHaveBeenCalledTimes(1);
   });
 
-  it("switches to full-reset when damage depletes the last heart", () => {
+  it("sends the hero back for a refill when damage depletes the last heart", () => {
     const eventBus = new EventBus();
     const dying = vi.fn();
     eventBus.on("player:dying", dying);
@@ -99,10 +99,13 @@ describe("PlayerHealthSystem", () => {
     expect(lethal).toMatchObject({ accepted: true, deathTriggered: true });
     expect(system.getHealthState().current).toBe(0);
     expect(system.consumePendingDeathResolution()).toEqual({
-      mode: "full-reset",
+      mode: "refill",
       reason: "spike",
     });
     expect(dying).toHaveBeenCalledTimes(1);
+    expect(dying).toHaveBeenLastCalledWith({ reason: "spike", outOfHearts: true });
+    system.refill();
+    expect(system.getHealthState().current).toBe(3);
   });
 
   it("restores a heart for every 10 coins, up to the maximum", () => {

@@ -51,6 +51,8 @@ const _grabPlayerVel = new THREE.Vector3();
 const _ropeJumpPos = new THREE.Vector3();
 /** How long a rope launch keeps its momentum against air braking (s). */
 const ROPE_LAUNCH_CARRY_TIME = 1.4;
+/** How long the victory dance runs if the player leaves the hero alone. */
+const CELEBRATE_SECONDS = 6;
 const _armReachTarget = new THREE.Vector3();
 const _grabScrapePos = new THREE.Vector3();
 const _carryHandPos = new THREE.Vector3();
@@ -102,6 +104,7 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
   private prevPosition = new THREE.Vector3();
   private currPosition = new THREE.Vector3();
   private lastInput: InputState | null = null;
+  private celebrateRemaining = 0;
 
   private canJump = false;
   private stableGrounded = false;
@@ -274,6 +277,11 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     this.eventBus.on("player:jumped", ({ airJump }) => {
       this.squashStretch.impulse(airJump ? 2.4 : 3.2);
     });
+    this.eventBus.on("level:cleared", () => {
+      this.celebrateRemaining = CELEBRATE_SECONDS;
+      this.characterModel?.face?.mood.flash("happy", CELEBRATE_SECONDS);
+      if (PLAYER_PROFILE.celebrateClip) this.animator?.playLoopOverride(PLAYER_PROFILE.celebrateClip);
+    });
     this.eventBus.on("player:landed", ({ impactSpeed }) => {
       if (impactSpeed > 1) this.squashStretch.impulse(-Math.min(impactSpeed * 0.75, 5.5));
       if (impactSpeed > 7) this.characterModel?.face?.mood.flash("squint", 0.32);
@@ -382,6 +390,7 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     this.eventBus.emit("camera:resetConfig", undefined);
     // Reset animation one-shot override (e.g., death) so FSM animations resume
     this.animator?.resetOneShot();
+    this.celebrateRemaining = 0;
     this.respawnPoint = {
       position: spawn.position.clone(),
       rotation: spawn.rotation?.clone(),
@@ -748,6 +757,15 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     const hangTarget = this.ropeAttached ? ROPE_HANG_BACK : 0;
     this.ropeHangBack += (hangTarget - this.ropeHangBack) * (1 - Math.exp(-12 * _dt));
     this.characterModel?.setHangBack(this.ropeHangBack);
+    if (this.celebrateRemaining > 0) {
+      // The dance holds while the hero stands still; any move or jump ends it early.
+      this.celebrateRemaining -= _dt;
+      const stillStanding = this.fsm.current === STATE.idle || this.fsm.current === STATE.interact;
+      if (this.celebrateRemaining <= 0 || !stillStanding) {
+        this.celebrateRemaining = 0;
+        this.animator?.stopLoopOverride();
+      }
+    }
     const sprinting = this.cachedHorizontalSpeed > this.config.moveSpeed * 1.12;
     this.characterModel?.face?.mood.setBase(baseMoodFor(this.fsm.current, fallSpeed, sprinting));
     this.characterModel?.update(_dt, this.cachedHorizontalSpeed);
@@ -867,6 +885,10 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
 
   setLadderZones(zones: readonly THREE.Box3[]): void {
     this.ladderZones = zones;
+  }
+
+  getRespawnPoint(): SpawnPointData | null {
+    return this.respawnPoint;
   }
 
   setRespawnPoint(spawn: SpawnPointData): void {

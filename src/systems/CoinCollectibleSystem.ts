@@ -80,6 +80,7 @@ export class CoinCollectibleSystem implements RuntimeSystem {
   private coins: CoinEntry[] = [];
   private popping: PoppingCoin[] = [];
   private collectedCount = 0;
+  private totalValue = 0;
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -149,6 +150,11 @@ export class CoinCollectibleSystem implements RuntimeSystem {
     return this.collectedCount;
   }
 
+  /** Value of every coin the level started with. */
+  getTotalValue(): number {
+    return this.totalValue;
+  }
+
   listRemainingCoins(): CoinDebugEntry[] {
     return this.coins.map((coin) => ({
       id: coin.id,
@@ -182,12 +188,14 @@ export class CoinCollectibleSystem implements RuntimeSystem {
   private spawnCoins(placements: CoinPlacement[]): void {
     this.clearCoinMeshes();
     this.collectedCount = 0;
+    this.totalValue = 0;
 
     for (let index = 0; index < placements.length; index++) {
       const placement = placements[index];
       const mesh = this.createCoinMesh(index);
       mesh.position.copy(placement.position);
       this.scene.add(mesh);
+      this.totalValue += placement.value;
       this.coins.push({
         id: placement.id,
         station: placement.station,

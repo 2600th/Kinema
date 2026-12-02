@@ -44,7 +44,7 @@ async function moveToSafeStationSpawn(page: Page): Promise<void> {
 }
 
 test.describe("Procedural Hazards", () => {
-  test("spike hazards remove hearts once per contact window and full-reset the station on the last hit", async ({ page }) => {
+  test("spike hazards remove hearts once per contact window and the last hit sends the hero back with full hearts", async ({ page }) => {
     await waitForRuntimeReady(page, "/?station=platformsPhysics");
 
     const initialHazards = await listHazards(page);
@@ -90,7 +90,7 @@ test.describe("Procedural Hazards", () => {
     await waitUntilGrounded(page, 30_000);
   });
 
-  test("falls consume hearts and lethal falls fully restart the current station run", async ({ page }) => {
+  test("falls consume hearts and the last fall sends the hero back with full hearts", async ({ page }) => {
     await waitForRuntimeReady(page, "/?station=platformsPhysics");
 
     const expectedHazardCount = (await listHazards(page)).length;

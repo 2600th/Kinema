@@ -183,6 +183,7 @@ async function bootstrap(): Promise<void> {
     | { kind: "editor-blank" };
   let currentRun: RunDescriptor | null = null;
   let restartInFlight = false;
+  let hasMenu = false;
 
   /** Yield to browser so CSS animations and paint can run */
   const yieldToRenderer = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
@@ -359,6 +360,10 @@ async function bootstrap(): Promise<void> {
 
   eventBus.on("run:restartRequested", () => {
     void restartCurrentRun();
+  });
+  // Launched straight into a level (no menu to return to): leaving the run reloads the front page.
+  eventBus.on("run:exitRequested", () => {
+    if (!hasMenu) window.location.assign(window.location.pathname);
   });
 
   // Expose debug API for automated testing (Playwright, etc.)
@@ -789,6 +794,7 @@ async function bootstrap(): Promise<void> {
     registerUnload(null);
     console.log(`[Kinema] Procedural level started at review spawn "${reviewSpawnParam}"`);
   } else {
+    hasMenu = true;
     const menuManager = new MenuManager(
       eventBus,
       gameLoop,

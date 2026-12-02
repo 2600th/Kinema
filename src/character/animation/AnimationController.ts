@@ -45,6 +45,7 @@ export class AnimationController implements Disposable {
   private locoTargetWeights = { walk: 0, jog: 0, sprint: 0 };
   private locoActive = false;
   private oneShotActive = false;
+  private loopOverride = false;
   private oneShotActions = new Map<string, THREE.AnimationAction>();
   private clipFinished = false;
   private additiveClipNames: Set<string>;
@@ -379,6 +380,27 @@ export class AnimationController implements Disposable {
     }
   }
 
+  /** Loop a full-body clip over the state machine (a victory dance) until `stopLoopOverride`. */
+  playLoopOverride(clipName: string, fadeDuration = 0.25): void {
+    if (!this.model.clips.has(clipName)) return;
+    this.playOneShot(clipName, fadeDuration);
+    if (!this.currentAction) return;
+    this.currentAction.loop = THREE.LoopRepeat;
+    this.currentAction.clampWhenFinished = false;
+    this.loopOverride = true;
+  }
+
+  /** End a loop override and return to the clip of the state the hero is in. */
+  stopLoopOverride(): void {
+    if (!this.loopOverride) return;
+    this.loopOverride = false;
+    this.oneShotActive = false;
+    this.currentOneShotClipName = null;
+    const state = this.currentState;
+    this.currentState = null;
+    if (state) this.setState(state);
+  }
+
   /** Reset the one-shot override so FSM-driven animations resume. */
   /** Reach both hands to a world-space grip (e.g. a rope overhead), or null to let go. */
   setArmReach(target: THREE.Vector3 | null): void {
@@ -387,6 +409,7 @@ export class AnimationController implements Disposable {
 
   resetOneShot(): void {
     this.oneShotActive = false;
+    this.loopOverride = false;
   }
 
   update(dt: number): void {

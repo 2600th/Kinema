@@ -33,6 +33,9 @@ export class ObjectiveManager implements Disposable {
     objective.completed = true;
     this.eventBus.emit("objective:completed", { id: objective.id, text: objective.text });
     this.emitCurrentObjective();
+    if (this.order.every((key) => this.objectives.get(key)?.completed)) {
+      this.eventBus.emit("objective:allCompleted", undefined);
+    }
   }
 
   isCompleted(id: string): boolean {

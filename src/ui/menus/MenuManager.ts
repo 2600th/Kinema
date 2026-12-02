@@ -98,6 +98,7 @@ export class MenuManager {
     this.wireButtonAudio(this.helpMenu.root);
 
     this.unsubs.push(
+      this.eventBus.on("run:exitRequested", () => void this.handleReturnToMainMenu()),
       this.eventBus.on("menu:toggle", () => {
         if (!this.stack.length) {
           if (this.gameLoop.isRunning()) {

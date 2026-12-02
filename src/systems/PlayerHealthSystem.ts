@@ -3,7 +3,8 @@ import type { RuntimeSystem } from "@core/RuntimeSystem";
 import type * as THREE from "three";
 
 export type DamageReason = "spike" | "enemy" | "fall";
-export type DeathResolutionMode = "respawn" | "full-reset";
+/** `refill`: out of hearts, so the hero returns to the last checkpoint with a full set. */
+export type DeathResolutionMode = "respawn" | "refill";
 
 export interface PendingDeathResolution {
   mode: DeathResolutionMode;
@@ -115,6 +116,11 @@ export class PlayerHealthSystem implements RuntimeSystem {
     return pending ? { ...pending } : null;
   }
 
+  /** Give back every heart (after a knock-out sends the hero to the checkpoint). */
+  refill(): void {
+    this.resetHearts();
+  }
+
   dispose(): void {
     for (const unsub of this.unsubs) unsub();
     this.unsubs.length = 0;
@@ -146,8 +152,8 @@ export class PlayerHealthSystem implements RuntimeSystem {
 
     if (this.currentHearts <= 0) {
       this.setInvulnerability(0, null);
-      this.pendingDeath = { mode: "full-reset", reason };
-      this.eventBus.emit("player:dying", { reason });
+      this.pendingDeath = { mode: "refill", reason };
+      this.eventBus.emit("player:dying", { reason, outOfHearts: true });
       return { accepted: true, deathTriggered: true, resolution: { ...this.pendingDeath } };
     }
 
@@ -167,7 +173,7 @@ export class PlayerHealthSystem implements RuntimeSystem {
     });
 
     if (!grantsIFrames) {
-      this.eventBus.emit("player:dying", { reason });
+      this.eventBus.emit("player:dying", { reason, outOfHearts: false });
     }
 
     return {

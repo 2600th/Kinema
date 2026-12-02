@@ -410,6 +410,14 @@ export class AudioManager implements AudioController {
     );
 
     this.unsubscribers.push(
+      this.eventBus.on("level:cleared", () => {
+        this.sfxEngine.levelClear();
+        this.musicEngine.duck(0.5);
+        setTimeout(() => this.musicEngine.unduck(), 2600);
+      }),
+    );
+
+    this.unsubscribers.push(
       this.eventBus.on("objective:completed", () => {
         this.sfxEngine.objectiveComplete();
         // Brief music duck

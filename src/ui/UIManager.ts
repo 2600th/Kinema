@@ -1,11 +1,16 @@
 import type { EventBus } from "@core/EventBus";
 import { shouldShowLandscapeHint } from "@core/mobilePlatform";
 import type { Disposable } from "@core/types";
+import { exitPointerLockIfSupported } from "@input/pointerLock";
 import { DeathEffect } from "./components/DeathEffect";
 import { DebugPanel } from "./components/DebugPanel";
 import { FadeScreen } from "./components/FadeScreen";
 import { HUD } from "./components/HUD";
 import { LoadingScreen } from "./components/LoadingScreen";
+import { ResultsCard } from "./components/ResultsCard";
+
+/** Pause between the level being cleared and the results card sliding in. */
+const RESULTS_DELAY_MS = 2200;
 
 /**
  * DOM-based UI overlay manager.
@@ -17,6 +22,8 @@ export class UIManager implements Disposable {
   public readonly debugPanel: DebugPanel;
   public readonly loadingScreen: LoadingScreen;
   private readonly deathEffect: DeathEffect;
+  private readonly resultsCard: ResultsCard;
+  private resultsTimer: ReturnType<typeof setTimeout> | null = null;
 
   private unsubscribers: (() => void)[] = [];
   private overlayEl: HTMLElement | null = null;
@@ -45,6 +52,17 @@ export class UIManager implements Disposable {
     this.debugPanel = new DebugPanel(overlay, this.eventBus);
     this.loadingScreen = new LoadingScreen();
     this.deathEffect = new DeathEffect(this.eventBus);
+    this.resultsCard = new ResultsCard(overlay, {
+      onReplay: () => {
+        this.hideResults();
+        this.eventBus.emit("run:restartRequested", { reason: "replay" });
+      },
+      onContinue: () => this.hideResults(),
+      onExit: () => {
+        this.hideResults();
+        this.eventBus.emit("run:exitRequested", undefined);
+      },
+    });
 
     // "Click to start" hint for audio activation
     this.createInteractionHint();
@@ -105,14 +123,24 @@ export class UIManager implements Disposable {
     );
 
     this.unsubscribers.push(
-      this.eventBus.on("player:dying", () => {
-        this.deathEffect.play();
+      this.eventBus.on("player:dying", ({ outOfHearts }) => {
+        void this.deathEffect.play(outOfHearts);
       }),
+      // Let the beacon and the victory dance land before the card covers them.
+      this.eventBus.on("level:cleared", (stats) => {
+        this.hud.showStatus("Course clear!");
+        this.resultsTimer = setTimeout(() => {
+          this.resultsTimer = null;
+          exitPointerLockIfSupported();
+          this.resultsCard.show(stats);
+        }, RESULTS_DELAY_MS);
+      }),
+      this.eventBus.on("level:unloaded", () => this.hideResults()),
     );
 
     this.unsubscribers.push(
       this.eventBus.on("player:respawned", () => {
-        this.hud.showStatus("Respawned");
+        this.hud.showStatus("Back in action");
       }),
     );
 
@@ -174,6 +202,8 @@ export class UIManager implements Disposable {
     this.debugPanel.dispose();
     this.loadingScreen.dispose();
     this.deathEffect.dispose();
+    this.hideResults();
+    this.resultsCard.dispose();
     this.hintEl?.remove();
     this.orientationHintEl?.remove();
     this.overlayEl?.remove();
@@ -243,5 +273,13 @@ export class UIManager implements Disposable {
     if (!this.orientationHintEl || typeof window === "undefined") return;
     const visible = shouldShowLandscapeHint(window.navigator, window);
     this.orientationHintEl.style.opacity = visible ? "1" : "0";
+  }
+
+  private hideResults(): void {
+    if (this.resultsTimer !== null) {
+      clearTimeout(this.resultsTimer);
+      this.resultsTimer = null;
+    }
+    this.resultsCard.hide();
   }
 }

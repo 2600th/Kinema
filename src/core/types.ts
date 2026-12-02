@@ -217,15 +217,22 @@ export interface EventMap {
   "checkpoint:activated": { id: string; position: { x: number; y: number; z: number } };
   "objective:set": { id: string; text: string };
   "objective:completed": { id: string; text: string };
+  /** The last open objective of the level was just completed. */
+  "objective:allCompleted": undefined;
+  /** The level is finished; the numbers are the run so far. */
+  "level:cleared": { coins: number; totalCoins: number; seconds: number; falls: number };
   "level:loaded": { name: string };
   "level:unloaded": { name: string };
   "loading:progress": { progress: number };
   "collectible:changed": { count: number };
   "collectible:collected": { id: string; position: THREE.Vector3; count: number; value: number };
   "health:changed": { current: number; max: number };
-  "player:dying": { reason: string };
+  /** The hero is going down; `outOfHearts` marks the knock-out that refills hearts at the checkpoint. */
+  "player:dying": { reason: string; outOfHearts: boolean };
   "player:deathMidpoint": undefined;
-  "run:restartRequested": { reason: "health-depleted" };
+  "run:restartRequested": { reason: "replay" };
+  /** Leave the run for the main menu. */
+  "run:exitRequested": undefined;
   "vehicle:enter": { vehicle: VehicleController };
   "vehicle:exit": { position: THREE.Vector3 };
   "vehicle:engineStart": undefined;

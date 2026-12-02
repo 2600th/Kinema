@@ -392,6 +392,27 @@ export class SFXEngine {
     }, 2000);
   }
 
+  /** Level clear: a rising run that lands on a bright held chord. */
+  levelClear(): void {
+    const now = Tone.now();
+    this.delay.wet.value = 0.22;
+    this.polySynth.set({
+      envelope: { attack: 0.01, decay: 0.25, sustain: 0.25, release: 0.9 },
+    });
+    this.polySynth.volume.value = -7;
+    const run = ["G4", "C5", "E5", "G5", "C6"];
+    run.forEach((note, index) => {
+      this.polySynth.triggerAttackRelease(note, 0.14, now + 0.25 + index * 0.1);
+    });
+    this.polySynth.triggerAttackRelease(["C5", "E5", "G5", "C6"], 1.1, now + 0.25 + run.length * 0.1 + 0.06);
+    setTimeout(() => {
+      this.delay.wet.value = 0;
+      this.polySynth.set({
+        envelope: { attack: 0.01, decay: 0.3, sustain: 0.1, release: 0.4 },
+      });
+    }, 3200);
+  }
+
   respawn(): void {
     // Ascending hopeful arpeggio C5 -> E5 -> G5 -> C6
     const now = Tone.now();
