@@ -42,6 +42,7 @@ import {
   createRoundTree,
 } from "@level/style/gardenKit";
 import { createGrassPatch } from "@level/style/grass";
+import { createSignPlaque, SIGN_BODY_FONT, SIGN_TITLE_FONT } from "@level/style/signPlaque";
 import { createToyboxClouds } from "@level/style/ToyboxClouds";
 import { createToyboxIslands } from "@level/style/ToyboxIslands";
 import { applyBoxProjectedUVs, createToyMaterial, TOY_PALETTE } from "@level/style/toyStyle";
@@ -136,8 +137,9 @@ export interface ProceduralBuildResult {
  * (loading, unloading, runtime updates) while this class owns geometry creation.
  */
 /** Sign fonts match the UI theme (src/ui/theme.css); fall back to rounded system fonts. */
-const SIGN_FONT_DISPLAY = '"Fredoka Variable", "Arial Rounded MT Bold", "Segoe UI", sans-serif';
-const SIGN_FONT_BODY = '"Nunito Variable", "Segoe UI", Arial, sans-serif';
+/** Plaque width and height (m) per unit of a sign's scaleX / scaleY. */
+const SIGN_WIDTH = 0.81;
+const SIGN_HEIGHT = 0.56;
 
 /** Canvas text never triggers webfont downloads, so request the sign fonts before drawing. */
 /**
@@ -158,15 +160,10 @@ function createRimBandGeometry(width: number, length: number, thickness: number,
 
 async function loadSignFonts(): Promise<void> {
   if (typeof document === "undefined" || !document.fonts) return;
-  await Promise.all([
-    document.fonts.load(`700 84px ${SIGN_FONT_DISPLAY}`),
-    document.fonts.load(`700 44px ${SIGN_FONT_BODY}`),
-  ]).catch(() => undefined);
+  await Promise.all([document.fonts.load(SIGN_TITLE_FONT), document.fonts.load(SIGN_BODY_FONT)]).catch(() => undefined);
 }
 
 export class ProceduralBuilder {
-  private static sectionLabelTextureTemplates = new Map<string, THREE.CanvasTexture>();
-
   // Accumulator arrays populated during build and returned as ProceduralBuildResult.
   private meshes: THREE.Object3D[] = [];
   private colliders: RAPIER.Collider[] = [];
@@ -2759,148 +2756,12 @@ export class ProceduralBuilder {
     }
   }
 
+  /** A sign floating over a station. `scaleX` and `scaleY` size it; see SIGN_WIDTH / SIGN_HEIGHT. */
   private createSectionLabel(text: string, position: THREE.Vector3, scaleX = 9.6, scaleY = 2.7): void {
-    const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2));
-    const textureCacheKey = `${dpr}:${text}`;
-    const cachedTexture = ProceduralBuilder.sectionLabelTextureTemplates.get(textureCacheKey);
-    if (cachedTexture) {
-      const texture = cachedTexture.clone();
-      texture.anisotropy = this.maxAnisotropy;
-      texture.needsUpdate = true;
-      const material = new THREE.SpriteMaterial({
-        map: texture,
-        depthTest: true,
-        depthWrite: false,
-        transparent: true,
-        opacity: 1,
-      });
-      material.premultipliedAlpha = false;
-      material.blending = THREE.NormalBlending;
-      const sprite = new THREE.Sprite(material);
-      sprite.position.copy(position);
-      sprite.scale.set(scaleX * 0.92, scaleY * 0.9, 1);
-      sprite.name = `Label_${text.slice(0, 18)}`;
-      sprite.renderOrder = 20;
-      this.scene.add(sprite);
-      this.meshes.push(sprite);
-      return;
-    }
-
-    const logicalWidth = 1440;
-    const logicalHeight = 420;
-    const panelPad = 56;
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.floor(logicalWidth * dpr);
-    canvas.height = Math.floor(logicalHeight * dpr);
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    const roundedRect = (x: number, y: number, width: number, height: number, radius: number): void => {
-      const r = Math.min(radius, width * 0.5, height * 0.5);
-      ctx.beginPath();
-      ctx.moveTo(x + r, y);
-      ctx.arcTo(x + width, y, x + width, y + height, r);
-      ctx.arcTo(x + width, y + height, x, y + height, r);
-      ctx.arcTo(x, y + height, x, y, r);
-      ctx.arcTo(x, y, x + width, y, r);
-      ctx.closePath();
-    };
-
-    ctx.clearRect(0, 0, logicalWidth, logicalHeight);
-    const panelInset = panelPad + 32;
-    const panelX = panelInset;
-    const panelY = 104;
-    const panelW = logicalWidth - panelInset * 2;
-    const panelH = logicalHeight - 224;
-    const panelRadius = 64;
-    const ledge = 14;
-
-    // Toy plaque: white face on a coral ledge with a soft drop shadow (matches the UI pills).
-    ctx.save();
-    roundedRect(panelX, panelY + ledge, panelW, panelH, panelRadius);
-    ctx.shadowColor = "rgba(28, 39, 72, 0.28)";
-    ctx.shadowBlur = 36;
-    ctx.shadowOffsetY = 18;
-    ctx.fillStyle = "#d93b48";
-    ctx.fill();
-    ctx.restore();
-    roundedRect(panelX, panelY, panelW, panelH, panelRadius);
-    ctx.fillStyle = "#ffffff";
-    ctx.fill();
-
-    const lines = text
-      .split("\n")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const title = lines[0] ?? "";
-    const bodyLines = lines.slice(1);
-
-    const titleFontPx = 84;
-    const bodyFontPx = bodyLines.length > 0 ? 44 : 60;
-    const titleLineHeight = titleFontPx * 1.05;
-    const bodyLineHeight = bodyFontPx * 1.15;
-    const titleFont = `700 ${titleFontPx}px ${SIGN_FONT_DISPLAY}`;
-    const bodyFont = `700 ${bodyFontPx}px ${SIGN_FONT_BODY}`;
-
-    // Measure widths to compute a single horizontal scale factor.
-    ctx.textBaseline = "middle";
-    ctx.textAlign = "center";
-    const centerX = panelX + panelW / 2;
-    const availableTextWidth = panelW - 120;
-    ctx.font = titleFont;
-    const titleWidth = ctx.measureText(title).width;
-    ctx.font = bodyFont;
-    const bodyWidths = bodyLines.map((l) => ctx.measureText(l).width);
-    const maxLineWidth = Math.max(1, titleWidth, ...bodyWidths);
-    const scaleFactor = Math.min(1, availableTextWidth / maxLineWidth);
-
-    const totalHeight = titleLineHeight + bodyLineHeight * bodyLines.length;
-    const startY = panelY + (panelH - totalHeight) / 2 + titleLineHeight / 2;
-
-    ctx.save();
-    ctx.translate(centerX, 0);
-    ctx.scale(scaleFactor, 1);
-    ctx.font = titleFont;
-    ctx.fillStyle = "#1c2748";
-    ctx.fillText(title, 0, startY);
-    ctx.font = bodyFont;
-    ctx.fillStyle = "#0fa3b8";
-    const bodyStartY = startY + titleLineHeight / 2 + bodyLineHeight / 2;
-    for (let i = 0; i < bodyLines.length; i += 1) {
-      ctx.fillText(bodyLines[i], 0, bodyStartY + i * bodyLineHeight);
-    }
-    ctx.restore();
-
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    // WHY: Mipmaps + transparent edges can bleed and create large faint quads.
-    // Labels are close-range dev signage, so disable mipmaps for clean blending.
-    texture.generateMipmaps = false;
-    texture.minFilter = THREE.LinearFilter;
-    texture.magFilter = THREE.LinearFilter;
-    texture.anisotropy = this.maxAnisotropy;
-    // NOTE: Keep straight alpha; this is more consistent across WebGL/WebGPU for SpriteMaterial.
-    texture.premultiplyAlpha = false;
-    texture.needsUpdate = true;
-    ProceduralBuilder.sectionLabelTextureTemplates.set(textureCacheKey, texture);
-    const material = new THREE.SpriteMaterial({
-      map: texture,
-      depthTest: true,
-      depthWrite: false,
-      transparent: true,
-      opacity: 1,
-    });
-    material.premultipliedAlpha = false;
-    // NOTE: Avoid CustomBlending for broad WebGPU compatibility.
-    material.blending = THREE.NormalBlending;
-    const sprite = new THREE.Sprite(material);
-    sprite.position.copy(position);
-    sprite.scale.set(scaleX * 0.92, scaleY * 0.9, 1);
-    sprite.name = `Label_${text.slice(0, 18)}`;
-    sprite.renderOrder = 20;
-    this.scene.add(sprite);
-    this.meshes.push(sprite);
+    const sign = createSignPlaque(text, scaleX * SIGN_WIDTH, scaleY * SIGN_HEIGHT, this.maxAnisotropy);
+    sign.position.copy(position);
+    this.scene.add(sign);
+    this.meshes.push(sign);
   }
 
   private createMaterialsBay(base: THREE.Vector3, bayWidth: number, _fallbackMaterial: THREE.Material): void {
