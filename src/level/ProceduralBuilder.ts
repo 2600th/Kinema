@@ -18,6 +18,7 @@ import {
   adventureToWorld,
   type CourseVec,
 } from "@level/AdventureLayout";
+import { createMaterialsGallery, EXHIBIT_RADIUS, MATERIAL_EXHIBITS } from "@level/MaterialsGallery";
 import { createBush, createFlower, createRock, createTree, scatterProps } from "@level/ProceduralProps";
 import {
   getShowcaseBayTopY,
@@ -250,7 +251,6 @@ export class ProceduralBuilder {
     const tileOptions = { tiled: true, maxAnisotropy: this.maxAnisotropy } as const;
     const floorMat = createToyMaterial(TOY_PALETTE.cream, { ...tileOptions, roughness: 0.5 });
     const baseRockMat = createToyMaterial(TOY_PALETTE.rock, { roughness: 0.7 });
-    const obstacleMat = createToyMaterial(TOY_PALETTE.coral, { roughness: 0.36 });
 
     // Station filter: when set, only build the target station + a minimal floor.
     const buildAll = this.stationFilterKey === null;
@@ -1134,13 +1134,14 @@ export class ProceduralBuilder {
 
     if (isTarget("materials")) {
       // Materials bay.
+      const finishes = MATERIAL_EXHIBITS.map((exhibit) => exhibit.name);
       this.createSectionLabel(
-        "Materials\nGlass \u2022 Mirror \u2022 Copper \u2022 Ceramic \u2022 Emissive\nRough \u2022 Metal \u2022 Brushed \u2022 Iridescent \u2022 Lava",
+        `Materials\n${finishes.slice(0, 5).join(" • ")}\n${finishes.slice(5).join(" • ")}`,
         new THREE.Vector3(0, 3.2, zMaterials + 6),
         11.4,
         2.45,
       );
-      this.createMaterialsBay(new THREE.Vector3(0, bayTopY, zMaterials), bayWidth, obstacleMat);
+      this.createMaterialsBay(new THREE.Vector3(0, bayTopY, zMaterials), bayWidth);
       this.createMaterialsPhysicsProps(new THREE.Vector3(0, bayTopY, zMaterials), bayWidth);
     } // end materials
 
@@ -1731,7 +1732,7 @@ export class ProceduralBuilder {
 
   private createMaterialsPhysicsProps(base: THREE.Vector3, bayWidth: number): void {
     const edgeX = Math.max(18, bayWidth * 0.36);
-    const glassMat = this.createShowcasePropMaterial("frosted-sphere", 0xbfe9ff, 0x72e7ef);
+    const glassMat = this.createShowcasePropMaterial("frosted-sphere", TOY_PALETTE.aqua, TOY_PALETTE.teal);
     this.registerAnimatedMaterial(glassMat, 0.12, 1.4);
 
     this.createDynamicSphere(
@@ -2408,114 +2409,54 @@ export class ProceduralBuilder {
     this.meshes.push(sign);
   }
 
-  private createMaterialsBay(base: THREE.Vector3, bayWidth: number, _fallbackMaterial: THREE.Material): void {
-    const frontZ = base.z + 3;
-    const backZ = base.z - 2;
+  /** The materials station: ten toy finishes on turntables (see MaterialsGallery). */
+  private createMaterialsBay(base: THREE.Vector3, bayWidth: number): void {
     const xSpan = Math.max(8, bayWidth - 12);
     const spacing = xSpan / 5;
-    const startX = -xSpan / 2 + spacing * 0.5;
+    const columns = [0, 1, 2, 3, 4].map((i) => -xSpan / 2 + spacing * (i + 0.5));
+    const rows: [number, number] = [3, -2];
+    const gallery = createMaterialsGallery(columns, rows, -4.9);
 
-    // --- Materials ---
-    const glass = new THREE.MeshPhysicalMaterial({
-      color: 0xbfe9ff,
-      roughness: 0.05,
-      metalness: 0,
-      transmission: 1,
-      thickness: 0.35,
-      ior: 1.45,
-    });
-    const mirror = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.02, metalness: 1 });
-    const copper = new THREE.MeshStandardMaterial({ color: 0xb87333, roughness: 0.35, metalness: 1 });
-    const ceramic = new THREE.MeshPhysicalMaterial({
-      color: 0xf5f0e8,
-      roughness: 0.25,
-      metalness: 0,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.08,
-    });
-    const emissiveGreen = new THREE.MeshStandardMaterial({
-      color: 0x222222,
-      roughness: 0.55,
-      metalness: 0.05,
-      emissive: 0x44ff99,
-      emissiveIntensity: 1.8,
-    });
-    this.animatedMaterialsArr.push({ mat: emissiveGreen, baseIntensity: 1.8, speed: 2.2 });
+    const stage = new THREE.Group();
+    stage.name = "MaterialsGallery";
+    stage.position.set(0, base.y, base.z);
+    stage.add(...gallery.objects);
 
-    const rough = new THREE.MeshStandardMaterial({ color: 0xb4b4b4, roughness: 0.95, metalness: 0 });
-    const metallic = new THREE.MeshStandardMaterial({ color: 0x9aa7b0, roughness: 0.18, metalness: 1 });
-    const brushed = new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.72, metalness: 0.9 });
-    const iridescent = new THREE.MeshPhysicalMaterial({
-      color: 0xccccdd,
-      roughness: 0.15,
-      metalness: 0.1,
-      iridescence: 1.0,
-      iridescenceIOR: 1.3,
-    });
-    const lava = new THREE.MeshStandardMaterial({
-      color: 0x331100,
-      roughness: 0.6,
-      metalness: 0.1,
-      emissive: 0xff4400,
-      emissiveIntensity: 2.5,
-    });
-    this.animatedMaterialsArr.push({ mat: lava, baseIntensity: 2.5, speed: 1.6 });
-
-    // Front row (z = frontZ): Glass, Mirror, Copper, Ceramic, Emissive
-    const frontRow: Array<{ name: string; mat: THREE.Material; shape: "sphere" | "box" }> = [
-      { name: "Glass", mat: glass, shape: "box" },
-      { name: "Mirror", mat: mirror, shape: "box" },
-      { name: "Copper", mat: copper, shape: "sphere" },
-      { name: "Ceramic", mat: ceramic, shape: "sphere" },
-      { name: "Emissive", mat: emissiveGreen, shape: "sphere" },
-    ];
-    // Back row (z = backZ): Rough, Metal, Brushed, Iridescent, Lava
-    const backRow: Array<{ name: string; mat: THREE.Material; shape: "sphere" | "box" }> = [
-      { name: "Rough", mat: rough, shape: "sphere" },
-      { name: "Metal", mat: metallic, shape: "sphere" },
-      { name: "Brushed", mat: brushed, shape: "box" },
-      { name: "Iridescent", mat: iridescent, shape: "sphere" },
-      { name: "Lava", mat: lava, shape: "sphere" },
-    ];
-
-    const placeRow = (samples: typeof frontRow, rowZ: number) => {
-      samples.forEach((s, i) => {
-        const x = startX + i * spacing;
-        const y = base.y + 1.05;
-        const geom =
-          s.shape === "sphere" ? new THREE.SphereGeometry(0.8, 22, 18) : new THREE.BoxGeometry(1.6, 1.6, 1.6);
-        const mesh = new THREE.Mesh(geom, s.mat);
-        mesh.position.set(x, y, rowZ);
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        mesh.name = `MatSample_${s.name}`;
-        this.scene.add(mesh);
-        this.meshes.push(mesh);
-        mesh.updateWorldMatrix(true, false);
-        this.colliders.push(this.colliderFactory.createTrimesh(mesh));
-      });
-    };
-    placeRow(frontRow, frontZ);
-    placeRow(backRow, backZ);
-
-    // Each sample sits on a plinth, so it is on show and not hovering over the floor.
+    // Each toy turns over a plinth, so it is on show and not hovering over the floor.
     const plinthHeight = 0.25;
     const plinths: THREE.BufferGeometry[] = [];
-    for (const rowZ of [frontZ, backZ]) {
-      for (let i = 0; i < 5; i++) {
-        const x = startX + i * spacing;
-        for (const part of createPlinthGeometry(1.05, plinthHeight, TOY_PALETTE.sunny)) {
-          plinths.push(part.translate(x, 0, rowZ - base.z));
-        }
-        this.addFixedCylinder(new THREE.Vector3(x, base.y + plinthHeight / 2, rowZ), 1.05, plinthHeight / 2);
+    const plinthColors = [
+      TOY_PALETTE.sunny,
+      TOY_PALETTE.coral,
+      TOY_PALETTE.sky,
+      TOY_PALETTE.bubblegum,
+      TOY_PALETTE.lime,
+    ];
+    gallery.exhibits.forEach((exhibit, i) => {
+      const { x, z } = exhibit.position;
+      for (const part of createPlinthGeometry(1.05, plinthHeight, plinthColors[i % plinthColors.length])) {
+        plinths.push(part.translate(x, 0, z));
       }
+      this.addFixedCylinder(new THREE.Vector3(x, base.y + plinthHeight / 2, base.z + z), 1.05, plinthHeight / 2);
+      this.addFixedCylinder(
+        new THREE.Vector3(x, base.y + exhibit.position.y, base.z + z),
+        EXHIBIT_RADIUS,
+        EXHIBIT_RADIUS,
+      );
+    });
+    stage.add(paintedMesh(plinths, "MatSamplePlinths"));
+    for (const pole of gallery.poles) {
+      this.addFixedCylinder(
+        new THREE.Vector3(pole.position.x, base.y + pole.position.y, base.z + pole.position.z),
+        pole.radius * 1.5,
+        pole.height / 2,
+      );
     }
-    const plinthMesh = paintedMesh(plinths, "MatSamplePlinths");
-    plinthMesh.position.set(0, base.y, base.z);
-    this.scene.add(plinthMesh);
-    this.meshes.push(plinthMesh);
 
-    // Backplate removed — open-air design, no walls.
+    this.scene.add(stage);
+    this.meshes.push(stage);
+    this.animatedMaterialsArr.push(...gallery.glowing);
+    this.vfxUpdateCallbacks.push(gallery.update);
   }
 
   /** New VFX showcase with 4 demos: dissolve, fire+smoke, lightning+rain, glowing ring. */

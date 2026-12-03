@@ -149,7 +149,7 @@ describe("procedural pickup layouts", () => {
       materialsCoins.forEach((coin) => {
         expect(
           overlapsVolume(
-            { x: sample.x, y: 0.375, z: sample.z, width: 1.6, height: 1.6, depth: 1.6 },
+            { x: sample.x, y: getShowcaseBayTopY() + 1.15, z: sample.z, width: 1.6, height: 1.6, depth: 1.6 },
             coin.position.x,
             coin.position.y,
             coin.position.z + 160,
