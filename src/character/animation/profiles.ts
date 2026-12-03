@@ -20,7 +20,8 @@ export const PLAYER_PROFILE: AnimationProfile = {
     interact: { clip: "Interact", loop: false },
     grab: { clip: "Push_Loop", loop: true },
     airJump: { clip: "NinjaJump_Start", loop: false },
-    climb: { clip: "ClimbUp_1m_RM", loop: true },
+    // The packs have no ladder clip: ladderClimb.ts places the hands and feet over a calm stance.
+    climb: { clip: "Idle_Loop", loop: true },
     rope: { clip: "NinjaJump_Idle_Loop", loop: true },
   },
   locomotion: {

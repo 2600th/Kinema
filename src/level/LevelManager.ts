@@ -1,5 +1,5 @@
 import type { EventBus } from "@core/EventBus";
-import type { Disposable, SpawnPointData } from "@core/types";
+import type { Disposable, LadderZone, SpawnPointData } from "@core/types";
 import type { GraphicsProfile, ShadowQualityTier } from "@core/UserSettings";
 import RAPIER from "@dimforge/rapier3d";
 import { isMarkerBrush } from "@editor/brushes/index";
@@ -131,7 +131,7 @@ export class LevelManager implements Disposable {
   private objectPhysics = new Map<THREE.Object3D, ObjectPhysics>();
   /** Where each custom dynamic body starts, to put it back when a play-test ends. */
   private dynamicHomes = new Map<RAPIER.RigidBody, { position: THREE.Vector3; rotation: THREE.Quaternion }>();
-  private ladderZones: THREE.Box3[] = [];
+  private ladderZones: LadderZone[] = [];
   private simTime = 0;
   private animatedMaterials: AnimatedMaterialEntry[] = [];
   private vfxLightningLight: THREE.PointLight | null = null;
@@ -163,7 +163,7 @@ export class LevelManager implements Disposable {
   }
 
   /** Ladder trigger volumes for climb assist. */
-  getLadderZones(): readonly THREE.Box3[] {
+  getLadderZones(): readonly LadderZone[] {
     return this.ladderZones;
   }
 

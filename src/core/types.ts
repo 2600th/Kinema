@@ -4,6 +4,19 @@ import type { TyreMark } from "@vehicle/tyreMarks";
 import type { VehicleController, VehicleHandlingFeelState } from "@vehicle/VehicleController";
 import type * as THREE from "three";
 
+/** A ladder the hero can climb. */
+export interface LadderZone {
+  /** The hero is on the ladder while inside this box. */
+  readonly bounds: THREE.Box3;
+  /** Centre of the rungs at the ladder's foot. */
+  readonly foot: THREE.Vector3;
+  /** Unit horizontal direction from the rungs to the side the hero climbs on. */
+  readonly outward: THREE.Vector3;
+  /** Height of the lowest rung above the foot, and the distance between rungs. */
+  readonly firstRung: number;
+  readonly rungSpacing: number;
+}
+
 /** Frozen snapshot of input state — safe to read from any system */
 export interface InputState {
   readonly forward: boolean;

@@ -1,10 +1,11 @@
-import type { Disposable, StateId } from "@core/types";
+import type { Disposable, LadderZone, StateId } from "@core/types";
 import { STATE } from "@core/types";
 import * as THREE from "three";
 import { AnimationUtils } from "three";
 import type { AnimationProfile } from "./AnimationProfile";
 import { ArmReach } from "./armReach";
 import type { CharacterModel } from "./CharacterModel";
+import { LadderClimb } from "./ladderClimb";
 
 const FADE_LOCOMOTION = 0.15;
 const FADE_ACTION = 0.1;
@@ -33,6 +34,7 @@ export interface AnimationEventListener {
 export class AnimationController implements Disposable {
   private mixer: THREE.AnimationMixer;
   private readonly armReach: ArmReach;
+  private readonly ladderClimb: LadderClimb;
   private actions = new Map<string, THREE.AnimationAction>();
   private currentState: StateId | null = null;
   private currentAction: THREE.AnimationAction | null = null;
@@ -112,6 +114,7 @@ export class AnimationController implements Disposable {
     this.additiveClipNames = new Set(profile.additiveOneShots ?? []);
     this.mixer = new THREE.AnimationMixer(model.root);
     this.armReach = new ArmReach(model.root);
+    this.ladderClimb = new LadderClimb(model.root);
     this.mixer.addEventListener("finished", this.onMixerFinished);
     this.mixer.addEventListener("loop", this.onMixerLoop);
     this.buildActions();
@@ -127,6 +130,7 @@ export class AnimationController implements Disposable {
     const { stateMap, locomotion, crouchLocomotion, carryLocomotion } = this.profile;
     const clips = this.model.clips;
 
+    const usedClips = new Set<string>();
     for (const [stateId, clipDef] of Object.entries(stateMap)) {
       if (!clipDef) continue;
       const clip = clips.get(clipDef.clip);
@@ -134,7 +138,9 @@ export class AnimationController implements Disposable {
         console.warn(`[AnimationController] Clip "${clipDef.clip}" not found for state "${stateId}"`);
         continue;
       }
-      const action = this.mixer.clipAction(clip);
+      // The mixer keeps one action per clip, and two states cannot cross-fade through one action.
+      const action = this.mixer.clipAction(usedClips.has(clipDef.clip) ? clip.clone() : clip);
+      usedClips.add(clipDef.clip);
       action.enabled = true;
       action.loop = clipDef.loop ? THREE.LoopRepeat : THREE.LoopOnce;
       action.clampWhenFinished = !clipDef.loop;
@@ -407,6 +413,11 @@ export class AnimationController implements Disposable {
     this.armReach.setTarget(target);
   }
 
+  /** Put hands and feet on the rungs of this ladder, or null to step off it. */
+  setLadder(ladder: LadderZone | null): void {
+    this.ladderClimb.setLadder(ladder);
+  }
+
   resetOneShot(): void {
     this.oneShotActive = false;
     this.loopOverride = false;
@@ -444,6 +455,7 @@ export class AnimationController implements Disposable {
 
     this.mixer.update(dt);
     this.armReach.apply(dt);
+    this.ladderClimb.apply(dt);
 
     // Check animation event markers on one-shot clips (after mixer.update so time is current)
     const oneShotAction = this.additiveAction ?? (this.oneShotActive ? this.currentAction : null);

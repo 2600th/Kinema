@@ -1,5 +1,5 @@
 import type { EventBus } from "@core/EventBus";
-import type { InputState, PlayerConfig } from "@core/types";
+import type { InputState, LadderZone, PlayerConfig } from "@core/types";
 import type * as RAPIER from "@dimforge/rapier3d";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import type * as THREE from "three";
@@ -60,7 +60,7 @@ export interface PlayerContext {
 
   // Ladder state
   onLadder: boolean;
-  readonly ladderZones: readonly THREE.Box3[];
+  readonly ladderZones: readonly LadderZone[];
 
   // Rope state
   ropeAttached: boolean;

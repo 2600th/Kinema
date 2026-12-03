@@ -1,4 +1,4 @@
-import { type InputState, STATE } from "@core/types";
+import { type InputState, type LadderZone, STATE } from "@core/types";
 import RAPIER from "@dimforge/rapier3d";
 import * as THREE from "three";
 import type { CharacterMode, PlayerContext } from "./CharacterMode";
@@ -11,6 +11,27 @@ function _setRV(v: RAPIER.Vector3, x: number, y: number, z: number): RAPIER.Vect
   v.y = y;
   v.z = z;
   return v;
+}
+
+/** How far from the rungs the hero's centre is held: the capsule's radius and a finger of air. */
+const CLIMB_STANDOFF = 0.34;
+/** How hard the hero is pulled onto the climbing line (1/s), and the most it moves them (m/s). */
+const CLIMB_ALIGN_RATE = 9;
+const CLIMB_ALIGN_MAX_SPEED = 2.4;
+const CLIMB_TURN_RATE = 14;
+
+/** The ladder whose zone holds `position` (the capsule's centre), or null. */
+export function findLadder(
+  zones: readonly LadderZone[],
+  position: THREE.Vector3,
+  capsuleHalfHeight: number,
+): LadderZone | null {
+  _ladderProbePoint.copy(position);
+  _ladderProbePoint.y -= capsuleHalfHeight * 0.35;
+  for (const zone of zones) {
+    if (zone.bounds.containsPoint(_ladderProbePoint)) return zone;
+  }
+  return null;
 }
 
 /**
@@ -47,9 +68,8 @@ export class LadderMode implements CharacterMode {
   }
 
   fixedUpdate(ctx: PlayerContext, input: InputState, dt: number): string | null {
-    // Check if still inside a ladder zone
-    const inLadderZone = this.isInsideLadder(ctx);
-    if (!inLadderZone) {
+    const ladder = findLadder(ctx.ladderZones, ctx.currentPos, ctx.currentCapsuleHalfHeight);
+    if (!ladder) {
       ctx.onLadder = false;
       return "grounded";
     }
@@ -57,41 +77,37 @@ export class LadderMode implements CharacterMode {
     // FSM update
     ctx.fsm.update(dt);
 
-    // Override FSM: on ladder, climb when moving vertically, idle when stationary
-    const climbing = input.forward || input.backward;
-    ctx.fsm.requestState(climbing ? STATE.climb : STATE.idle);
+    // The climb pose follows the hero's height, so it holds by itself when they stop.
+    ctx.fsm.requestState(STATE.climb);
 
-    // Ladder climbing movement
-    this.handleLadderMovement(ctx, input);
+    // Face the rungs.
+    const yaw = Math.atan2(-ladder.outward.x, -ladder.outward.z);
+    const turn = ((yaw - ctx.mesh.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    ctx.mesh.rotation.y += turn * (1 - Math.exp(-CLIMB_TURN_RATE * dt));
+
+    this.handleLadderMovement(ctx, input, ladder);
 
     return null;
-  }
-
-  // ---------------------------------------------------------------------------
-  //  Ladder zone detection
-  // ---------------------------------------------------------------------------
-
-  private isInsideLadder(ctx: PlayerContext): boolean {
-    _ladderProbePoint.copy(ctx.currentPos);
-    _ladderProbePoint.y -= ctx.currentCapsuleHalfHeight * 0.35;
-    for (const zone of ctx.ladderZones) {
-      if (zone.containsPoint(_ladderProbePoint)) {
-        return true;
-      }
-    }
-    return false;
   }
 
   // ---------------------------------------------------------------------------
   //  Ladder movement
   // ---------------------------------------------------------------------------
 
-  private handleLadderMovement(ctx: PlayerContext, input: InputState): void {
+  private handleLadderMovement(ctx: PlayerContext, input: InputState, ladder: LadderZone): void {
     const climbDir = (input.forward ? 1 : 0) - (input.backward ? 1 : 0);
     const climbSpeed = input.sprint ? 3.6 : 2.6;
     const lv = ctx.body.linvel();
     ctx.motor.setGravityScale(ctx.body, 0);
-    ctx.body.setLinvel(_setRV(_rv3A, lv.x * 0.2, climbDir * climbSpeed, lv.z * 0.2), true);
+    // Pull the hero onto the climbing line: centred on the rungs, an arm's length off them.
+    let alignX = (ladder.foot.x + ladder.outward.x * CLIMB_STANDOFF - ctx.currentPos.x) * CLIMB_ALIGN_RATE;
+    let alignZ = (ladder.foot.z + ladder.outward.z * CLIMB_STANDOFF - ctx.currentPos.z) * CLIMB_ALIGN_RATE;
+    const alignSpeed = Math.hypot(alignX, alignZ);
+    if (alignSpeed > CLIMB_ALIGN_MAX_SPEED) {
+      alignX *= CLIMB_ALIGN_MAX_SPEED / alignSpeed;
+      alignZ *= CLIMB_ALIGN_MAX_SPEED / alignSpeed;
+    }
+    ctx.body.setLinvel(_setRV(_rv3A, alignX, climbDir * climbSpeed, alignZ), true);
 
     // Jump dismount
     if (input.jumpPressed) {

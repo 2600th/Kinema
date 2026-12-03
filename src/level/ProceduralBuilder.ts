@@ -1,5 +1,5 @@
 import { COLLISION_GROUP_WORLD } from "@core/constants";
-import type { SpawnPointData } from "@core/types";
+import type { LadderZone, SpawnPointData } from "@core/types";
 import RAPIER from "@dimforge/rapier3d";
 import {
   ADVENTURE_BALLOONS,
@@ -72,6 +72,7 @@ import {
   createStripedPoleGeometry,
   createToyBlock,
   createToyBlockGeometry,
+  ladderRungHeights,
   type PlatformLook,
 } from "@level/style/sandboxKit";
 import { createSignPlaque, SIGN_BODY_FONT, SIGN_TITLE_FONT } from "@level/style/signPlaque";
@@ -151,7 +152,7 @@ export interface ProceduralBuildResult {
   movingPlatforms: MovingPlatformEntry[];
   floatingPlatforms: FloatingPlatformEntry[];
   dynamicBodies: DynamicBodyEntry[];
-  ladderZones: THREE.Box3[];
+  ladderZones: LadderZone[];
   animatedMaterials: AnimatedMaterialEntry[];
   dustMotes: DustMoteEntry[];
   sparkleParticles: SparkleParticles | null;
@@ -204,7 +205,7 @@ export class ProceduralBuilder {
   private movingPlatformsArr: MovingPlatformEntry[] = [];
   private floatingPlatformsArr: FloatingPlatformEntry[] = [];
   private dynamicBodiesArr: DynamicBodyEntry[] = [];
-  private ladderZonesArr: THREE.Box3[] = [];
+  private ladderZonesArr: LadderZone[] = [];
   private animatedMaterialsArr: AnimatedMaterialEntry[] = [];
   private dustMotesArr: DustMoteEntry[] = [];
   private vfxLightningLightRef: THREE.PointLight | null = null;
@@ -1866,11 +1867,18 @@ export class ProceduralBuilder {
     this.bodies.push(ladderBody);
     this.colliders.push(ladderCollider);
 
-    const ladderZone = new THREE.Box3(
+    const bounds = new THREE.Box3(
       new THREE.Vector3(base.x - 1.1, base.y - 0.2, base.z - 0.9),
       new THREE.Vector3(base.x + 1.1, base.y + height + 0.4, base.z + 0.9),
     );
-    this.ladderZonesArr.push(ladderZone);
+    const rungs = ladderRungHeights(height);
+    this.ladderZonesArr.push({
+      bounds,
+      foot: base.clone(),
+      outward: new THREE.Vector3(0, 0, 1),
+      firstRung: rungs[0],
+      rungSpacing: rungs[1] - rungs[0],
+    });
   }
 
   private createSpinningToy(position: THREE.Vector3): void {

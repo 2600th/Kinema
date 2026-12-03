@@ -60,28 +60,28 @@ export class ArmReach {
     for (const chain of this.chains) {
       _goal.copy(this.target).setY(this.target.y + chain.lift);
       for (let pass = 0; pass < PASSES; pass++) {
-        this.aim(chain.lower, chain.hand, _goal);
-        this.aim(chain.upper, chain.hand, _goal);
+        aimBone(chain.lower, chain.hand, _goal, this.weight);
+        aimBone(chain.upper, chain.hand, _goal, this.weight);
       }
     }
   }
+}
 
-  /** Rotate `bone` so the hand swings toward `goal`, by the current blend weight. */
-  private aim(bone: THREE.Bone, hand: THREE.Bone, goal: THREE.Vector3): void {
-    bone.getWorldPosition(_bonePos);
-    hand.getWorldPosition(_handPos);
-    _toHand.subVectors(_handPos, _bonePos);
-    _toTarget.subVectors(goal, _bonePos);
-    if (_toHand.lengthSq() < 1e-8 || _toTarget.lengthSq() < 1e-8) return;
-    _swing.setFromUnitVectors(_toHand.normalize(), _toTarget.normalize());
-    _swing.slerp(_identity, 1 - this.weight);
-    bone.getWorldQuaternion(_world);
-    _world.premultiply(_swing);
-    if (bone.parent) {
-      bone.parent.getWorldQuaternion(_parent);
-      _world.premultiply(_parent.invert());
-    }
-    bone.quaternion.copy(_world);
-    bone.updateMatrixWorld(true);
+/** Rotate `bone` so that `effector`, a bone further down the chain, swings toward `goal`, by `weight`. */
+export function aimBone(bone: THREE.Bone, effector: THREE.Bone, goal: THREE.Vector3, weight: number): void {
+  bone.getWorldPosition(_bonePos);
+  effector.getWorldPosition(_handPos);
+  _toHand.subVectors(_handPos, _bonePos);
+  _toTarget.subVectors(goal, _bonePos);
+  if (_toHand.lengthSq() < 1e-8 || _toTarget.lengthSq() < 1e-8) return;
+  _swing.setFromUnitVectors(_toHand.normalize(), _toTarget.normalize());
+  _swing.slerp(_identity, 1 - weight);
+  bone.getWorldQuaternion(_world);
+  _world.premultiply(_swing);
+  if (bone.parent) {
+    bone.parent.getWorldQuaternion(_parent);
+    _world.premultiply(_parent.invert());
   }
+  bone.quaternion.copy(_world);
+  bone.updateMatrixWorld(true);
 }

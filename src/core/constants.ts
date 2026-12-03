@@ -144,3 +144,5 @@ export const VEHICLE_DOMINANCE_GROUP = 10;
 export const ROPE_GRIP_ABOVE_CENTER = 0.2;
 /** On a rope the model hangs this far behind the rope (m), so the rope runs in front of its face. */
 export const ROPE_HANG_BACK = 0.36;
+/** How far the hero's model leans in from the capsule to hug a ladder it is climbing (m). */
+export const LADDER_HUG = 0.15;

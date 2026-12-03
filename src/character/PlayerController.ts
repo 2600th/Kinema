@@ -1,6 +1,7 @@
 import {
   DEFAULT_PLAYER_CONFIG,
   GRAB_CAMERA_CONFIG,
+  LADDER_HUG,
   PLAYER_DOMINANCE_GROUP,
   ROPE_GRIP_ABOVE_CENTER,
   ROPE_HANG_BACK,
@@ -10,6 +11,7 @@ import {
   type Disposable,
   type FixedUpdatable,
   type InputState,
+  type LadderZone,
   type PostPhysicsUpdatable,
   type SpawnPointData,
   STATE,
@@ -33,7 +35,7 @@ import { type CarryableObject, GrabCarryController } from "./GrabCarryController
 import { AirMode } from "./modes/AirMode";
 import type { CharacterMode, PlayerContext } from "./modes/CharacterMode";
 import { GroundedMode } from "./modes/GroundedMode";
-import { LadderMode } from "./modes/LadderMode";
+import { findLadder, LadderMode } from "./modes/LadderMode";
 import { RopeMode } from "./modes/RopeMode";
 import { refreshPlayerGroundState, resolveStableGroundedState } from "./playerGrounding";
 import { computeRunLean } from "./runLean";
@@ -62,7 +64,6 @@ const _armReachTarget = new THREE.Vector3();
 const _grabScrapePos = new THREE.Vector3();
 const _carryHandPos = new THREE.Vector3();
 const _worldUp = new THREE.Vector3(0, 1, 0);
-const _ladderProbePoint = new THREE.Vector3();
 const _cameraAimOrigin = new THREE.Vector3();
 const _cameraAimDirection = new THREE.Vector3();
 const _throwAimPoint = new THREE.Vector3();
@@ -130,7 +131,7 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
   private actualSlopeAngle = 0;
   private active = true;
   private currentGroundBody: RAPIER.RigidBody | null = null;
-  private ladderZones: readonly THREE.Box3[] = [];
+  private ladderZones: readonly LadderZone[] = [];
   private onLadder = false;
   private ropeAttached = false;
   /** Set when a rope jump-off already used this step's jump press. */
@@ -723,14 +724,7 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
   }
 
   private isInsideLadder(position: THREE.Vector3): boolean {
-    _ladderProbePoint.copy(position);
-    _ladderProbePoint.y -= this.currentCapsuleHalfHeight * 0.35;
-    for (const zone of this.ladderZones) {
-      if (zone.containsPoint(_ladderProbePoint)) {
-        return true;
-      }
-    }
-    return false;
+    return findLadder(this.ladderZones, position, this.currentCapsuleHalfHeight) !== null;
   }
 
   postPhysicsUpdate(_dt: number): void {
@@ -763,7 +757,9 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     const leanTarget = running ? computeRunLean(this.cachedHorizontalSpeed, this.turnRate) : 0;
     this.runLean += (leanTarget - this.runLean) * (1 - Math.exp(-10 * _dt));
     this.characterModel?.setLean(this.runLean);
-    const hangTarget = this.ropeAttached ? ROPE_HANG_BACK : 0;
+    // On a rope the model hangs behind its grip; on a ladder it hugs the rungs.
+    const climbing = this.currentMode.id === "ladder";
+    const hangTarget = this.ropeAttached ? ROPE_HANG_BACK : climbing ? -LADDER_HUG : 0;
     this.ropeHangBack += (hangTarget - this.ropeHangBack) * (1 - Math.exp(-12 * _dt));
     this.characterModel?.setHangBack(this.ropeHangBack);
     const stillStanding = this.fsm.current === STATE.idle || this.fsm.current === STATE.interact;
@@ -812,6 +808,9 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
       this.ropeAttached
         ? _armReachTarget.copy(this.mesh.position).setY(this.mesh.position.y + ROPE_GRIP_ABOVE_CENTER)
         : null,
+    );
+    this.animator?.setLadder(
+      climbing ? findLadder(this.ladderZones, this.mesh.position, this.currentCapsuleHalfHeight) : null,
     );
     this.animator?.update(_dt);
 
@@ -903,7 +902,7 @@ export class PlayerController implements FixedUpdatable, PostPhysicsUpdatable, U
     return input.moveX !== 0 || input.moveY !== 0;
   }
 
-  setLadderZones(zones: readonly THREE.Box3[]): void {
+  setLadderZones(zones: readonly LadderZone[]): void {
     this.ladderZones = zones;
   }
 
