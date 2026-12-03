@@ -1,5 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#08080d"/>
-  <path d="M16 46L32 14l16 32h-9.5l-6.5-13.5L25.5 46H16z" fill="#ff7b2f"/>
-  <circle cx="32" cy="31" r="5.5" fill="#ffd28a"/>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4aa8ff"/>
+      <stop offset="1" stop-color="#8fd0ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#sky)"/>
+  <ellipse cx="14" cy="50" rx="13" ry="7" fill="#fff" opacity=".85"/>
+  <ellipse cx="50" cy="53" rx="15" ry="8" fill="#fff" opacity=".85"/>
+  <circle cx="32" cy="33" r="21" fill="#e89a12"/>
+  <circle cx="32" cy="31" r="21" fill="#ffc93c"/>
+  <circle cx="32" cy="31" r="16.5" fill="none" stroke="#ffe066" stroke-width="2.5"/>
+  <path d="M32 17.5l3.53 9.65 10.31.68-8.13 6.02 2.22 10.07L32 38l-7.93 4.92 2.22-10.07-8.13-6.02 10.31-.68z" fill="#fff8e1" stroke="#fff8e1" stroke-width="1.6" stroke-linejoin="round"/>
 </svg>
