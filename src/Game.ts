@@ -12,6 +12,7 @@ import {
   type Updatable,
 } from "@core/types";
 import type { ShadowQualityTier, UserSettingsStore } from "@core/UserSettings";
+import { AmbientLifeSystem } from "@creatures/ambient/AmbientLifeSystem";
 import { type CreatureDebugEntry, CreatureSystem } from "@creatures/CreatureSystem";
 import type { EditorManager } from "@editor/EditorManager";
 import type { InputManager, LookState } from "@input/InputManager";
@@ -92,6 +93,7 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
   private readonly healthSystem: PlayerHealthSystem;
   private readonly spikeHazardSystem: SpikeHazardSystem;
   private readonly creatureSystem: CreatureSystem;
+  private readonly ambientLife: AmbientLifeSystem;
   private readonly portalSystem: PortalSystem;
   private readonly coinSystem: CoinCollectibleSystem;
   private readonly debugSystem: DebugRuntimeSystem;
@@ -148,6 +150,9 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
       levelManager,
     );
     this.registerSystem(this.creatureSystem);
+
+    this.ambientLife = new AmbientLifeSystem(renderer.scene, physicsWorld, playerController, renderer.camera);
+    this.registerSystem(this.ambientLife);
 
     this.registerSystem(new BouncePadSystem(renderer.scene, eventBus, playerController, vehicleManager));
 
@@ -716,6 +721,11 @@ export class Game implements FixedUpdatable, PostPhysicsUpdatable, Updatable, Di
 
   listCreatures(): CreatureDebugEntry[] {
     return this.creatureSystem.listCreatures();
+  }
+
+  /** How many ambient creatures of each kind are alive. */
+  getAmbientCensus(): ReturnType<AmbientLifeSystem["census"]> {
+    return this.ambientLife.census();
   }
 
   listHazards(): HazardDebugEntry[] {

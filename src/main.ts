@@ -710,6 +710,9 @@ async function bootstrap(): Promise<void> {
       listCreatures() {
         return game.listCreatures();
       },
+      getAmbientCensus() {
+        return game.getAmbientCensus();
+      },
       getPortals() {
         return game.getPortalDebugState();
       },
