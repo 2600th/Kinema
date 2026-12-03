@@ -2,7 +2,7 @@
  * Frame-rate matrix across emulated device classes, on this machine's real GPU.
  *
  *   npm run dev            (in another terminal)
- *   node scripts/perf-matrix.mjs [baseUrl]
+ *   node scripts/perf-matrix.mjs [baseUrl] [--webgl]
  *
  * Each row loads Sky Garden Run with a viewport, pixel ratio and CPU slowdown standing in for a
  * device class, then measures frame times at two viewpoints. The GPU is NOT throttled, so the
@@ -11,7 +11,8 @@
  */
 import { chromium } from "@playwright/test";
 
-const BASE = process.argv[2] ?? "http://localhost:5173";
+const WEBGL = process.argv.includes("--webgl");
+const BASE = process.argv.slice(2).find((arg) => !arg.startsWith("--")) ?? "http://localhost:5173";
 const SAMPLE_MS = 5000;
 
 const PROFILES = [
@@ -32,7 +33,11 @@ const MOBILE_UA =
 
 const browser = await chromium.launch({
   headless: true,
-  args: ["--use-angle=d3d11", "--enable-gpu", "--enable-unsafe-webgpu", "--ignore-gpu-blocklist"],
+  // Headless Chromium ships without the DXC shader compiler, and without it WebGPU has no device
+  // on Windows and the game falls back to WebGL2. Pass --webgl to measure that fallback instead.
+  args: ["--use-angle=d3d11", "--enable-gpu", "--enable-unsafe-webgpu", "--ignore-gpu-blocklist"].concat(
+    WEBGL ? [] : ["--disable-dawn-features=use_dxc"],
+  ),
 });
 
 const rows = [];
@@ -91,18 +96,19 @@ for (const profile of PROFILES) {
     );
     views.push({ label, ...sample });
   }
-  const state = { profile: hooks ? await page.evaluate(() => window.__KINEMA__.getGraphicsProfile()) : "auto" };
+  const flags = hooks ? await page.evaluate(() => window.__KINEMA__.getRendererDebugFlags()) : null;
+  const state = { profile: flags?.graphicsProfile ?? "auto", backend: flags?.activeBackend ?? "unknown" };
   rows.push({ profile, loadSeconds, views, state });
   await context.close();
 }
 await browser.close();
 
-console.log("| Device class | Auto profile | Load | Start view (avg / 1% low) | Garden view (avg / 1% low) |");
-console.log("| --- | --- | --- | --- | --- |");
+console.log("| Device class | Renderer | Auto profile | Load | Start view (avg / 1% low) | Garden view (avg / 1% low) |");
+console.log("| --- | --- | --- | --- | --- | --- |");
 for (const row of rows) {
   const cell = (view) => (view ? `${view.fps.toFixed(0)} / ${view.low.toFixed(0)} fps` : "n/a");
   const size = `${row.profile.viewport.width}x${row.profile.viewport.height}@${row.profile.dpr}x`;
   console.log(
-    `| ${row.profile.name} (${size}) | ${JSON.stringify(row.state.profile).replace(/"/g, "")} | ${row.loadSeconds.toFixed(1)} s | ${cell(row.views[0])} | ${cell(row.views[1])} |`,
+    `| ${row.profile.name} (${size}) | ${row.state.backend} | ${JSON.stringify(row.state.profile).replace(/"/g, "")} | ${row.loadSeconds.toFixed(1)} s | ${cell(row.views[0])} | ${cell(row.views[1])} |`,
   );
 }
