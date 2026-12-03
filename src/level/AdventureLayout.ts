@@ -300,7 +300,9 @@ export const ADVENTURE_BALLOONS: ReadonlyArray<readonly [CourseVec, AdventureCol
 
 /** Big coins (worth five) tucked away off the route: behind the start, on the nook, on the tunnel roof. */
 export const ADVENTURE_BIG_COINS: readonly CourseVec[] = [
-  [0, COIN_LIFT, 3.6],
+  // Over the bush in the corner behind the start: the hero drops in at z 2.5, and a coin within
+  // the magnet's reach of that column is collected before the player ever sees it.
+  [-4, COIN_LIFT + 1.1, 3.8],
   above([-24, ADVENTURE_SECRET_ISLAND.top[1], -54.2]),
   [0, WORKS_TOP + 1.36 + COIN_LIFT, -125],
 ];
