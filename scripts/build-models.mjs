@@ -1,17 +1,16 @@
-// Builds the runtime character and prop GLBs from source packs in assets-src/.
+// Builds the runtime character GLB from the source packs in assets-src/.
 //
 //   node scripts/build-models.mjs
 //
 // Character: merges the Universal Animation Library 1 + 2 packs (Quaternius, CC0) into one
 // GLB that holds the mannequin mesh, its skeleton and a curated clip set, then resamples and
-// meshopt-compresses it. Props: dedup/prune, WebP textures, meshopt.
+// meshopt-compresses it.
 import { mkdir, stat } from "node:fs/promises";
 import { dirname } from "node:path";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
-import { dedup, meshopt, prune, resample, textureCompress, weld } from "@gltf-transform/functions";
+import { dedup, meshopt, prune, resample } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
-import sharp from "sharp";
 
 const UAL1 = "assets-src/ual/UAL1_Standard.glb";
 const UAL2 = "assets-src/ual/UAL2_Standard.glb";
@@ -71,18 +70,6 @@ async function buildCharacter() {
   await write(doc, CHARACTER_OUT);
 }
 
-async function buildProp(input, output) {
-  const doc = await io.read(input);
-  await doc.transform(
-    dedup(),
-    prune(),
-    weld(),
-    textureCompress({ encoder: sharp, targetFormat: "webp", resize: [1024, 1024] }),
-    meshopt({ encoder: MeshoptEncoder, level: "medium" }),
-  );
-  await write(doc, output);
-}
-
 async function write(doc, out) {
   await mkdir(dirname(out), { recursive: true });
   await io.write(out, doc);
@@ -91,4 +78,3 @@ async function write(doc, out) {
 }
 
 await buildCharacter();
-await buildProp("assets-src/props/cloud_lightning.glb", "public/assets/models/props/cloud_lightning.glb");
