@@ -1,8 +1,10 @@
 /**
- * Make the two trailer files the top of the main README shows (docs/readme/):
+ * Make the files the main README and the repository page show from the trailer (docs/readme/):
  *
  *   trailer-preview.webp   a silent 12-second loop, one beat from six clips
  *   kinema-trailer.mp4     the whole trailer at 720p, small enough to live in the repository
+ *   social-preview.jpg     the title card at 1280x640, for the repository's social preview
+ *                          (uploaded by hand: GitHub, Settings, Social preview)
  *
  * GitHub does not play a repository's video inside a README, so the loop is an animated image
  * that links to the video. Run after cut.mjs and the render:
@@ -15,6 +17,8 @@ const CLIPS = "trailer/film/assets/footage";
 const OUT = "docs/readme";
 const PREVIEW_FPS = 15;
 const PREVIEW_WIDTH = 720;
+/** A moment where the title card has finished animating in. */
+const TITLE_SECONDS = 25.2;
 
 /** The loop's beats: [clip, first frame, last frame + 1], two seconds each. */
 const BEATS = [
@@ -49,4 +53,8 @@ ffmpeg(
     .concat(["-c:v", "libx264", "-preset", "slow", "-crf", "26.5", "-pix_fmt", "yuv420p"])
     .concat(["-c:a", "aac", "-b:a", "112k", "-movflags", "+faststart", `${OUT}/kinema-trailer.mp4`]),
 );
-console.log(`Wrote ${OUT}/trailer-preview.webp and ${OUT}/kinema-trailer.mp4`);
+ffmpeg(
+  ["-ss", String(TITLE_SECONDS), "-i", "trailer/kinema-trailer.mp4", "-frames:v", "1"]
+    .concat(["-vf", "crop=iw:iw/2,scale=1280:640:flags=lanczos", "-q:v", "3", `${OUT}/social-preview.jpg`]),
+);
+console.log(`Wrote trailer-preview.webp, kinema-trailer.mp4 and social-preview.jpg to ${OUT}/`);
