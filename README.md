@@ -1,71 +1,113 @@
+<div align="center">
+
 # Kinema
 
-Kinema is a browser-native third-person platformer framework built with TypeScript, Three.js (WebGPU), Rapier, navcat, Tone.js, and Vite. It ships a toy-box sandbox that shows every system working together: creatures that path-find and can be stomped, warp rings with live portal views, bounce pads, vehicles, and physics toys. An in-browser level editor is included. Play it first, then take the pieces you need for your own game.
+**A third-person platformer that runs in the browser. Play it, then reuse the parts.**
 
-**Why this repo is worth opening:**
+TypeScript · Three.js (WebGPU) · Rapier · navcat · Tone.js · Vite
 
-- A tuned floating-capsule controller with coyote time, jump buffering, apex hang, double jump, ladders, ropes, and grab/carry/throw.
-- Game feel out of the box: hitstop, FOV punch, camera trauma, squash and stretch, particles, procedural SFX, and an adaptive music score.
-- Runs across devices: graphics profile picked on first run, dynamic resolution, WebGL fallback, touch and gamepad input.
-- Modular runtime systems talk over a typed event bus, backed by unit tests, browser tests, linting, and a production build.
+[**Play the live demo**](https://kinema-play.vercel.app) · [Watch the trailer](docs/readme/kinema-trailer.mp4) · [Quick start](#-quick-start) · [Build on it](#-build-on-kinema)
+
+<a href="docs/readme/kinema-trailer.mp4"><img src="docs/readme/trailer-preview.webp" alt="Kinema in motion: a skydive into the level, a rope swing, a bounce pad launch, a stomp, a buggy drive, and the level editor" width="720"></a>
+
+<sub>A 12-second silent loop. Click it for the full 65-second trailer with sound.</sub>
+
+</div>
+
+## TL;DR
+
+- **What:** a small, complete 3D platformer and the framework under it. MIT licensed.
+- **In the box:** a tuned character controller, creatures, portals, vehicles, a level editor, game feel, and adaptive music.
+- **Runs on:** desktop, laptop, and phone. WebGPU first, WebGL fallback. Keyboard, gamepad, and touch.
+- **Start:** `npm ci`, then `npm run dev`, then click **Play**.
+
+## ⚡ Quick start
+
+**You need:** Node.js 20.19+ or 22.12+, npm 10+, and Chrome or Edge. Safari works too, on the compatibility renderer.
+
+```bash
+npm ci
+npm run dev
+```
+
+Open <http://localhost:5173>, then:
+
+1. Click **Play**. Click the canvas once to lock the mouse and turn the sound on.
+2. Move with `W A S D`, jump with `Space`, interact with `F`.
+3. Press `Escape` for the pause menu, or `` ` `` for the debug panel.
+
+## 🧭 Pick your path
+
+| I want to... | Go to |
+|---|---|
+| Just play it | [Try these six things](#-try-these-six-things) |
+| See what it looks like | [Screenshots](#-screenshots) |
+| Reuse the code in my own game | [Build on Kinema](#-build-on-kinema) |
+| Make a level without writing code | [Level editor](#-level-editor) |
+| Understand how it is put together | [Architecture](#-architecture) |
+| Check it runs on my device | [Devices and performance](#-devices-and-performance) |
+| Run the tests | [Scripts and tests](#-scripts-and-tests) |
+
+## 👀 Try these six things
+
+About five minutes, start to finish.
+
+1. **Play.** Walk the showcase corridor: 14 feature stations in a row.
+2. **Levels, then Sky Garden Run.** A three-act course with five checkpoint flags, three hidden big coins, and medals at the end.
+3. **Levels, then any Feature demo card.** Loads one station on its own.
+4. **Creature Garden.** Stomp a chomper. Press `T` to send a critter somewhere and `N` to see the navmesh.
+5. **Warp Rings.** Walk through a ring, drop into the floor ring, or stand in front of the cannon.
+6. **Create Level.** Place blocks, coins, and a goal. `F1` plays it. `F1` again goes back to building.
+
+## 📸 Screenshots
+
+Every image is the running game, captured at 1600x900 on the WebGPU renderer.
 
 ![Sky Garden Run: the hero at the first checkpoint, the creature garden beyond](docs/readme/sky-garden-landing.webp)
-
-## In-Game Snapshots
-
-Every image here is the running game, captured at 1600x900 on the WebGPU renderer.
 
 | Sky Garden Run | The creature garden |
 |---|---|
 | ![The start gate of Sky Garden Run](docs/readme/sky-garden-run.webp) | ![Chompers closing in on the hero in the meadow](docs/readme/sky-garden-meadow.webp) |
-| A designed three-act level: stepping stones, a crate puzzle, a rope swing, lifts, a ladder tower, and a chain of bounce pads up to the summit. | Chompers patrol and chase through meadows that roll with the wind and part around the hero's feet. |
+| A designed three-act level, from stepping stones up to a summit beacon. | Chompers patrol and chase through meadows that part around the hero's feet. |
 
-| Creature Garden station | Warp Rings |
+| Warp Rings | Level editor |
 |---|---|
-| ![Creature Garden station](docs/readme/station-creature-garden.webp) | ![Warp Rings station](docs/readme/station-warp-rings.webp) |
-| Critters wander and flee on a navmesh. Stomp a chomper to flatten it, or bounce off the mushroom caps. | Paired rings render a live view of the other side. Walk, fall, or get launched through and your momentum carries over. |
+| ![Warp Rings station](docs/readme/station-warp-rings.webp) | ![The level editor on its starter scene](docs/readme/level-editor.webp) |
+| Paired rings show a live view of the other side. Your momentum carries through. | A new level opens on a playable starter scene. |
 
-| Vehicles | Level editor |
+<details>
+<summary><b>More screenshots:</b> creatures, vehicles, the whole showcase, the main menu</summary>
+
+<br>
+
+| Creature Garden station | Vehicles |
 |---|---|
-| ![Driving the wind-up buggy](docs/readme/station-vehicles.webp) | ![The level editor on its starter scene](docs/readme/level-editor.webp) |
-| A wind-up buggy and a hover drone, both driveable and both modelled in code. | A new level opens on a playable starter scene; the palette has build, play, nature, prop, and creature pieces. |
+| ![Creature Garden station](docs/readme/station-creature-garden.webp) | ![Driving the wind-up buggy](docs/readme/station-vehicles.webp) |
+| Critters wander and flee on a navmesh. Stomp a chomper to flatten it, or bounce off the mushroom caps. | A wind-up buggy and a hover drone, both driveable and both modelled in code. |
 
 ![The showcase corridor from above: fourteen feature stations in a row](docs/readme/showcase-overview.webp)
 
 ![Kinema main menu](docs/readme/main-menu.webp)
 
-## Use Kinema when you want to...
+</details>
 
-| Goal | Kinema gives you |
-|---|---|
-| Prototype a third-person platformer | Movement, jumping, crouching, ladders, ropes, camera follow, and interaction-ready physics |
-| Add enemies and ambient life | Navmesh crowds with wander, flee, patrol, and chase behaviours, stomps, and contact damage |
-| Make it feel good | Hitstop, FOV punch, camera trauma, squash and stretch, particle bursts, drop shadows, and audio feedback |
-| Ship to many devices | Auto graphics profile, dynamic resolution, WebGPU with a WebGL fallback, touch and gamepad controls |
-| Build and test levels | An in-browser editor: click-to-place pieces, coins, checkpoints, hazards and a goal, gizmos, undo/redo, and one key to play what you built |
-| Study a modular game architecture | Runtime systems, a typed event bus, and clear domains for gameplay, rendering, input, audio, editor, and UI |
+## ✨ What you get
 
-## What You Can Explore In 5 Minutes
+- **Movement that feels good.** Coyote time, jump buffering, apex hang, double jump, crouch, ladders, ropes, grab, carry, and throw.
+- **Game feel built in.** Hitstop, FOV punch, camera shake, squash and stretch, particles, and a drop shadow.
+- **Living worlds.** Creatures that path-find on a navmesh, chase you, and can be stomped flat.
+- **Portals.** Warp rings with a live view of the other side. Momentum carries through.
+- **Vehicles and toys.** A buggy, a hover drone, bounce pads, boost pads, and moving platforms.
+- **A level editor.** Click to place pieces, press `F1` to play what you built.
+- **Sound made in code.** Procedural sound effects and a music score that follows the action.
+- **Any device.** Auto graphics profile, dynamic resolution, WebGL fallback, touch and gamepad.
+- **No freeze on entry.** A level's shaders compile behind the loading screen.
+- **Tested.** Unit tests, browser tests, linting, and a production build.
 
-1. Run the app and click `Play` to walk the full showcase corridor.
-2. Open `Levels` and play **Sky Garden Run**, a three-act course: stepping stones, a crate puzzle, a rope swing and a creature garden; then spikes, lifts, a ramp run, a crouch tunnel and an elevator; then a ladder tower and a chain of bounce pads up to the summit beacon. Five checkpoint flags, three hidden big coins, and a results card with three medals at the end.
-3. Pick any card under **Feature demos** to load a single station.
-4. In the Creature Garden, stomp a chomper, then press `T` to send a critter somewhere and `N` to see the navmesh.
-5. In Warp Rings, walk through a doorway ring, drop into the floor ring, or stand in front of the cannon.
-6. Click `Create Level`, place a few blocks, coins and a goal, then press `F1` to play it and `F1` again to keep building.
+<details>
+<summary><b>The full feature list,</b> area by area</summary>
 
-```mermaid
-flowchart LR
-  A["npm ci"] --> B["npm run dev"]
-  B --> C["Open the main menu"]
-  C --> D["Play the full showcase"]
-  C --> E["Levels: pick a feature demo"]
-  C --> F["Create a level"]
-  F --> G["Place pieces or import GLBs"]
-  G --> H["F1: play it, F1: back to editing"]
-```
-
-## Core Highlights
+<br>
 
 | Area | Highlights |
 |---|---|
@@ -79,39 +121,38 @@ flowchart LR
 | Game flow | Checkpoint flags, objectives, hearts that refill at the last flag, coin magnet, and a level-clear results card |
 | Juice | Particle pools, hitstop, FOV punch, camera trauma, spring-driven squash and stretch, shared easing curves, and a blob drop shadow |
 | Audio | Procedural Tone.js SFX and a layered music score that follows gameplay intensity |
-| Rendering | WebGPU-first with WebGL fallback, three graphics profiles, dynamic resolution, GTAO, SSR, bloom, SMAA/FXAA, LUT grading, and HDR environments |
+| Rendering | WebGPU-first with WebGL fallback, three graphics profiles, dynamic resolution, GTAO, SSR, bloom, SMAA/FXAA, LUT grading, HDR environments, and shader precompilation behind the loading screen |
 | Editor | Click-to-place build and gameplay pieces, GLB import, transform gizmo, scene list, inspector, undo/redo, save, open, export, and instant play |
 | Input | Keyboard and mouse, gamepad, and mobile touch controls |
 | Tooling | Vitest unit tests, Playwright browser tests, Biome linting, and a device-class frame-rate script |
 
-## Quick Start
+</details>
 
-### Requirements
+## 🎮 Controls
 
-- Node.js 20.19+ or 22.12+
-- npm 10+
-- A modern browser. Chrome or Edge is best for the full WebGPU path. Safari and Apple mobile browsers automatically use the compatibility renderer.
+| Input | Action |
+|---|---|
+| `W A S D` | Move |
+| Mouse | Look |
+| `Space` | Jump. Press again in the air to double jump. |
+| `Shift` | Sprint, or vehicle boost |
+| `F` | Interact, grab, or enter and exit vehicles |
+| Left mouse | Throw what the hero is carrying. A crosshair shows while something is in hand. |
+| `C` / `Left Ctrl` | Crouch, or handbrake |
+| `Escape` | Pause menu |
+| `` ` `` | Debug panel |
+| `F1` | In your own levels: switch between editing and playing |
 
-### Install and run
+Rope, vehicle, gamepad, and touch mappings are in the in-app **Help** menu.
 
-```bash
-npm ci
-npm run dev
-```
+## 🧱 Build on Kinema
 
-Open `http://localhost:5173`.
+**The one idea to know:** gameplay lives in runtime systems.
 
-### First run checklist
-
-1. Click `Play` to load the procedural showcase, or `Levels` to pick one feature demo.
-2. Click the canvas to engage pointer lock and audio.
-3. Back in the main menu, click `Create Level` to open the editor on a new level.
-4. Press `F1` in the editor to play the level, and `F1` again to return to editing.
-5. Press `` ` `` to open the debug panel.
-
-## Build On Kinema
-
-Most gameplay lives in runtime systems: classes that implement `RuntimeSystem` (`src/core/RuntimeSystem.ts`) and are registered in `src/Game.ts`. Each system gets level setup and teardown hooks plus fixed-step and per-frame updates, and talks to the rest of the game through the typed `EventBus` (`src/core/types.ts` lists every event).
+- A system is a class that implements `RuntimeSystem` (`src/core/RuntimeSystem.ts`).
+- It is registered in `src/Game.ts`.
+- It gets level setup and teardown hooks, plus fixed-step and per-frame updates.
+- It talks to everything else through the typed `EventBus`. `src/core/types.ts` lists every event.
 
 | To add... | Start from |
 |---|---|
@@ -123,13 +164,28 @@ Most gameplay lives in runtime systems: classes that implement `RuntimeSystem` (
 | Sounds or music | `src/audio/SFXEngine.ts` and the data-only score in `src/audio/musicScore.ts` |
 | A showcase station | `src/level/ShowcaseLayout.ts` and `src/level/ProceduralBuilder.ts` |
 
-## Level Editor
+## 🔨 Level editor
 
-The editor works on your own levels. Open it from the main menu with `Create Level`, or with `Edit` on a saved level under `Levels`. The built-in levels are made in code and are not editable; pressing `F1` there says so.
+**Open it:** main menu, then `Create Level`. Or `Levels`, then `Edit` on a saved level.
 
-A new level opens on a starter scene, the way a game engine opens on a sample scene: a small garden course that already plays from the start gate to the goal and uses a piece from every tab. Move, copy, or delete what is there, or start from bare ground with `Ctrl+O`, then `Empty ground`.
+**The loop:**
 
-The palette at the bottom has a tab per kind of piece:
+1. **Pick** a tab and a piece in the palette at the bottom.
+2. **Click** to place it. It lands on whatever is under the cursor.
+3. **Adjust** with `W` move, `E` rotate, `R` scale.
+4. **Play** with `F1`. Press `F1` again to return, with your undo history intact.
+5. **Save** with `Ctrl+S`. The level then appears under `Levels`.
+
+Press `?` in the editor for every control. On a Mac, use `Cmd` for `Ctrl`.
+
+A new level opens on a starter scene: a small garden course that already plays from the start gate to the goal. For bare ground, press `Ctrl+O`, then `Empty ground`.
+
+The built-in levels are made in code and are not editable. Pressing `F1` there says so.
+
+<details>
+<summary><b>Palette:</b> every piece, tab by tab</summary>
+
+<br>
 
 | Tab | Pieces |
 |---|---|
@@ -139,30 +195,60 @@ The palette at the bottom has a tab per kind of piece:
 | Props | Pushable crate, hedge wall, gate, hot-air balloon |
 | Creatures | Chomper (an enemy that patrols, chases, and bites) and critter (friendly, bounce on it) |
 
+</details>
+
+<details>
+<summary><b>Every editor action,</b> step by step</summary>
+
+<br>
+
 | Step | How |
 |---|---|
 | Place a piece | Pick a tab, then a piece (or keys `1` to `9` for the open tab), and click. It lands on whatever is under the cursor, so clicking the top of a block stacks on it. `Shift`+click keeps the piece in hand, `R` turns it a quarter. |
 | Add gameplay | The **Play** tab has coins, checkpoint flags, a goal beacon, bounce pads, and spikes; **Creatures** has enemies and critters. The Spawn piece is where the hero starts. A level with a goal gets an objective and a results card. |
-| Edit | Click a piece, then `W` move, `E` rotate, `R` scale, or type values in the inspector. `Ctrl+D` duplicates, `Delete` removes, `Ctrl+Z` / `Ctrl+Y` undo and redo. On a Mac use `Cmd`. |
+| Edit | Click a piece, then `W` move, `E` rotate, `R` scale, or type values in the inspector. `Ctrl+D` duplicates, `Delete` removes, `Ctrl+Z` / `Ctrl+Y` undo and redo. |
 | Look around | Hold the right mouse button to look, and add `W A S D` to fly. Scroll moves in and out, `F` focuses the selection. |
 | Play | `F1` or the Play button starts the game on the level as it stands; `F1` again returns to the editor with your work and undo history intact. |
-| Keep it | `Ctrl+S` saves to this browser (it then appears under `Levels`), `Ctrl+O` opens a saved level or a `.json` file, or starts a new one, and Export downloads the level as a file you can share or commit. |
+| Keep it | `Ctrl+S` saves to this browser, `Ctrl+O` opens a saved level or a `.json` file, or starts a new one, and Export downloads the level as a file you can share or commit. |
 
-Press `?` in the editor for the full list of controls.
+</details>
 
-Good to know:
+<details>
+<summary><b>Good to know</b> before you build something big</summary>
 
-- Editor pieces and the running game share one set of objects and colliders (`src/level/customLevelObjects.ts`), so what you stand on while playing is what you placed.
-- Coins, flags, the goal, spikes and creatures are markers: they are saved as plain objects in the level file, and the matching game system puts the real thing on each one when play starts. Add your own in `src/editor/brushes/` (`gameplayBrushes.ts`, `sceneryBrushes.ts`): a piece declares its model, its collider shape (box, cylinder, its own triangles, or none), and whether it starts static or dynamic.
-- Creatures walk on a navmesh built from the level's solid pieces each time play starts, so they path around hedges, trees and blocks you place. A creature needs ground under it; one placed in mid-air is skipped.
-- Trees, rocks and gates are solid; bushes, flowers, grass and balloons are decoration to walk through. A Grass piece is a 6 m patch of lawn with soft edges; lay several side by side for a meadow. Moving platforms, doors, ropes, ladders and vehicles are not editor pieces yet.
-- Trigger pieces are saved with the level for your own code to read; nothing in the demo reacts to them.
-- Undo covers placing, deleting, duplicating, moving, renaming, and inspector edits. Hiding, locking, and grouping in the scene list are not undoable, and hiding a piece only hides it while editing.
-- An imported GLB lasts for the session. Copy the file to `public/assets/models/` so a saved level can find it again.
+<br>
 
-## Developer Workflow
+- **One set of objects.** Editor pieces and the running game share objects and colliders (`src/level/customLevelObjects.ts`). What you stand on while playing is what you placed.
+- **Markers.** Coins, flags, the goal, spikes, and creatures are saved as plain objects in the level file. The matching game system puts the real thing on each one when play starts.
+- **Your own pieces.** Add them in `src/editor/brushes/` (`gameplayBrushes.ts`, `sceneryBrushes.ts`). A piece declares its model, its collider shape (box, cylinder, its own triangles, or none), and whether it starts static or dynamic.
+- **Creatures need ground.** They walk on a navmesh built from the level's solid pieces each time play starts, so they path around what you place. One placed in mid-air is skipped.
+- **Solid or not.** Trees, rocks, and gates are solid. Bushes, flowers, grass, and balloons are decoration to walk through.
+- **Grass.** A Grass piece is a 6 m patch of lawn with soft edges. Lay several side by side for a meadow.
+- **Not editor pieces yet.** Moving platforms, doors, ropes, ladders, and vehicles.
+- **Triggers.** Saved with the level for your own code to read. Nothing in the demo reacts to them.
+- **Undo.** Covers placing, deleting, duplicating, moving, renaming, and inspector edits. Hiding, locking, and grouping in the scene list are not undoable, and hiding a piece only hides it while editing.
+- **Imported GLBs.** They last for the session. Copy the file to `public/assets/models/` so a saved level can find it again.
+- **Desktop first.** On phones the focus is playing, not editing.
 
-### Useful scripts
+</details>
+
+## 🧪 Scripts and tests
+
+**The pre-merge pass:**
+
+```bash
+npm run test
+npm run lint
+npm run build
+npx playwright test
+```
+
+Install the Playwright browser once with `npx playwright install chromium`. Playwright starts the dev server by itself.
+
+<details>
+<summary><b>All scripts</b></summary>
+
+<br>
 
 | Command | What it does |
 |---|---|
@@ -179,15 +265,16 @@ Good to know:
 | `node scripts/readme-screenshots.mjs` | Retake the README screenshots from the running game (needs `npm run dev` running) |
 | `node trailer/capture/shots.mjs` | Record the trailer's shots from the running game; see [trailer/README.md](trailer/README.md) for the whole pipeline |
 
-Install the Playwright browser once with:
+Unit tests live beside source files as `*.test.ts`. Browser tests in `tests/` cover procedural loads, creatures, portals, graphics profiles, controls, mobile layouts, and rendering regressions.
 
-```bash
-npx playwright install chromium
-```
+</details>
 
-### Useful local URLs
+<details>
+<summary><b>Shortcut URLs</b> for a faster repro</summary>
 
-Append these to your local dev URL when you want a faster repro:
+<br>
+
+Append these to your local dev URL:
 
 | Path | Use it for |
 |---|---|
@@ -201,11 +288,20 @@ Append these to your local dev URL when you want a faster repro:
 
 Station keys: `steps`, `slopes`, `movement`, `doubleJump`, `grab`, `throw`, `door`, `vehicles`, `platformsMoving`, `platformsPhysics`, `materials`, `vfx`, `navigation`, `portals`.
 
-### Dev-only debug surface
+</details>
 
-In dev builds, `window.__KINEMA__` exposes helpers used by tests and debugging flows, including player state, teleports, vehicle inspection, creature and portal state, graphics profile toggles, and input simulation helpers.
+<details>
+<summary><b>Debug surface</b> (dev builds only)</summary>
 
-## Architecture
+<br>
+
+In dev builds, `window.__KINEMA__` exposes helpers used by tests and debugging: player state, teleports, vehicle inspection, creature and portal state, graphics profile toggles, and input simulation.
+
+</details>
+
+## 🧩 Architecture
+
+**In one line:** `main.ts` boots the engine parts, `Game.ts` wires them, and runtime systems hold the gameplay.
 
 ```mermaid
 flowchart TD
@@ -224,7 +320,10 @@ flowchart TD
   F --> K["Lazy-loaded editor"]
 ```
 
-### Repo map
+<details>
+<summary><b>Repo map:</b> what each folder is for</summary>
+
+<br>
 
 | Path | Responsibility |
 |---|---|
@@ -249,70 +348,61 @@ flowchart TD
 
 Path aliases such as `@core`, `@character`, `@creatures`, `@portals`, and `@renderer` are configured in `tsconfig.json` and `vite.config.ts` for every top-level domain under `src/`.
 
-## Testing And Verification
+</details>
 
-Use this as the standard pre-merge pass:
+## 📱 Devices and performance
 
-```bash
-npm run test
-npm run lint
-npm run build
-npx playwright test
-```
+- **WebGPU first.** Browsers that need it get a compatibility WebGL path.
+- **Safari and Apple mobile browsers** use the compatibility renderer by default. It is the more reliable path there today.
+- **Graphics profile** is picked on first run from device hints (mobile, CPU cores, memory). Players can change it in Settings.
+- **Dynamic resolution** lowers the render scale when frames run long and raises it when there is headroom. It can be turned off in Settings.
+- **Shaders compile behind the loading screen,** so a level does not freeze when it first appears.
+- **Live portal views** need the WebGPU renderer on the balanced or cinematic profile. Elsewhere the rings show an animated swirl.
+- **Lawns** draw fewer tufts on lighter profiles: all on cinematic, three quarters on balanced, 40% on performance.
+- **Download size.** The three.js WebGPU bundle is the largest file, about 470 KB gzipped. It loads once and is cached as its own chunk.
 
-Notes:
+<details>
+<summary><b>Measured frame rates</b> across four device classes</summary>
 
-- Playwright auto-starts the Vite dev server through `playwright.config.ts`.
-- Unit tests live beside source files as `*.test.ts`.
-- Browser coverage in `tests/` covers procedural loads, creatures, portals, graphics profiles, controls, mobile layouts, and rendering regressions.
+<br>
 
-## Essential Controls
+`node scripts/perf-matrix.mjs` (with `npm run dev` running) loads Sky Garden Run under four emulated device classes and prints this table. Measured on a desktop GPU in headless Chromium, which caps at 60 fps.
 
-| Input | Action |
-|---|---|
-| `W A S D` | Move |
-| Mouse | Look |
-| `Space` | Jump (press again in the air to double jump) |
-| `Shift` | Sprint or vehicle boost |
-| `F` | Interact, grab, or enter/exit vehicles |
-| Left mouse | Throw what the hero is carrying; a crosshair appears while something is in hand |
-| `C` / `Left Ctrl` | Crouch or handbrake |
-| `Escape` | Pause menu |
-| `` ` `` | Debug panel |
-| `F1` | In your own levels: switch between editing and playing |
-
-Use the in-app `Help` menu for the full control reference, including rope, vehicle, gamepad, and mobile touch mappings.
-
-## Compatibility And Performance Notes
-
-- Kinema is WebGPU-first, with a compatibility WebGL path for browsers that need it.
-- Safari and Apple mobile browsers default to the compatibility renderer because that path is more reliable today.
-- On first run the graphics profile is picked from device hints (mobile, CPU cores, memory). Players can change it in Settings.
-- Dynamic resolution lowers the render scale when frames run long and raises it again when there is headroom. It can be turned off in Settings.
-- Lawns draw fewer tufts on lighter profiles: all of them on cinematic, three quarters on balanced, 40% on performance.
-- Live portal views need the WebGPU renderer on the balanced or cinematic profile; elsewhere the rings show an animated swirl.
-- Imported GLBs are session-local unless you add them under `public/assets/models/`.
-- The three.js WebGPU bundle is the largest download (about 470 KB gzipped); it loads once and is cached as its own chunk.
-
-### Measured frame rates
-
-`node scripts/perf-matrix.mjs` (with `npm run dev` running) loads Sky Garden Run under four emulated device classes and prints this table. Measured on a desktop GPU in headless Chromium, which caps at 60 fps:
+**WebGPU renderer:**
 
 | Device class | Auto profile | Load | Start view (avg / 1% low) | Garden view (avg / 1% low) |
 | --- | --- | --- | --- | --- |
-| Desktop 1080p (1920x1080@1x) | balanced | 5.9 s | 60 / 60 fps | 60 / 60 fps |
-| Laptop 768p, CPU 4x slower (1366x768@1x) | balanced | 5.0 s | 49 / 30 fps | 56 / 30 fps |
-| Phone landscape, CPU 4x slower (844x390@3x) | performance | 6.4 s | 60 / 60 fps | 59 / 30 fps |
-| Budget phone, CPU 6x slower (740x360@2x) | performance | 7.5 s | 35 / 20 fps | 32 / 15 fps |
+| Desktop 1080p (1920x1080@1x) | balanced | 3.6 s | 60 / 60 fps | 60 / 60 fps |
+| Laptop 768p, CPU 4x slower (1366x768@1x) | balanced | 7.2 s | 54 / 30 fps | 59 / 30 fps |
+| Phone landscape, CPU 4x slower (844x390@3x) | performance | 7.5 s | 60 / 60 fps | 60 / 60 fps |
+| Budget phone, CPU 6x slower (740x360@2x) | performance | 10.1 s | 39 / 15 fps | 35 / 20 fps |
 
-Only the CPU is slowed down; the GPU is not. The phone rows show that the auto quality tier picks the performance profile and how the game's CPU work scales, not what a phone's GPU delivers. The budget row is CPU-bound at 32 to 35 fps. Test on real phones before you ship.
-- The editor is desktop-first; mobile support is focused on gameplay and validation rather than full editing workflows.
+**WebGL2 fallback** (`node scripts/perf-matrix.mjs --webgl`):
 
-## Deploying
+| Device class | Auto profile | Load | Start view (avg / 1% low) | Garden view (avg / 1% low) |
+| --- | --- | --- | --- | --- |
+| Desktop 1080p (1920x1080@1x) | balanced | 6.3 s | 60 / 60 fps | 60 / 60 fps |
+| Laptop 768p, CPU 4x slower (1366x768@1x) | balanced | 7.4 s | 48 / 30 fps | 50 / 30 fps |
+| Phone landscape, CPU 4x slower (844x390@3x) | performance | 7.0 s | 59 / 30 fps | 58 / 30 fps |
+| Budget phone, CPU 6x slower (740x360@2x) | performance | 8.8 s | 34 / 20 fps | 37 / 12 fps |
 
-`npm run build` produces a static site in `dist/` that any static host can serve. Vercel Web Analytics is included only when the build runs on Vercel (the build sets `VERCEL=1`); other builds ship without it.
+How to read it:
 
-## Credits
+- **Load** runs from opening the page to the hero standing in the level. It includes compiling the level's shaders.
+- **Only the CPU is slowed down.** The GPU is not.
+- **The phone rows** show that the auto quality tier picks the performance profile and how the game's CPU work scales. They do not show what a phone's GPU delivers.
+- **The budget row** is CPU-bound at about 35 fps.
+- **Test on real phones before you ship.**
+
+</details>
+
+## 🚀 Deploy
+
+`npm run build` produces a static site in `dist/`. Any static host can serve it.
+
+Vercel Web Analytics is included only when the build runs on Vercel (the build sets `VERCEL=1`). Other builds ship without it.
+
+## 🙏 Credits
 
 - Universal Animation Library and Universal Animation Library 2 animation packs by Quaternius (CC0 1.0)
 - HDR environments from Poly Haven (CC0)
@@ -321,6 +411,6 @@ Only the CPU is slowed down; the GPU is not. The phone rows show that the auto q
 - Fredoka and Nunito typefaces (SIL Open Font License 1.1), packaged by Fontsource
 - Fire effect inspired by the Shadertoy "Night Campfire" by Maurogik
 
-## License
+## 📄 License
 
 Released under the [MIT License](LICENSE). Copyright (c) 2026 Pranshul Chandhok.
