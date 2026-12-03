@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   autoRecenterYawStep,
   nearPlaneReach,
+  pitchUnderRoof,
   restPitchStep,
   shortestAngle,
   VerticalFraming,
@@ -114,5 +115,25 @@ describe("nearPlaneReach", () => {
     const base = nearPlaneReach(0.1, 65, 16 / 9);
     expect(nearPlaneReach(0.1, 85, 16 / 9)).toBeGreaterThan(base);
     expect(nearPlaneReach(0.1, 65, 21 / 9)).toBeGreaterThan(base);
+  });
+});
+
+describe("pitchUnderRoof", () => {
+  it("keeps the camera under the roof with the clearance asked for", () => {
+    const pivotY = 0.8;
+    const roofY = 1.25;
+    const distance = 2.8;
+    const pitch = pitchUnderRoof(pivotY, roofY, distance, 0.3);
+    expect(pivotY + Math.sin(pitch) * distance).toBeCloseTo(roofY - 0.3, 6);
+  });
+
+  it("leaves a high roof alone", () => {
+    expect(pitchUnderRoof(1, 9, 3, 0.3)).toBeCloseTo(Math.PI / 2, 6);
+  });
+
+  it("looks up from below, but not far, when the pivot is too near the roof", () => {
+    const pitch = pitchUnderRoof(1.2, 1.25, 2.8, 0.3);
+    expect(pitch).toBeLessThan(0);
+    expect(pitch).toBeGreaterThan(-0.4);
   });
 });

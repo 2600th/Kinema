@@ -153,3 +153,14 @@ export function nearPlaneReach(near: number, fovDegrees: number, aspect: number)
   const halfHeight = Math.tan((fovDegrees * Math.PI) / 360);
   return near * Math.sqrt(1 + halfHeight * halfHeight * (1 + aspect * aspect));
 }
+
+/**
+ * The steepest pitch (radians above level) at which a camera `distance` behind a pivot still
+ * fits under a roof, leaving `clearance` between the two. Negative when the pivot itself is
+ * closer to the roof than that: the camera then looks slightly up at the hero.
+ */
+export function pitchUnderRoof(pivotY: number, roofY: number, distance: number, clearance: number): number {
+  if (distance <= 0) return 0;
+  const rise = roofY - clearance - pivotY;
+  return Math.asin(Math.min(1, Math.max(-0.35, rise / distance)));
+}

@@ -9,7 +9,13 @@ import { ScreenShake } from "@juice/ScreenShake";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
 import type { VehicleHandlingFeelState } from "@vehicle/VehicleController";
 import * as THREE from "three";
-import { autoRecenterYawStep, nearPlaneReach, restPitchStep, VerticalFraming } from "./platformerFraming";
+import {
+  autoRecenterYawStep,
+  nearPlaneReach,
+  pitchUnderRoof,
+  restPitchStep,
+  VerticalFraming,
+} from "./platformerFraming";
 
 // Pre-allocated temp objects
 const _pivotPos = new THREE.Vector3();
@@ -30,6 +36,19 @@ const NEAR_PLANE_MARGIN = 1.15;
 const COLLISION_RADIUS_STEP = 0.02;
 /** Gap left between the collision ball and the surface that stopped it. */
 const COLLISION_SKIN = 0.02;
+/** A roof this close above the hero's centre is a crawl space: the camera goes in low behind them. */
+const LOW_ROOF_HEIGHT = 1.4;
+/** Camera distance inside a crawl space. */
+const LOW_ROOF_DISTANCE = 2.8;
+/** Room kept between the camera and the roof it is under. */
+const LOW_ROOF_CLEARANCE = 0.3;
+/** Room kept between the point the camera looks at and a roof over the hero. */
+const LOW_ROOF_PIVOT_CLEARANCE = 0.4;
+/** How far ahead of the hero a roof is looked for, so the camera is down before they go in. */
+const LOW_ROOF_LOOK_AHEAD = 1.6;
+/** At a run the look-ahead is this much time instead: the view needs that long to come down. */
+const LOW_ROOF_LOOK_AHEAD_SECONDS = 0.6;
+const _rapierUp = new RAPIER.Vector3(0, 1, 0);
 
 /**
  * Orbit-follow camera with spring arm collision.
@@ -63,6 +82,9 @@ export class OrbitFollowCamera implements Updatable, Disposable {
   private lateralDriftCurrent = 0;
   private verticalFraming = new VerticalFraming();
   private lookIdleTime = 0;
+  /** 0..1: how far the camera has settled into its low view under a crawl-space roof. */
+  private lowRoof = 0;
+  private lowRoofY = 0;
   private screenShake = new ScreenShake();
   private fovPunch: FOVPunch | null = null;
   private unsubs: (() => void)[] = [];
@@ -175,6 +197,7 @@ export class OrbitFollowCamera implements Updatable, Disposable {
     this.landingDip.velocity = 0;
     this.verticalFraming.reset(targetPos.y);
     this.lookIdleTime = 0;
+    this.lowRoof = 0;
 
     // Place camera at the exact snap position immediately
     this.yaw = this.targetYaw;
@@ -342,7 +365,7 @@ export class OrbitFollowCamera implements Updatable, Disposable {
     // If so, lower the pivot to stay below it (prevents camera fighting ceiling).
     if (!this.target) {
       const probeY = targetPos.y + heightOffset - crouchCameraOffset;
-      const ceilingClearance = 0.4; // stay this far below ceiling
+      const ceilingClearance = LOW_ROOF_PIVOT_CLEARANCE; // stay this far below ceiling
       this._rv3Origin.x = targetPos.x;
       this._rv3Origin.y = targetPos.y + 0.2; // probe from just above player center
       this._rv3Origin.z = targetPos.z;
@@ -367,7 +390,14 @@ export class OrbitFollowCamera implements Updatable, Disposable {
       }
     }
 
-    const pivotY = Math.min(framedY + heightOffset - crouchCameraOffset, ceilingCapY);
+    this.updateLowRoof(targetPos, dt);
+
+    let pivotY = Math.min(framedY + heightOffset - crouchCameraOffset, ceilingCapY);
+    // On the way out of a crawl space the camera is still inside it: keep looking in under the roof.
+    if (this.lowRoof > 0.001) {
+      const underRoofY = Math.max(targetPos.y + 0.1, this.lowRoofY - LOW_ROOF_PIVOT_CLEARANCE);
+      pivotY = Math.min(pivotY, pivotY + (underRoofY - pivotY) * this.lowRoof);
+    }
     _pivotPos.set(targetPos.x, pivotY, targetPos.z);
     // Landing dip: a near-critically damped spring drives the pivot back to neutral.
     stepSpring(this.landingDip, 150, 22, dt);
@@ -422,14 +452,23 @@ export class OrbitFollowCamera implements Updatable, Disposable {
       this.pivotPosition.lerp(_pivotPos, pivotDamp);
     }
 
-    // Compute ideal camera direction (unit vector)
-    _spherical.set(1, Math.PI / 2 - this.pitch, this.yaw);
-    _idealDir.setFromSpherical(_spherical);
-
     const ropeAttached = this.target ? false : this.player.isRopeAttached;
     let desiredDistance = ropeAttached
       ? Math.max(this.targetDistance, this.ropeCameraMinDistance)
       : this.targetDistance + this.speedDistanceOffset + this.driftDistanceOffset;
+
+    // Under a crawl-space roof the camera comes in close and level, so it fits beneath it.
+    let pitch = this.pitch;
+    if (this.lowRoof > 0.001) {
+      const lowDistance = Math.min(desiredDistance, LOW_ROOF_DISTANCE);
+      const fit = pitchUnderRoof(this.pivotPosition.y, this.lowRoofY, lowDistance, LOW_ROOF_CLEARANCE);
+      pitch += (Math.min(pitch, fit) - pitch) * this.lowRoof;
+      desiredDistance += (lowDistance - desiredDistance) * this.lowRoof;
+    }
+
+    // Compute ideal camera direction (unit vector)
+    _spherical.set(1, Math.PI / 2 - pitch, this.yaw);
+    _idealDir.setFromSpherical(_spherical);
     // Self-clip floor: prevent camera from entering the player capsule.
     const selfClipMin = 0.3 + this.config.spherecastRadius + 0.15;
     desiredDistance = Math.max(selfClipMin, desiredDistance);
@@ -478,6 +517,53 @@ export class OrbitFollowCamera implements Updatable, Disposable {
       this.camera.rotateY(shake.rotY);
       this.camera.rotateZ(shake.rotZ);
     }
+  }
+
+  /**
+   * Find a crawl-space roof the view has to fit under: one over the hero, one just ahead of them
+   * (so the camera is already down when they go in), or one still over the camera on the way out
+   * (so it does not rise into the roof it is leaving).
+   */
+  private updateLowRoof(targetPos: THREE.Vector3, dt: number): void {
+    let roofY = Number.POSITIVE_INFINITY;
+    if (!this.target) {
+      const limit = targetPos.y + LOW_ROOF_HEIGHT;
+      const solid = (collider: RAPIER.Collider): boolean => !collider.isSensor();
+      const probe = (x: number, y: number, z: number): void => {
+        this._rv3Origin.x = x;
+        this._rv3Origin.y = y;
+        this._rv3Origin.z = z;
+        const hit = this.physicsWorld.castRay(this._rv3Origin, _rapierUp, limit - y, undefined, body, solid);
+        // A ray that starts inside something has found a wall, not a roof.
+        if (hit && hit.timeOfImpact > 0.05) roofY = Math.min(roofY, y + hit.timeOfImpact);
+      };
+      const body = this.player.body;
+      const chestY = targetPos.y + 0.2;
+      probe(targetPos.x, chestY, targetPos.z);
+      const lv = body.linvel();
+      const speed = Math.hypot(lv.x, lv.z);
+      if (speed > 0.3) {
+        // Only a roof the hero can walk under counts: a ramp ahead has an underside too, but
+        // the way to it at chest height is blocked by the ramp itself.
+        const reach = Math.max(LOW_ROOF_LOOK_AHEAD, speed * LOW_ROOF_LOOK_AHEAD_SECONDS);
+        this._rv3Origin.x = targetPos.x;
+        this._rv3Origin.y = chestY;
+        this._rv3Origin.z = targetPos.z;
+        this._rv3Dir.x = lv.x / speed;
+        this._rv3Dir.y = 0;
+        this._rv3Dir.z = lv.z / speed;
+        if (!this.physicsWorld.castRay(this._rv3Origin, this._rv3Dir, reach, undefined, body, solid)) {
+          probe(targetPos.x + this._rv3Dir.x * reach, chestY, targetPos.z + this._rv3Dir.z * reach);
+        }
+      }
+      if (this.lowRoof > 0.01 && this.camera.position.y < limit) {
+        probe(this.camera.position.x, this.camera.position.y, this.camera.position.z);
+      }
+    }
+    const under = Number.isFinite(roofY);
+    if (under) this.lowRoofY = roofY;
+    // Down fast, so a late crouch does not leave the view on the wrong side of the roof; up gently.
+    this.lowRoof = THREE.MathUtils.damp(this.lowRoof, under ? 1 : 0, under ? 20 : 4, dt);
   }
 
   /**
