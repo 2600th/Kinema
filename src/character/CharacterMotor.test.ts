@@ -177,3 +177,39 @@ describe("CharacterMotor gravity shaping", () => {
     expect(motor.gravityScale).toBe(1);
   });
 });
+
+describe("CharacterMotor.queryGround over a steep strip", () => {
+  const floatingDistance = DEFAULT_PLAYER_CONFIG.capsuleRadius + DEFAULT_PLAYER_CONFIG.floatHeight;
+  const STEEP = { x: 0, y: 0.4, z: 0.917 };
+  const FLAT = { x: 0, y: 1, z: 0 };
+
+  /** `normalAt(dz)` is the ground normal `dz` metres along z from the point under the hero. */
+  function standingAllowed(normalAt: (dz: number) => { x: number; y: number; z: number }): boolean {
+    const body = {
+      translation: () => ({ x: 0, y: 1, z: 0 }),
+      linvel: () => ({ x: 0, y: 0, z: 0 }),
+    } as unknown as RAPIER.RigidBody;
+    const physicsWorld = {
+      castShape: () => ({ time_of_impact: 0.04, collider: { parent: () => null } }),
+      castRayAndGetNormal: (origin: { z: number }) => ({ normal: normalAt(origin.z) }),
+      castRay: () => null,
+    } as unknown as PhysicsWorld;
+    return new CharacterMotor().queryGround(
+      body,
+      0.5,
+      new THREE.Quaternion(),
+      DEFAULT_PLAYER_CONFIG,
+      physicsWorld,
+      floatingDistance,
+      1 / 60,
+    ).standingSlopeAllowed;
+  }
+
+  it("keeps the hero grounded over a ramp's end face, which has walkable ground on both sides", () => {
+    expect(standingAllowed((dz) => (Math.abs(dz) < 0.1 ? STEEP : FLAT))).toBe(true);
+  });
+
+  it("does not stand on a slope that stays steep uphill", () => {
+    expect(standingAllowed((dz) => (dz < 0.1 ? STEEP : FLAT))).toBe(false);
+  });
+});

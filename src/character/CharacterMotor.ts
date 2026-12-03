@@ -1,3 +1,4 @@
+import { AUTOSTEP } from "@core/constants";
 import type { PlayerConfig } from "@core/types";
 import RAPIER from "@dimforge/rapier3d";
 import type { PhysicsWorld } from "@physics/PhysicsWorld";
@@ -29,6 +30,8 @@ const JUMP_CUT_EXTRA_GRAVITY = 0.25;
 /** Upward speed relative to the ground above which a body counts as rising off it. */
 const JUMP_ASCENT_MIN_RISE_SPEED = 0.5;
 const _identityQuat = new RAPIER.Quaternion(0, 0, 0, 1);
+/** How far to each side of a steep reading under the hero the ground is sampled again. */
+const LIP_PROBE_OFFSET = 0.28;
 
 /** Set x/y/z on a pre-allocated RAPIER.Vector3 and return it. */
 function _setRV(v: RAPIER.Vector3, x: number, y: number, z: number): RAPIER.Vector3 {
@@ -57,10 +60,43 @@ export function notSensorOrVehicle(c: RAPIER.Collider): boolean {
   return true;
 }
 
+const _stepRay = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
+/** How far past the capsule's rim the top of a step is looked for. */
+const STEP_PROBE_PAST_RIM = 0.06;
+
+/**
+ * Whether the thing the capsule touches in direction (-nx, -nz) is a step: a ledge no taller
+ * than `AUTOSTEP.maxHeight` with walkable ground on top. The capsule's round base meets a step's
+ * edge at a steep angle, which on its own looks like a wall.
+ */
+function isStepLip(world: RAPIER.World, collider: RAPIER.Collider, nx: number, nz: number, walkableUp: number) {
+  const len = Math.hypot(nx, nz);
+  const body = collider.parent();
+  if (len < 1e-4 || !body) return false;
+  const pos = body.translation();
+  const reach = (collider.radius() + STEP_PROBE_PAST_RIM) / len;
+  const feetY = pos.y - collider.halfHeight() - collider.radius();
+  _stepRay.origin.x = pos.x - nx * reach;
+  _stepRay.origin.y = feetY + AUTOSTEP.maxHeight + 0.02;
+  _stepRay.origin.z = pos.z - nz * reach;
+  const top = world.castRayAndGetNormal(
+    _stepRay,
+    AUTOSTEP.maxHeight,
+    true,
+    undefined,
+    undefined,
+    collider,
+    undefined,
+    (other) => !other.isSensor(),
+  );
+  // No hit: nothing to step onto. A hit at the origin: the ray began inside something taller.
+  return top !== null && top.timeOfImpact > 1e-4 && top.normal.y >= walkableUp;
+}
+
 /**
  * The steepest non-walkable surface the capsule is touching (a wall or a slope past
- * `maxSlopeAngle`), written to `out` as the surface normal facing the player. Ceilings and
- * walkable floors are ignored. Returns false when there is no such contact.
+ * `maxSlopeAngle`), written to `out` as the surface normal facing the player. Ceilings,
+ * walkable floors and the edges of steps are ignored. Returns false when there is no such contact.
  */
 export function findSteepContactNormal(
   world: RAPIER.World,
@@ -79,6 +115,7 @@ export function findSteepContactNormal(
       const sign = flipped ? 1 : -1;
       const ny = n.y * sign;
       if (ny >= walkableUp || ny < -0.2) return;
+      if (isStepLip(world, collider, n.x * sign, n.z * sign, walkableUp)) return;
       if (!found || ny < out.y) {
         out.set(n.x * sign, ny, n.z * sign);
         found = true;
@@ -209,12 +246,10 @@ export class CharacterMotor {
         body,
       );
       if (standingNormal) {
-        const standAngle = new THREE.Vector3(
-          standingNormal.normal.x,
-          standingNormal.normal.y,
-          standingNormal.normal.z,
-        ).angleTo(_worldUp);
-        standingSlopeAllowed = standAngle < config.slopeMaxAngle;
+        const n = standingNormal.normal;
+        const walkableUp = Math.cos(config.slopeMaxAngle);
+        standingSlopeAllowed =
+          n.y > walkableUp || this.isLipBetweenWalkableGround(physicsWorld, body, n, walkableUp, config);
       }
 
       // Forward slope probe for movement velocity adjustment only.
@@ -294,6 +329,36 @@ export class CharacterMotor {
       groundedGrace: this.groundedGrace,
       standingForcePoint: _standingForcePoint,
     };
+  }
+
+  /**
+   * A steep reading straight under the hero is not always a steep slope: the end face of a ramp
+   * and the side of a kerb are narrow strips with walkable ground on both sides. Look a short
+   * way up and down the face; only a face that is steep on one side is somewhere to slide off.
+   */
+  private isLipBetweenWalkableGround(
+    physicsWorld: PhysicsWorld,
+    body: RAPIER.RigidBody,
+    normal: { x: number; y: number; z: number },
+    walkableUp: number,
+    config: PlayerConfig,
+  ): boolean {
+    const len = Math.hypot(normal.x, normal.z);
+    if (len < 1e-4) return false;
+    const stepX = (normal.x / len) * LIP_PROBE_OFFSET;
+    const stepZ = (normal.z / len) * LIP_PROBE_OFFSET;
+    for (const side of [1, -1]) {
+      const hit = physicsWorld.castRayAndGetNormal(
+        _setRV(_rv3B, _rayOrigin.x + stepX * side, _rayOrigin.y, _rayOrigin.z + stepZ * side),
+        _rapierDown,
+        config.floatingRayLength,
+        undefined,
+        body,
+        notSensorOrVehicle,
+      );
+      if (!hit || hit.normal.y <= walkableUp) return false;
+    }
+    return true;
   }
 
   /**

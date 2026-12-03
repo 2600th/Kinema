@@ -25,6 +25,26 @@ function pressAgainstRamp(angleDeg: number) {
   return { world, collider };
 }
 
+/** A capsule walked into a ledge of the given height that starts at z = -0.5. */
+function pressAgainstLedge(height: number) {
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  const floor = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.5, 0));
+  world.createCollider(RAPIER.ColliderDesc.cuboid(10, 0.5, 10), floor);
+  const ledge = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, height / 2, -2.5));
+  world.createCollider(RAPIER.ColliderDesc.cuboid(2, height / 2, 2), ledge);
+  const player = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, 0.66, 0.2).lockRotations());
+  const collider = world.createCollider(RAPIER.ColliderDesc.capsule(0.35, 0.3).setFriction(0), player);
+  const velocity = { x: 0, z: -3 };
+  for (let i = 0; i < 90; i++) {
+    velocity.x = 0;
+    velocity.z = -3;
+    rejectPushIntoSteepContact(world, collider, MAX_SLOPE, velocity);
+    player.setLinvel({ x: velocity.x, y: player.linvel().y, z: velocity.z }, true);
+    world.step();
+  }
+  return { world, player };
+}
+
 describe("steep contact rejection", () => {
   beforeAll(async () => {
     await (RAPIER as unknown as { init?: () => Promise<void> }).init?.();
@@ -42,6 +62,20 @@ describe("steep contact rejection", () => {
     rejectPushIntoSteepContact(world, collider, MAX_SLOPE, velocity);
     expect(velocity.z).toBeCloseTo(0, 5);
     expect(velocity.x).toBeCloseTo(1, 5);
+    world.free();
+  });
+
+  it("lets the hero walk up a stair-height step", () => {
+    const { world, player } = pressAgainstLedge(0.14);
+    // Past the edge and standing on top of it.
+    expect(player.translation().z).toBeLessThan(-1.5);
+    expect(player.translation().y).toBeGreaterThan(0.75);
+    world.free();
+  });
+
+  it("still stops the hero at a ledge too tall to step onto", () => {
+    const { world, player } = pressAgainstLedge(0.6);
+    expect(player.translation().z).toBeGreaterThan(-0.3);
     world.free();
   });
 
