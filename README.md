@@ -52,9 +52,9 @@ Open <http://localhost:5173>, then:
 
 About five minutes, start to finish.
 
-1. **Play.** Walk the showcase corridor: 14 feature stations in a row. Run at the birds on the way, and see who pops out of the boxes.
-2. **Levels, then Sky Garden Run.** A three-act course with five checkpoint flags, three hidden big coins, and medals at the end.
-3. **Levels, then any Feature demo card.** Loads one station on its own.
+1. **Play Level.** Sky Garden Run: a three-act course with five checkpoint flags, three hidden big coins, and medals at the end.
+2. **Sandbox, then Whole Sandbox.** Walk the showcase corridor: 14 feature stations in a row. Run at the birds on the way, and see who pops out of the boxes.
+3. **Sandbox, then any station card.** Loads one station on its own.
 4. **Creature Garden.** Stomp a chomper. Press `T` to send a critter somewhere and `N` to see the navmesh.
 5. **Warp Rings.** Walk through a ring, drop into the floor ring, or stand in front of the cannon.
 6. **Create Level.** Place blocks, coins, and a goal. `F1` plays it. `F1` again goes back to building.
@@ -176,7 +176,7 @@ Rope, vehicle, gamepad, and touch mappings are in the in-app **Help** menu.
 
 ## 🔨 Level editor
 
-**Open it:** main menu, then `Create Level`. Or `Levels`, then `Edit` on a saved level.
+**Open it:** main menu, then `Create Level`. Once you have saved a level, the same button asks whether to start a new one or carry on with one of yours (`Edit`, `Play`, or `Delete`).
 
 **The loop:**
 
@@ -326,7 +326,7 @@ flowchart TD
   E --> G["Procedural showcase"]
   E --> H["Single-station loads"]
   E --> I["Saved and editor levels"]
-  F --> J["Main menu, level select, settings, help"]
+  F --> J["Main menu, sandbox, create level, settings, help"]
   F --> K["Lazy-loaded editor"]
 ```
 
