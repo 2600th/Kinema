@@ -207,9 +207,10 @@ export const ADVENTURE_COINS: readonly CourseVec[] = [
   [12, ADVENTURE_LEDGE_TOP + 0.4, -44.6],
   [12, ADVENTURE_LEDGE_TOP - 0.6, -46.6],
   above([-12, ADVENTURE_GARDEN_TOP, -53]),
-  above([-6, ADVENTURE_GARDEN_TOP, -50.5]),
+  above([-9.5, ADVENTURE_GARDEN_TOP, -50.5]),
   above([0, ADVENTURE_GARDEN_TOP, -54.5]),
-  above([6, ADVENTURE_GARDEN_TOP, -50.5]),
+  // Over the bounce mushroom's cap.
+  above([6, ADVENTURE_GARDEN_TOP, -50.5], 2.25),
   above([12, ADVENTURE_GARDEN_TOP, -53]),
   [0, ADVENTURE_GARDEN_TOP + 3, -57.6],
   [0, ADVENTURE_GARDEN_TOP + 5, -58.8],
@@ -225,8 +226,11 @@ export const ADVENTURE_COINS: readonly CourseVec[] = [
   }),
   // Low enough to collect while crouched through the tunnel.
   ...[-121.4, -123.2, -125, -126.8, -128.6].map((z): CourseVec => [0, WORKS_TOP + 0.6, z]),
-  above([0, WORKS_TOP, -134.8]),
-  ...[4.6, 6.2, 7.8].map((y): CourseVec => [0, y + COIN_LIFT, -141.5]),
+  // Past the dock's flag, over the hop onto the lift, above the top of its ride, and over the hop off.
+  above([0, WORKS_TOP, -136.9]),
+  above([0, WORKS_TOP, -138.8], 0.5),
+  above([0, TOWER_DECK_TOP, -141.5], 0.6),
+  above([0, TOWER_DECK_TOP, -143.8], 0.4),
   above([-2.4, TOWER_DECK_TOP, -146.4]),
   above([2.4, TOWER_DECK_TOP, -146.4]),
   ...[9.6, 11, 12.4].map((y): CourseVec => [0, y, -149.5]),
@@ -297,7 +301,7 @@ export const ADVENTURE_BALLOONS: ReadonlyArray<readonly [CourseVec, AdventureCol
 /** Big coins (worth five) tucked away off the route: behind the start, on the nook, on the tunnel roof. */
 export const ADVENTURE_BIG_COINS: readonly CourseVec[] = [
   [0, COIN_LIFT, 3.6],
-  above(ADVENTURE_SECRET_ISLAND.top),
+  above([-24, ADVENTURE_SECRET_ISLAND.top[1], -54.2]),
   [0, WORKS_TOP + 1.36 + COIN_LIFT, -125],
 ];
 export const ADVENTURE_BIG_COIN_VALUE = 5;

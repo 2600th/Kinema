@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getProceduralCoinPlacements } from "./CoinLayout";
-import { getShowcaseBayTopY } from "./ShowcaseLayout";
+import { getShowcaseBayTopY, getShowcaseStationZ, type ShowcaseBayKey } from "./ShowcaseLayout";
 import { getProceduralSpikePlacements } from "./SpikeLayout";
 
 interface Footprint {
@@ -158,5 +158,37 @@ describe("procedural pickup layouts", () => {
         ).toBe(false);
       });
     });
+  });
+
+  it("keeps coins off the crates, the throwing counters, the beacon and the lift's travel", () => {
+    const top = getShowcaseBayTopY();
+    const box = (x: number, z: number, width: number, height: number, depth: number, bottom = top): Volume => ({
+      x,
+      y: bottom + height / 2,
+      z,
+      width,
+      height,
+      depth,
+    });
+    // Station-local volumes, as ProceduralBuilder and InteractableSystem place them.
+    const solids: Partial<Record<ShowcaseBayKey, Volume[]>> = {
+      grab: [box(-4, -0.5, 1, 1, 1), box(0, -0.5, 1.3, 1.3, 1.3), box(4.4, -0.5, 1.6, 1.6, 1.6)],
+      // The counters with the things to throw standing on them.
+      throw: [box(-5.8, 2.55, 4.2, 1.4, 1.85), box(5.8, 2.55, 4.2, 1.4, 1.85)],
+      door: [box(4, 0, 1.4, 2.8, 1.4)],
+      // The lift bobs two metres either side of its rest height.
+      platformsMoving: [box(0, 3, 5, 4.2, 5, top + 0.1)],
+    };
+    for (const [station, volumes] of Object.entries(solids) as [ShowcaseBayKey, Volume[]][]) {
+      const stationZ = getShowcaseStationZ(station);
+      for (const coin of getProceduralCoinPlacements(station)) {
+        for (const volume of volumes) {
+          expect(
+            overlapsVolume(volume, coin.position.x, coin.position.y, coin.position.z - stationZ, COIN_VISUAL_RADIUS),
+            `${coin.id} inside a ${station} solid`,
+          ).toBe(false);
+        }
+      }
+    }
   });
 });

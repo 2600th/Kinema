@@ -117,4 +117,29 @@ describe("Sky Garden Run layout", () => {
       expect(supported, `coin at ${x}, ${y}, ${z}`).toBe(true);
     }
   });
+
+  it("keeps every coin clear of the platforms, through the whole of a lift's ride, and off the flags", () => {
+    const coins = [
+      ...ADVENTURE_COINS.map((position) => ({ position, radius: 0.42 })),
+      ...ADVENTURE_BIG_COINS.map((position) => ({ position, radius: 0.42 * 1.8 })),
+    ];
+    for (const { position, radius } of coins) {
+      const [x, y, z] = position;
+      for (const entry of ADVENTURE_PLATFORMS) {
+        const rideX = entry.ride?.axis === "x" ? entry.ride.amplitude : 0;
+        const rideY = entry.ride?.axis === "y" ? entry.ride.amplitude : 0;
+        const inside =
+          Math.abs(x - entry.top[0]) < entry.size[0] / 2 + rideX + radius &&
+          Math.abs(z - entry.top[2]) < entry.size[2] / 2 + radius &&
+          y > entry.top[1] - entry.size[1] - rideY - radius &&
+          y < entry.top[1] + rideY + radius;
+        expect(inside, `coin at ${x}, ${y}, ${z} inside ${entry.name}`).toBe(false);
+      }
+      for (const flag of ADVENTURE_CHECKPOINTS) {
+        const [fx, fy, fz] = flag.position;
+        const onFlag = Math.hypot(x - fx, z - fz) < 1 + radius && y > fy && y - fy < 4;
+        expect(onFlag, `coin at ${x}, ${y}, ${z} on the ${flag.id} flag`).toBe(false);
+      }
+    }
+  });
 });

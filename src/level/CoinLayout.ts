@@ -39,7 +39,8 @@ const STATION_LOCAL_COIN_LAYOUTS: Record<ShowcaseBayKey, readonly LocalCoinPlace
   ],
   slopes: [
     coin([-10, ROUTE_COIN_HEIGHT + 0.25, 4.0]),
-    coin([0, ROUTE_COIN_HEIGHT + 0.7, 2.8]),
+    // Over the yellow ramp's upper half, a hop above its tread.
+    coin([0, ROUTE_COIN_HEIGHT + 2.0, 3.4]),
     coin([10, ROUTE_COIN_HEIGHT + 1.15, 1.2]),
     coin([10, REWARD_COIN_HEIGHT + 0.55, -1.9]),
     coin([0, REWARD_COIN_HEIGHT + 0.85, -3.2]),
@@ -53,22 +54,25 @@ const STATION_LOCAL_COIN_LAYOUTS: Record<ShowcaseBayKey, readonly LocalCoinPlace
   ],
   doubleJump: [
     coin([-6, ROUTE_COIN_HEIGHT + 0.2, 0]),
-    coin([-2.8, ROUTE_COIN_HEIGHT + 1.05, 0]),
-    coin([0.3, REWARD_COIN_HEIGHT + 1.55, 0]),
-    coin([4.2, REWARD_COIN_HEIGHT + 2.35, 0]),
-    coin([8.1, REWARD_COIN_HEIGHT + 2.95, -0.2]),
+    // One over each step at head height, then one to leap for off the top.
+    coin([-2.8, ROUTE_COIN_HEIGHT + 1.25, 0]),
+    coin([0.3, REWARD_COIN_HEIGHT + 2.0, 0]),
+    coin([4.2, REWARD_COIN_HEIGHT + 3.2, 0]),
+    coin([8.1, REWARD_COIN_HEIGHT + 3.4, -0.2]),
   ],
   grab: [
     coin([0, ROUTE_COIN_HEIGHT + 0.35, 2]),
-    coin([0, ROUTE_COIN_HEIGHT + 0.5, 0]),
+    // In the gaps between the crates, not over them.
+    coin([-2, ROUTE_COIN_HEIGHT + 0.2, -0.5]),
     coin([0, ROUTE_COIN_HEIGHT + 0.75, -3]),
-    coin([3.5, ROUTE_COIN_HEIGHT + 0.2, 0]),
+    coin([2.1, ROUTE_COIN_HEIGHT + 0.2, -0.5]),
     coin([14, REWARD_COIN_HEIGHT + 0.75, -2]),
   ],
   throw: [
-    coin([-5.4, ROUTE_COIN_HEIGHT + 0.25, 2.2]),
+    // In front of the counters: the things to throw sit on top of them.
+    coin([-5.4, ROUTE_COIN_HEIGHT + 0.25, 4.6]),
     coin([0, ROUTE_COIN_HEIGHT + 0.35, 2.45]),
-    coin([5.4, ROUTE_COIN_HEIGHT + 0.25, 2.2]),
+    coin([5.4, ROUTE_COIN_HEIGHT + 0.25, 4.6]),
     coin([0, REWARD_COIN_HEIGHT + 0.15, -0.6]),
     coin([0, REWARD_COIN_HEIGHT + 0.55, -2.7]),
   ],
@@ -76,7 +80,8 @@ const STATION_LOCAL_COIN_LAYOUTS: Record<ShowcaseBayKey, readonly LocalCoinPlace
     coin([0, ROUTE_COIN_HEIGHT, 5.2]),
     coin([0, ROUTE_COIN_HEIGHT + 0.1, 2.4]),
     coin([2, ROUTE_COIN_HEIGHT + 0.25, 0.5]),
-    coin([4, REWARD_COIN_HEIGHT + 0.35, 0]),
+    // Behind the beacon, which stands at x 4.
+    coin([4, REWARD_COIN_HEIGHT + 0.35, -2.4]),
     coin([0, REWARD_COIN_HEIGHT + 0.5, -2.8]),
   ],
   vehicles: [
@@ -88,7 +93,8 @@ const STATION_LOCAL_COIN_LAYOUTS: Record<ShowcaseBayKey, readonly LocalCoinPlace
   ],
   platformsMoving: [
     coin([-12, ROUTE_COIN_HEIGHT + 0.35, 3]),
-    coin([0, REWARD_COIN_HEIGHT + 1.25, 3]),
+    // Above the top of the lift's travel: ride it up to reach.
+    coin([0, REWARD_COIN_HEIGHT + 3.3, 3]),
     coin([12, ROUTE_COIN_HEIGHT + 0.45, 3]),
     coin([6, REWARD_COIN_HEIGHT + 0.45, -1.4]),
     coin([16, REWARD_COIN_HEIGHT + 0.65, -3.8]),
@@ -122,7 +128,7 @@ const STATION_LOCAL_COIN_LAYOUTS: Record<ShowcaseBayKey, readonly LocalCoinPlace
     coin([8.5, REWARD_COIN_HEIGHT + 0.25, -5.2]),
   ],
   portals: [
-    coin([-12, ROUTE_COIN_HEIGHT, 5]),
+    coin([-12, ROUTE_COIN_HEIGHT, 1.8]),
     coin([-6, ROUTE_COIN_HEIGHT + 0.1, 2.2]),
     coin([0, REWARD_COIN_HEIGHT, -0.8]),
     coin([6, ROUTE_COIN_HEIGHT + 0.2, 2.2]),
