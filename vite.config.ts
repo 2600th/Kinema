@@ -1,7 +1,8 @@
 import { defineConfig } from 'vitest/config';
+import type { Plugin } from 'vite';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, readFileSync } from 'node:fs';
 import wasm from 'vite-plugin-wasm';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -13,13 +14,27 @@ const rapierPkgDir = resolve(__dirname, 'node_modules/@dimforge/rapier3d-compat'
 const rapierPkg = JSON.parse(readFileSync(resolve(rapierPkgDir, 'package.json'), 'utf-8'));
 const rapierESM = resolve(rapierPkgDir, rapierPkg.module ?? rapierPkg.main);
 
+const onVercel = process.env.VERCEL === '1';
+
+/**
+ * GitHub does not play a repository's video, so the demo site serves the trailer the README
+ * links to. Forks and local builds leave it out, like the analytics.
+ */
+const serveTrailer: Plugin = {
+  name: 'kinema-trailer',
+  apply: 'build',
+  closeBundle() {
+    copyFileSync(resolve(__dirname, 'docs/readme/kinema-trailer.mp4'), resolve(__dirname, 'dist/trailer.mp4'));
+  },
+};
+
 export default defineConfig({
   // Rapier ships its physics as a real .wasm module (ESM integration), streamed and compiled
   // in parallel with the other boot chunks instead of base64-decoded from JS.
-  plugins: [wasm()],
+  plugins: [wasm(), ...(onVercel ? [serveTrailer] : [])],
   define: {
     // Web Analytics only makes sense on the Vercel deployment; forks and local builds ship without it.
-    __VERCEL_ANALYTICS__: JSON.stringify(process.env.VERCEL === '1'),
+    __VERCEL_ANALYTICS__: JSON.stringify(onVercel),
   },
   optimizeDeps: {
     exclude: ['@dimforge/rapier3d'],

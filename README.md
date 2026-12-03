@@ -6,9 +6,9 @@
 
 TypeScript · Three.js (WebGPU) · Rapier · navcat · Tone.js · Vite
 
-[**Play the live demo**](https://kinema-play.vercel.app) · [Watch the trailer](docs/readme/kinema-trailer.mp4) · [Quick start](#-quick-start) · [Build on it](#-build-on-kinema)
+[**Play the live demo**](https://kinema-play.vercel.app) · [Watch the trailer](https://kinema-play.vercel.app/trailer.mp4) · [Quick start](#-quick-start) · [Build on it](#-build-on-kinema)
 
-<a href="docs/readme/kinema-trailer.mp4"><img src="docs/readme/trailer-preview.webp" alt="Kinema in motion: a skydive into the level, a rope swing, a bounce pad launch, a stomp, a buggy drive, and the level editor" width="720"></a>
+<a href="https://kinema-play.vercel.app/trailer.mp4"><img src="docs/readme/trailer-preview.webp" alt="Kinema in motion: a skydive into the level, a rope swing, a bounce pad launch, a stomp, a buggy drive, and the level editor" width="720"></a>
 
 <sub>A 12-second silent loop. Click it for the full 65-second trailer with sound.</sub>
 
@@ -400,7 +400,7 @@ How to read it:
 
 `npm run build` produces a static site in `dist/`. Any static host can serve it.
 
-Vercel Web Analytics is included only when the build runs on Vercel (the build sets `VERCEL=1`). Other builds ship without it.
+Two things are included only when the build runs on Vercel (the build sets `VERCEL=1`): Vercel Web Analytics, and the trailer file this README links to. Other builds ship without them.
 
 ## 🙏 Credits
 
