@@ -79,7 +79,9 @@ const SHOTS = {
   "sky-garden-run": async () => {
     const page = await open("/?station=adventure");
     await ready(page);
-    await page.waitForTimeout(3000);
+    // Turned a little toward the start tree, where a monkey hangs and the birds have just taken off.
+    await standOn(page, "AdventureStart_col", 0.3, 1.2, [0.24, 0.5]);
+    await page.waitForTimeout(2600);
     return page;
   },
   "sky-garden-landing": async () => {
@@ -108,6 +110,28 @@ const SHOTS = {
     const page = await open("/?spawn=portals");
     await ready(page);
     await place(page, { x: 6, y: 1, z: -215 }, [0.14, -0.85]);
+    await page.waitForTimeout(2500);
+    return page;
+  },
+  "station-materials": async () => {
+    const page = await open("/?spawn=materials");
+    await ready(page);
+    await place(page, { x: -3.2, y: 1, z: -103.2 }, [0.2, 0.42]);
+    await page.waitForTimeout(2500);
+    return page;
+  },
+  "station-effects": async () => {
+    const page = await open("/?spawn=vfx");
+    await ready(page);
+    await place(page, { x: 1.2, y: 1, z: -143 }, [0.2, -0.2]);
+    await page.waitForTimeout(3300);
+    return page;
+  },
+  "ambient-life": async () => {
+    const page = await open("/?spawn=entrance");
+    await ready(page);
+    // Beside a jack-in-the-box by the entrance: it has popped up to look at the hero.
+    await place(page, { x: -2.6, y: 0.6, z: 229.2 }, [0.22, 0.95]);
     await page.waitForTimeout(2500);
     return page;
   },
