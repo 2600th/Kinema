@@ -47,7 +47,7 @@ test("iPhone-like compatibility renderer loads the full procedural level without
         const api = (window as any).__KINEMA__;
         return {
           backend: api.getRendererDebugFlags().activeBackend,
-          vfxScanner: api.getLevelObjectState("VFX_Scanner"),
+          vfxBubbles: api.getLevelObjectState("VFX_BubbleMachine"),
           navPlatform: api.getLevelObjectState("NavPlatform"),
           portalPad: api.getLevelObjectState("WarpPad_floor"),
         };
@@ -56,7 +56,7 @@ test("iPhone-like compatibility renderer loads the full procedural level without
     )
     .toMatchObject({
       backend: "WebGLRenderer",
-      vfxScanner: { visible: true },
+      vfxBubbles: { visible: true },
       navPlatform: { visible: true },
       portalPad: { visible: true },
     });

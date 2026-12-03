@@ -114,7 +114,6 @@ export class LevelManager implements Disposable {
 
   private currentLevelName: string | null = null;
   private levelObjects: THREE.Object3D[] = [];
-  private vfxDisposeCallbacks: Array<() => void> = [];
   private vfxUpdateCallbacks: Array<(dt: number) => void> = [];
   private levelColliders: RAPIER.Collider[] = [];
   private levelBodies: RAPIER.RigidBody[] = [];
@@ -134,14 +133,12 @@ export class LevelManager implements Disposable {
   private ladderZones: LadderZone[] = [];
   private simTime = 0;
   private animatedMaterials: AnimatedMaterialEntry[] = [];
-  private vfxLightningLight: THREE.PointLight | null = null;
   private dustMotes: DustMoteEntry[] = [];
   private sparkleParticles: { update(dt: number): void; dispose(): void } | null = null;
   private lighting: LightingSystem;
   private navMeshManager: NavMeshManager | null = null;
   private navDebugOverlay: NavDebugOverlay | null = null;
   private textureAnisotropy = 8;
-  private _loadGeneration = { value: 0 };
 
   constructor(
     private scene: THREE.Scene,
@@ -620,7 +617,6 @@ export class LevelManager implements Disposable {
 
   /** Unload all current level resources. */
   unload(): void {
-    this._loadGeneration.value++;
     const name = this.currentLevelName;
 
     // Evict GLTF cache to avoid reusing disposed geometries/materials
@@ -641,9 +637,6 @@ export class LevelManager implements Disposable {
       this.physicsWorld.removeBody(body);
     }
 
-    // Clear VFX interval timers
-    for (const cb of this.vfxDisposeCallbacks) cb();
-    this.vfxDisposeCallbacks = [];
     this.vfxUpdateCallbacks = [];
 
     // Remove scene objects starting from tracked roots so hierarchy children
@@ -688,7 +681,6 @@ export class LevelManager implements Disposable {
     this.ladderZones = [];
     this.simTime = 0;
     this.animatedMaterials = [];
-    this.vfxLightningLight = null;
     this.dustMotes = [];
     this.sparkleParticles?.dispose();
     this.sparkleParticles = null;
@@ -860,11 +852,6 @@ export class LevelManager implements Disposable {
       entry.mat.emissiveIntensity = entry.baseIntensity + pulse * entry.baseIntensity * 1.35;
     }
 
-    // Lightning light CPU flicker (minimal — everything else is TSL-driven).
-    if (this.vfxLightningLight) {
-      this.vfxLightningLight.intensity = 8 + Math.random() * 4;
-    }
-
     // Sparkle particles
     this.sparkleParticles?.update(dt);
 
@@ -1032,7 +1019,6 @@ export class LevelManager implements Disposable {
       this.scene,
       this.physicsWorld,
       this.textureAnisotropy,
-      this._loadGeneration,
       stationFilter,
       this.supportsAdvancedGpuEffects,
     );
@@ -1056,10 +1042,8 @@ export class LevelManager implements Disposable {
     this.dustMotes = result.dustMotes;
     this.sparkleParticles = result.sparkleParticles;
     this.spawnPoint = result.spawnPoint;
-    this.vfxLightningLight = result.vfxLightningLight;
     this.navMeshManager = result.navMeshManager;
     this.navDebugOverlay = result.navDebugOverlay;
-    this.vfxDisposeCallbacks = result.vfxDisposeCallbacks;
     this.vfxUpdateCallbacks = result.vfxUpdateCallbacks;
   }
 

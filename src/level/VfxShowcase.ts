@@ -1,770 +1,607 @@
+import { paint, paintByFace, paintedMesh } from "@level/style/paint";
+import { createPlinthGeometry } from "@level/style/sandboxKit";
+import { createStarGeometry } from "@level/style/starGeometry";
+import { TOY_PALETTE } from "@level/style/toyStyle";
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+
+/**
+ * The effects station: five toys that each put on a small show, built from the same painted
+ * parts and palette as the rest of the level.
+ *
+ *   bubble machine (x -15)   campfire (x -5)   confetti popper (x 0, behind)
+ *   rain cloud on a rainbow (x 5)   star hoop (x 15)
+ *
+ * Every particle is an instance posed on the CPU from the clock alone, so the show is the same
+ * on WebGPU and WebGL, costs a handful of draw calls, and needs no shader of its own.
+ */
 
 export interface VfxShowcaseResult {
   objects: THREE.Object3D[];
-  dispose: () => void;
+  /** Upright cylinders to keep the hero out of the props, in world space. */
+  solids: ReadonlyArray<{ center: THREE.Vector3; radius: number; halfHeight: number }>;
   update: (dt: number) => void;
 }
 
-/**
- * Creates 4 VFX demos arranged in a row within the given bay area.
- * Returns all created meshes so the caller can track them.
- *
- * Effects:
- *   A) Dissolve sphere  (X = -15)
- *   B) Fire & smoke      (X = -5)
- *   C) Lightning & rain   (X = +5)
- *   D) Glowing ring       (X = +15)
- */
-export async function createVfxShowcase(
-  scene: THREE.Scene,
-  base: THREE.Vector3,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  _bayWidth: number,
-): Promise<VfxShowcaseResult> {
-  const created: THREE.Object3D[] = [];
-  const updateFns: Array<(dt: number) => void> = [];
-
-  try {
-    // ── Dynamic TSL / WebGPU imports ─────────────────────────────────────
-    const { MeshBasicNodeMaterial, MeshStandardNodeMaterial } = await import("three/webgpu");
-    const { time, uv, positionLocal, float, sin, vec3, mix, step, abs, smoothstep, cos } = await import("three/tsl");
-    const { mx_fractal_noise_float } = await import("three/tsl");
-
-    // =====================================================================
-    // EFFECT A — DISSOLVE SPHERE
-    // =====================================================================
-    {
-      const posX = base.x - 15;
-      const posY = base.y + 1.5;
-      const posZ = base.z;
-
-      const geometry = new THREE.SphereGeometry(1.2, 32, 32);
-      const material = new MeshStandardNodeMaterial();
-      material.transparent = true;
-      material.side = THREE.DoubleSide;
-
-      // Dissolve threshold oscillates 0 → 1 → 0
-      const dissolveThreshold = sin(time.mul(0.5)).mul(0.5).add(0.5);
-
-      // Fractal noise based on object-space position
-      const noise = mx_fractal_noise_float(positionLocal.mul(3.0));
-
-      // Height mask: 0 at bottom of sphere, 1 at top (sphere radius 1.2)
-      const heightMask = positionLocal.y.add(1.2).div(2.4);
-
-      // Combined dissolve value
-      const dissolveValue = noise.add(heightMask);
-
-      // Alpha: visible where dissolveValue exceeds threshold
-      material.opacityNode = step(dissolveThreshold, dissolveValue);
-
-      // Edge glow: bright orange at the dissolve boundary
-      const edgeDist = dissolveValue.sub(dissolveThreshold).abs();
-      const edgeGlow = step(edgeDist, float(0.05)).mul(3.0);
-      material.colorNode = mix(
-        vec3(0, 0.87, 1), // cyan body
-        vec3(1, 0.5, 0), // orange edge
-        edgeGlow,
-      );
-      material.emissiveNode = mix(vec3(0, 0.2, 0.3), vec3(1, 0.4, 0), edgeGlow);
-
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.position.set(posX, posY, posZ);
-      mesh.castShadow = false;
-      scene.add(mesh);
-      created.push(mesh);
-    }
-
-    // =====================================================================
-    // EFFECT B — FIRE (Shadertoy Wtc3W2-inspired, continuous burning)
-    // 7 PlaneGeometry sheets with multi-octave FBM noise fire shader
-    // =====================================================================
-    {
-      const posX = base.x - 5;
-      const posY = base.y + 0.2;
-      const posZ = base.z;
-
-      const fireGroup = new THREE.Group();
-      fireGroup.name = "VFX_FireGroup";
-      fireGroup.position.set(posX, posY, posZ);
-      scene.add(fireGroup);
-      created.push(fireGroup);
-
-      // --- WOOD LOGS (5 tilted cylinders like Shadertoy Wtc3W2) ---
-      const logMat = new THREE.MeshStandardMaterial({
-        color: 0x4a2810,
-        roughness: 0.9,
-        metalness: 0.0,
-      });
-      const logConfigs = [
-        { pos: [0.15, 0.05, 0], rotY: 1.9, rotZ: 0.5, r: 0.08, len: 0.7 },
-        { pos: [-0.1, 0.12, 0.1], rotY: -0.8, rotZ: 0.42, r: 0.06, len: 0.9 },
-        { pos: [0.2, 0.1, -0.15], rotY: 0.4, rotZ: 0.3, r: 0.055, len: 0.5 },
-        { pos: [-0.15, 0.18, -0.08], rotY: -2.1, rotZ: 0.35, r: 0.05, len: 0.8 },
-        { pos: [0.05, 0.22, 0.12], rotY: 1.0, rotZ: 0.2, r: 0.05, len: 0.75 },
-      ];
-      for (const lc of logConfigs) {
-        const logGeo = new THREE.CylinderGeometry(lc.r, lc.r * 1.05, lc.len, 8);
-        const log = new THREE.Mesh(logGeo, logMat);
-        log.position.set(lc.pos[0], lc.pos[1], lc.pos[2]);
-        log.rotation.set(0, lc.rotY, lc.rotZ);
-        log.castShadow = true;
-        log.receiveShadow = true;
-        fireGroup.add(log);
-      }
-
-      // --- ROCKS (ring of 6-8 around the fire base) ---
-      const rockMat = new THREE.MeshStandardMaterial({
-        color: 0x555555,
-        roughness: 0.85,
-        metalness: 0.0,
-        flatShading: true,
-      });
-      const ROCK_COUNT = 7;
-      const rockRingRadius = 0.65;
-      for (let ri = 0; ri < ROCK_COUNT; ri++) {
-        const angle = (ri / ROCK_COUNT) * Math.PI * 2 + Math.random() * 0.3;
-        const rockGeo = new THREE.IcosahedronGeometry(0.08 + Math.random() * 0.06, 1);
-        // Displace vertices slightly for natural shape
-        const rpos = rockGeo.attributes.position;
-        for (let vi = 0; vi < rpos.count; vi++) {
-          rpos.setY(vi, rpos.getY(vi) * (0.5 + Math.random() * 0.3));
-        }
-        rpos.needsUpdate = true;
-        rockGeo.computeVertexNormals();
-        const rock = new THREE.Mesh(rockGeo, rockMat);
-        rock.position.set(Math.cos(angle) * rockRingRadius, -0.02, Math.sin(angle) * rockRingRadius);
-        rock.rotation.y = Math.random() * Math.PI;
-        rock.castShadow = true;
-        rock.receiveShadow = true;
-        fireGroup.add(rock);
-      }
-
-      // --- EMBER BED (glowing disc at the base) ---
-      const emberMat = new THREE.MeshStandardMaterial({
-        color: 0x331100,
-        emissive: 0xff4400,
-        emissiveIntensity: 1.5,
-        roughness: 0.9,
-        metalness: 0.0,
-      });
-      const emberDisc = new THREE.Mesh(new THREE.CircleGeometry(0.45, 16), emberMat);
-      emberDisc.rotation.x = -Math.PI / 2;
-      emberDisc.position.y = 0.01;
-      emberDisc.receiveShadow = true;
-      fireGroup.add(emberDisc);
-
-      // --- EMBER PARTICLES (tiny hot sparks rising) ---
-      const emberParticleCount = 40;
-      const emberPositions = new Float32Array(emberParticleCount * 3);
-      for (let e = 0; e < emberParticleCount; e++) {
-        const a = Math.random() * Math.PI * 2;
-        const r = Math.random() * 0.3;
-        emberPositions[e * 3] = Math.cos(a) * r;
-        emberPositions[e * 3 + 1] = 0.2 + Math.random() * 1.5;
-        emberPositions[e * 3 + 2] = Math.sin(a) * r;
-      }
-      const emberGeo = new THREE.BufferGeometry();
-      emberGeo.setAttribute("position", new THREE.BufferAttribute(emberPositions, 3));
-      const emberPMat = new THREE.PointsMaterial({
-        color: 0xff6600,
-        size: 0.04,
-        blending: THREE.AdditiveBlending,
-        transparent: true,
-        opacity: 0.9,
-        depthWrite: false,
-      });
-      const emberPts = new THREE.Points(emberGeo, emberPMat);
-      emberPts.castShadow = false;
-      fireGroup.add(emberPts);
-
-      // Animate embers rising
-      const emberSpeeds = new Float32Array(emberParticleCount);
-      for (let e = 0; e < emberParticleCount; e++) emberSpeeds[e] = 0.3 + Math.random() * 0.5;
-      updateFns.push((dt: number) => {
-        const epos = (emberGeo.attributes.position as THREE.BufferAttribute).array as Float32Array;
-        for (let e = 0; e < emberParticleCount; e++) {
-          epos[e * 3 + 1] += emberSpeeds[e] * dt;
-          epos[e * 3] += (Math.random() - 0.5) * 0.005;
-          epos[e * 3 + 2] += (Math.random() - 0.5) * 0.005;
-          if (epos[e * 3 + 1] > 2.5) {
-            const a = Math.random() * Math.PI * 2;
-            const r = Math.random() * 0.3;
-            epos[e * 3] = Math.cos(a) * r;
-            epos[e * 3 + 1] = 0.1;
-            epos[e * 3 + 2] = Math.sin(a) * r;
-          }
-        }
-        (emberGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
-      });
-
-      const flameWidth = 1.6;
-      const flameHeight = 3.2;
-
-      // --- FIRE CORE (alpha-blended center so flames stay readable without bloom) ---
-      const coreSheetCount = 3;
-      const coreFlameGeo = new THREE.PlaneGeometry(flameWidth * 0.82, flameHeight * 0.96, 1, 1);
-      coreFlameGeo.translate(0, flameHeight * 0.5, 0);
-
-      for (let i = 0; i < coreSheetCount; i++) {
-        const phase = float(i * 0.91 + 0.27);
-        const coreMat = new MeshBasicNodeMaterial();
-        coreMat.transparent = true;
-        coreMat.side = THREE.DoubleSide;
-        coreMat.depthWrite = false;
-        coreMat.blending = THREE.NormalBlending;
-        coreMat.forceSinglePass = true;
-
-        const v = uv();
-        const centeredX = v.x.sub(0.5).mul(2.0);
-        const t = time.mul(1.05).add(phase);
-        const sway = sin(t.add(v.y.mul(5.9)))
-          .mul(0.05)
-          .add(cos(t.mul(1.33).sub(v.y.mul(6.8))).mul(0.028));
-        const flameW = mix(float(0.84), float(0.11), smoothstep(0.0, 1.0, v.y));
-        const flameX = centeredX.add(sway.mul(mix(float(0.22), float(0.95), v.y)));
-        const widthCoord = abs(flameX).div(flameW);
-        const bodyMask = float(1.0).sub(smoothstep(0.12, 0.92, widthCoord));
-        const bodyNoise = mx_fractal_noise_float(
-          vec3(flameX.mul(2.4), v.y.mul(4.1).sub(t.mul(2.25)), t.mul(0.36).add(3.1)),
-        );
-        const detailNoise = mx_fractal_noise_float(
-          vec3(flameX.mul(5.1), v.y.mul(7.0).sub(t.mul(3.1)), t.mul(0.43).add(6.4)),
-        );
-        const bottomFade = smoothstep(0.0, 0.08, v.y);
-        const topFade = float(1.0).sub(smoothstep(0.72, 1.0, v.y));
-        const alpha = bodyMask
-          .mul(bottomFade)
-          .mul(topFade)
-          .mul(smoothstep(0.16, 0.94, bodyNoise.add(bodyMask.mul(0.48)).add(detailNoise.mul(0.14)).sub(v.y.mul(0.12))))
-          .mul(0.92)
-          .add(bodyMask.mul(bottomFade).mul(float(0.1)))
-          .clamp(0, 0.98);
-
-        const heat = alpha
-          .mul(0.82)
-          .add(
-            float(1.0)
-              .sub(smoothstep(0.0, 0.58, v.y))
-              .mul(0.36),
-          )
-          .add(bodyMask.mul(0.22))
-          .clamp(0, 1);
-
-        let coreColor = mix(vec3(0.55, 0.04, 0.0), vec3(1.0, 0.34, 0.03), smoothstep(0.08, 0.36, heat));
-        coreColor = mix(coreColor, vec3(1.0, 0.78, 0.22), smoothstep(0.34, 0.72, heat));
-        coreColor = mix(coreColor, vec3(1.0, 0.98, 0.9), smoothstep(0.72, 1.0, heat));
-
-        coreMat.colorNode = coreColor;
-        coreMat.opacityNode = alpha;
-
-        const coreSheet = new THREE.Mesh(coreFlameGeo, coreMat);
-        const angle = (i / coreSheetCount) * Math.PI;
-        coreSheet.rotation.y = angle;
-        coreSheet.position.set(Math.cos(angle) * 0.03, 0, Math.sin(angle) * 0.03);
-        coreSheet.renderOrder = 8;
-        coreSheet.castShadow = false;
-        coreSheet.name = i === 0 ? "VFX_FireCore" : `VFX_FireCore_${i + 1}`;
-        fireGroup.add(coreSheet);
-      }
-
-      // --- FIRE SHEETS (TSL volumetric flames above the logs) ---
-      const SHEET_COUNT = 7;
-      const flameGeo = new THREE.PlaneGeometry(flameWidth, flameHeight, 1, 1);
-      flameGeo.translate(0, flameHeight * 0.5, 0); // pivot at base
-
-      for (let i = 0; i < SHEET_COUNT; i++) {
-        const phase = float(i * 0.73);
-        const lateralBias = float((i - (SHEET_COUNT - 1) * 0.5) * 0.21);
-
-        const flameMat = new MeshBasicNodeMaterial();
-        flameMat.transparent = true;
-        flameMat.side = THREE.DoubleSide;
-        flameMat.depthWrite = false;
-        flameMat.blending = THREE.AdditiveBlending;
-        flameMat.forceSinglePass = true;
-
-        // --- Fire alpha computation ---
-        const v = uv();
-        const centeredX = v.x.sub(0.5).mul(2.0);
-        const t = time.mul(0.9).add(phase);
-
-        // Sway
-        const sway = sin(t.add(v.y.mul(5.5)).add(lateralBias))
-          .mul(0.08)
-          .add(cos(t.mul(1.37).sub(v.y.mul(7.0))).mul(0.045));
-
-        // Width tapers from base (1.12) to tip (0.18)
-        const flameW = mix(float(1.12), float(0.18), smoothstep(0.0, 1.0, v.y));
-        const distortion = mix(float(0.35), float(1.15), v.y);
-        const flameX = centeredX.add(sway.mul(distortion));
-        const widthCoord = abs(flameX).div(flameW);
-
-        // Multi-octave noise
-        const nLarge = mx_fractal_noise_float(
-          vec3(flameX.mul(1.15), v.y.mul(1.9).sub(t.mul(1.65)), t.mul(0.22).add(1.7)),
-        );
-        const nMedium = mx_fractal_noise_float(
-          vec3(flameX.mul(2.5).add(sway.mul(1.8)), v.y.mul(3.4).sub(t.mul(2.35)), t.mul(0.31).add(4.3)),
-        );
-        const nFine = mx_fractal_noise_float(vec3(flameX.mul(5.3), v.y.mul(7.2).sub(t.mul(3.2)), t.mul(0.47).add(8.1)));
-
-        // Body mask — aggressive horizontal falloff to hide plane edges
-        // Use the raw centeredX distance (not divided by flameW) to ensure
-        // alpha is zero well before the hard geometry edge at ±1.0
-        const rawEdgeDist = abs(centeredX); // 0 at center, 1 at edge
-        const edgeFade = float(1.0).sub(smoothstep(0.5, 0.92, rawEdgeDist));
-        const bodyMask = float(1.0)
-          .sub(smoothstep(0.2, 0.85, widthCoord))
-          .mul(edgeFade);
-
-        // Noisy body
-        const noisyBody = smoothstep(
-          0.18,
-          0.95,
-          nLarge.add(nMedium.mul(0.45)).sub(v.y.mul(0.18)).add(bodyMask.mul(0.42)),
-        );
-
-        // Tip fade + breakup
-        const tipFade = float(1.0).sub(smoothstep(0.82, 1.0, v.y));
-        // Bottom fade — prevent hard line at base of plane
-        const bottomFade = smoothstep(0.0, 0.08, v.y);
-        const tipBreakMask = smoothstep(0.42, 1.0, v.y);
-        const tipBreakup = smoothstep(-0.1, 0.85, nMedium.sub(widthCoord.mul(0.25)).add(nFine.mul(0.35)));
-
-        const alpha = bodyMask
-          .mul(noisyBody)
-          .mul(tipFade)
-          .mul(bottomFade)
-          .mul(mix(float(1.0), tipBreakup, tipBreakMask))
-          .clamp(0, 1);
-
-        flameMat.opacityNode = alpha;
-
-        // --- Fire color ramp based on heat ---
-        const coreMask = float(1.0).sub(smoothstep(0.0, 0.55, abs(flameX).div(flameW.mul(0.78))));
-        const baseHeat = float(1.0).sub(smoothstep(0.0, 0.68, v.y));
-        const heat = alpha
-          .mul(0.65)
-          .add(coreMask.mul(0.58))
-          .add(baseHeat.mul(0.34))
-          .sub(v.y.mul(0.15))
-          .add(nFine.mul(0.06))
-          .clamp(0, 1);
-
-        // 4-stop color ramp: dark red → orange → yellow → white
-        let fireColor = mix(vec3(0.1, 0.0, 0.0), vec3(0.52, 0.03, 0.0), smoothstep(0.02, 0.18, heat));
-        fireColor = mix(fireColor, vec3(1.0, 0.26, 0.0), smoothstep(0.16, 0.46, heat));
-        fireColor = mix(fireColor, vec3(1.0, 0.76, 0.12), smoothstep(0.42, 0.78, heat));
-        fireColor = mix(fireColor, vec3(1.0, 0.98, 0.92), smoothstep(0.78, 1.0, heat));
-
-        flameMat.colorNode = fireColor.mul(alpha.mul(1.65).add(0.08));
-
-        // Create sheet
-        const sheet = new THREE.Mesh(flameGeo, flameMat);
-        const angle = (i / SHEET_COUNT) * Math.PI * 2;
-        const radialOffset = i % 2 === 0 ? 0.035 : 0.065;
-        sheet.rotation.y = angle;
-        sheet.position.set(Math.cos(angle) * radialOffset, 0, Math.sin(angle) * radialOffset);
-        sheet.scale.set(1.0 + (i % 3 === 0 ? 0.1 : i % 3 === 1 ? -0.05 : 0.04), 1.0 + (i % 2 === 0 ? 0.06 : -0.03), 1);
-        sheet.renderOrder = 10;
-        sheet.castShadow = false;
-        fireGroup.add(sheet);
-      }
-
-      // Point light for ground illumination
-      const fireLight = new THREE.PointLight(0xff6600, 10, 12, 2);
-      fireLight.position.set(posX, base.y + 1.0, posZ);
-      fireLight.castShadow = false;
-      scene.add(fireLight);
-      created.push(fireLight);
-
-      // Smoke sprites (keep existing Kenney texture approach)
-      const smokeTexture = new THREE.TextureLoader().load("/assets/sprites/smoke_black.png");
-      const SMOKE_COUNT = 10;
-      const smokeMinY = 3.0;
-      const smokeMaxY = 8.0;
-      const smokeSprites: {
-        sprite: THREE.Sprite;
-        mat: THREE.SpriteMaterial;
-        speed: number;
-        baseX: number;
-        baseZ: number;
-        phase: number;
-        startScale: number;
-      }[] = [];
-      for (let s = 0; s < SMOKE_COUNT; s++) {
-        const smokeMat = new THREE.SpriteMaterial({
-          map: smokeTexture,
-          transparent: true,
-          opacity: 0.4,
-          depthWrite: false,
-          color: 0x333338,
-        });
-        const sprite = new THREE.Sprite(smokeMat);
-        const startY = smokeMinY + (s / SMOKE_COUNT) * (smokeMaxY - smokeMinY);
-        const startScale = 0.6 + Math.random() * 0.4;
-        sprite.scale.setScalar(startScale);
-        sprite.position.set((Math.random() - 0.5) * 0.5, startY, (Math.random() - 0.5) * 0.5);
-        fireGroup.add(sprite);
-        smokeSprites.push({
-          sprite,
-          mat: smokeMat,
-          speed: 0.4 + Math.random() * 0.3,
-          baseX: sprite.position.x,
-          baseZ: sprite.position.z,
-          phase: Math.random() * Math.PI * 2,
-          startScale,
-        });
-      }
-      let smokeTime = 0;
-      updateFns.push((dt: number) => {
-        smokeTime += dt;
-        for (const sp of smokeSprites) {
-          sp.sprite.position.y += sp.speed * dt;
-          sp.sprite.position.x = sp.baseX + Math.sin(smokeTime * 0.7 + sp.phase) * 0.3;
-          sp.sprite.position.z = sp.baseZ + Math.cos(smokeTime * 0.5 + sp.phase) * 0.2;
-          sp.mat.rotation += 0.004;
-          const lifeT = (sp.sprite.position.y - smokeMinY) / (smokeMaxY - smokeMinY);
-          sp.sprite.scale.setScalar(sp.startScale * (1.0 + lifeT * 2.5));
-          sp.mat.opacity = Math.max(0, 0.4 * (1.0 - lifeT * lifeT));
-          if (sp.sprite.position.y > smokeMaxY) {
-            sp.sprite.position.y = smokeMinY;
-            sp.sprite.position.x = (Math.random() - 0.5) * 0.5;
-            sp.sprite.position.z = (Math.random() - 0.5) * 0.5;
-            sp.baseX = sp.sprite.position.x;
-            sp.baseZ = sp.sprite.position.z;
-            sp.sprite.scale.setScalar(sp.startScale);
-            sp.mat.opacity = 0.4;
-          }
-        }
-      });
-    }
-
-    // =====================================================================
-    // EFFECT C — LIGHTNING WITH RAIN (Sketchfab GLB model by Kyyy_24, CC-BY)
-    // Uses the model's own cloud, lightning bolts, and rain drop meshes.
-    // Lightning bolts flash on/off. Rain drops animate falling downward.
-    // =====================================================================
-    {
-      const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
-        import("three/addons/loaders/GLTFLoader.js"),
-        import("three/addons/libs/meshopt_decoder.module.js"),
-      ]);
-      const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-      try {
-        const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
-          loader.load("assets/models/props/cloud_lightning.glb", resolve as (gltf: unknown) => void, undefined, reject);
-        });
-        const model = gltf.scene;
-        const posX = base.x + 5;
-        const posZ = base.z;
-
-        model.scale.setScalar(0.56);
-        // Move cloud up by 2 units from previous position
-        model.position.set(posX, base.y + 3.5, posZ);
-
-        // Categorize meshes: keep cloud, collect bolts, extract ONE rain drop for particles
-        const boltMeshes: THREE.Mesh[] = [];
-        let rainDropGeo: THREE.BufferGeometry | null = null;
-        let rainDropMat: THREE.Material | null = null;
-
-        model.traverse((child) => {
-          if (child instanceof THREE.Mesh) {
-            child.castShadow = false;
-            child.receiveShadow = false;
-          }
-          // Lightning bolts
-          if (child.name.toLowerCase().includes("bolt") && child instanceof THREE.Mesh) {
-            boltMeshes.push(child);
-            child.visible = false;
-          }
-          // Grab geometry/material from the first rain drop mesh, hide ALL rain meshes
-          if (child.name.includes("Sphere") && child instanceof THREE.Mesh) {
-            if (!rainDropGeo) {
-              rainDropGeo = child.geometry.clone();
-              rainDropMat = child.material;
-            }
-            child.visible = false; // hide all original rain drop meshes
-          }
-        });
-
-        const boostBoltMaterial = (material: THREE.Material): THREE.Material => {
-          if (
-            material instanceof THREE.MeshStandardMaterial ||
-            material instanceof THREE.MeshPhysicalMaterial ||
-            material instanceof THREE.MeshPhongMaterial ||
-            material instanceof THREE.MeshLambertMaterial ||
-            material instanceof THREE.MeshToonMaterial
-          ) {
-            const boosted = material.clone();
-            const emissiveColor = ("color" in boosted ? boosted.color.clone() : new THREE.Color(0xaedaff)).lerp(
-              new THREE.Color(0xffffff),
-              0.28,
-            );
-            boosted.emissive.copy(emissiveColor);
-            boosted.emissiveIntensity = Math.max(boosted.emissiveIntensity, 2.25);
-            return boosted;
-          }
-
-          if (material instanceof THREE.MeshBasicMaterial) {
-            return new THREE.MeshStandardMaterial({
-              color: material.color.clone(),
-              map: material.map ?? null,
-              transparent: material.transparent,
-              opacity: material.opacity,
-              side: material.side,
-              depthWrite: material.depthWrite,
-              depthTest: material.depthTest,
-              alphaTest: material.alphaTest,
-              blending: material.blending,
-              emissive: material.color.clone().lerp(new THREE.Color(0xffffff), 0.35),
-              emissiveIntensity: 2.25,
-              roughness: 0.28,
-              metalness: 0.05,
-            });
-          }
-
-          return material.clone();
-        };
-
-        const setBoltEmission = (intensity: number) => {
-          for (const bolt of boltMeshes) {
-            const materials = Array.isArray(bolt.material) ? bolt.material : [bolt.material];
-            for (const material of materials) {
-              if ("emissiveIntensity" in material && typeof material.emissiveIntensity === "number") {
-                material.emissiveIntensity = intensity;
-              }
-            }
-          }
-        };
-
-        boltMeshes.forEach((bolt, index) => {
-          bolt.name = `VFX_LightningBolt${index + 1}`;
-          if (Array.isArray(bolt.material)) {
-            bolt.material = bolt.material.map((material) => boostBoltMaterial(material));
-          } else {
-            bolt.material = boostBoltMaterial(bolt.material);
-          }
-        });
-
-        scene.add(model);
-        created.push(model);
-
-        // --- Create instanced rain particles from the single drop mesh ---
-        // Rain spawns directly under the cloud's visual center.
-        // The model geometry is huge (1000+ units) so bounding box is unreliable.
-        // Use the cloud's known world position instead.
-        void (base.y + 3.5); // cloudWorldY — now computed from bounding box instead
-        // The cloud model geometry is in Blender units (hundreds) — bounding box
-        // values are enormous even after scaling. Use visual observation instead:
-        // The cloud appears centered ~3 units right of posX, ~4 units above base.
-        const rainCenterX = posX + 2.5;
-        const rainCenterZ = posZ;
-
-        const RAIN_COUNT = 200;
-        const RAIN_AREA_W = 7.5;
-        const RAIN_AREA_D = 5.4;
-        const RAIN_TOP = base.y + 3.0; // just below cloud visual bottom
-        const RAIN_BOTTOM = base.y - 0.5;
-        const RAIN_SPEED = 4.0;
-
-        let rainInstancedMesh: THREE.InstancedMesh | null = null;
-        const rainYPositions = new Float32Array(RAIN_COUNT);
-        const rainSpeeds = new Float32Array(RAIN_COUNT);
-        const rainXZ: Float32Array = new Float32Array(RAIN_COUNT * 2);
-
-        // Use a tiny sphere for rain drops — model's rain geometry is 600+ units tall
-        const tinyDropGeo = new THREE.SphereGeometry(0.03, 4, 4);
-        const dropMat =
-          rainDropMat ??
-          new THREE.MeshStandardMaterial({
-            color: 0xaaccee,
-            transparent: true,
-            opacity: 0.7,
-            depthWrite: false,
-          });
-        {
-          rainInstancedMesh = new THREE.InstancedMesh(tinyDropGeo, dropMat, RAIN_COUNT);
-          rainInstancedMesh.castShadow = false;
-          // World space — centered under the cloud
-          rainInstancedMesh.position.set(0, 0, 0);
-
-          const dummy = new THREE.Object3D();
-          for (let i = 0; i < RAIN_COUNT; i++) {
-            const rx = rainCenterX + (Math.random() - 0.5) * RAIN_AREA_W;
-            const rz = rainCenterZ + (Math.random() - 0.5) * RAIN_AREA_D;
-            const ry = RAIN_BOTTOM + Math.random() * (RAIN_TOP - RAIN_BOTTOM);
-            rainXZ[i * 2] = rx;
-            rainXZ[i * 2 + 1] = rz;
-            rainYPositions[i] = ry;
-            rainSpeeds[i] = RAIN_SPEED + Math.random() * 1.5;
-            dummy.position.set(rx, ry, rz);
-            dummy.scale.set(1, 2 + Math.random(), 1); // elongate slightly for streak look
-            dummy.updateMatrix();
-            rainInstancedMesh.setMatrixAt(i, dummy.matrix);
-          }
-          rainInstancedMesh.instanceMatrix.needsUpdate = true;
-          scene.add(rainInstancedMesh);
-          created.push(rainInstancedMesh);
-        }
-
-        // Flash point light
-        const flashLight = new THREE.PointLight(0x88ccff, 0, 20, 2);
-        flashLight.position.set(posX, base.y + 6, posZ);
-        flashLight.castShadow = false;
-        flashLight.name = "VFX_LightningFlashLight";
-        scene.add(flashLight);
-        created.push(flashLight);
-
-        // --- Animate lightning + rain particles ---
-        let strikeTimer = 2 + Math.random() * 2;
-        let flashActive = false;
-        let flashDuration = 0;
-        let flashTotalDuration = 0;
-        let strikeX = rainCenterX;
-        let strikeZ = rainCenterZ;
-        const dummy = new THREE.Object3D();
-
-        updateFns.push((dt: number) => {
-          let justTriggeredFlash = false;
-
-          // --- Rain particle animation ---
-          if (rainInstancedMesh) {
-            for (let i = 0; i < RAIN_COUNT; i++) {
-              rainYPositions[i] -= rainSpeeds[i] * dt;
-              if (rainYPositions[i] < RAIN_BOTTOM) {
-                rainYPositions[i] = RAIN_TOP + Math.random() * 0.3;
-                rainXZ[i * 2] = rainCenterX + (Math.random() - 0.5) * RAIN_AREA_W;
-                rainXZ[i * 2 + 1] = rainCenterZ + (Math.random() - 0.5) * RAIN_AREA_D;
-              }
-              dummy.position.set(rainXZ[i * 2], rainYPositions[i], rainXZ[i * 2 + 1]);
-              dummy.scale.set(1, 2 + Math.random(), 1);
-              dummy.updateMatrix();
-              rainInstancedMesh.setMatrixAt(i, dummy.matrix);
-            }
-            rainInstancedMesh.instanceMatrix.needsUpdate = true;
-          }
-
-          // --- Lightning strike timing ---
-          strikeTimer -= dt;
-          if (strikeTimer <= 0 && !flashActive) {
-            flashActive = true;
-            flashDuration = 0.15 + Math.random() * 0.12;
-            flashTotalDuration = flashDuration;
-            justTriggeredFlash = true;
-            strikeX = rainCenterX + (Math.random() - 0.5) * 2.2;
-            strikeZ = rainCenterZ + (Math.random() - 0.5) * 1.8;
-            for (const bolt of boltMeshes) bolt.visible = true;
-            setBoltEmission(4.6);
-            flashLight.position.set(strikeX, base.y + 5.6, strikeZ);
-            flashLight.intensity = 22;
-            strikeTimer = 2 + Math.random() * 3;
-          }
-          if (flashActive && !justTriggeredFlash) {
-            flashDuration -= dt;
-            const life = Math.max(0, flashDuration / Math.max(0.001, flashTotalDuration));
-            const flicker = 0.72 + Math.random() * 0.45;
-            flashLight.intensity = (6 + life * 18) * flicker;
-            setBoltEmission((1.2 + life * 2.8) * flicker);
-            if (flashDuration <= 0) {
-              flashActive = false;
-              for (const bolt of boltMeshes) bolt.visible = false;
-              setBoltEmission(2.25);
-              flashLight.intensity = 0;
-            }
-          }
-        });
-      } catch (err) {
-        console.warn("[VfxShowcase] Failed to load cloud_lightning.glb:", err);
-      }
-    }
-
-    // =====================================================================
-    // EFFECT D — GLOWING RING WITH PARTICLES
-    // =====================================================================
-    {
-      const posX = base.x + 15;
-      const posY = base.y + 2.0;
-      const posZ = base.z;
-
-      // --- Torus ring ---
-      const torusGeo = new THREE.TorusGeometry(1.5, 0.15, 16, 48);
-      const torusMat = new MeshStandardNodeMaterial();
-      torusMat.colorNode = vec3(0, 1, 0.8);
-      torusMat.emissiveNode = vec3(0, 1, 0.8).mul(2.0);
-      torusMat.roughnessNode = float(0.1);
-
-      const torusMesh = new THREE.Mesh(torusGeo, torusMat);
-      torusMesh.rotation.x = Math.PI / 4;
-      torusMesh.rotation.z = Math.PI / 6;
-      torusMesh.castShadow = false;
-
-      // Wrap in a group for continuous Y-axis rotation
-      const ringGroup = new THREE.Group();
-      ringGroup.position.set(posX, posY, posZ);
-      ringGroup.add(torusMesh);
-      scene.add(ringGroup);
-      created.push(ringGroup);
-
-      // Slowly rotate the ring group
-      updateFns.push((dt: number) => {
-        ringGroup.rotation.y += 0.5 * dt;
-      });
-
-      // --- Orbiting particles ---
-      const particleCount = 100;
-      const particlePositions = new Float32Array(particleCount * 3);
-      const torusRadius = 1.5;
-
-      for (let i = 0; i < particleCount; i++) {
-        const angle = (i / particleCount) * Math.PI * 2;
-        const tubeAngle = Math.random() * Math.PI * 2;
-        const tubeRadius = 0.2 + Math.random() * 0.3;
-
-        const i3 = i * 3;
-        particlePositions[i3] = (torusRadius + tubeRadius * Math.cos(tubeAngle)) * Math.cos(angle);
-        particlePositions[i3 + 1] = tubeRadius * Math.sin(tubeAngle);
-        particlePositions[i3 + 2] = (torusRadius + tubeRadius * Math.cos(tubeAngle)) * Math.sin(angle);
-      }
-
-      const sparkGeo = new THREE.BufferGeometry();
-      sparkGeo.setAttribute("position", new THREE.BufferAttribute(particlePositions, 3));
-
-      const sparkMat = new THREE.PointsMaterial({
-        color: 0x00ffcc,
-        size: 0.12,
-        blending: THREE.AdditiveBlending,
-        transparent: true,
-        depthWrite: false,
-      });
-
-      const sparkPoints = new THREE.Points(sparkGeo, sparkMat);
-      sparkPoints.castShadow = false;
-      // Nest inside ring group so they rotate together
-      ringGroup.add(sparkPoints);
-
-      // --- Point light at ring center ---
-      const ringLight = new THREE.PointLight(0x00ffcc, 5, 12, 2);
-      ringLight.position.set(posX, posY, posZ);
-      ringLight.castShadow = false;
-      scene.add(ringLight);
-      created.push(ringLight);
-    }
-  } catch (err) {
-    console.warn("[VfxShowcase] Failed to create VFX demos, cleaning up:", err);
-    for (const obj of created) obj.removeFromParent();
-    throw err;
-  }
+/** Sign text, in the order the effects stand along the bay. */
+export const VFX_EFFECT_NAMES = ["Bubbles", "Campfire", "Confetti", "Rain Cloud", "Star Hoop"] as const;
+
+interface Effect {
+  readonly root: THREE.Object3D;
+  readonly update: (time: number) => void;
+  readonly solid?: { radius: number; halfHeight: number };
+}
+
+const TAU = Math.PI * 2;
+const _pose = new THREE.Object3D();
+
+/** A repeatable stream of numbers in [0, 1): the same show every visit. */
+function createRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+const smooth = (edge0: number, edge1: number, x: number): number => THREE.MathUtils.smoothstep(x, edge0, edge1);
+
+/** Instances that start hidden; the effect poses the ones in play each frame. */
+function createSwarm(
+  geometry: THREE.BufferGeometry,
+  material: THREE.Material,
+  count: number,
+  name: string,
+): THREE.InstancedMesh {
+  const swarm = new THREE.InstancedMesh(geometry, material, count);
+  swarm.name = name;
+  swarm.frustumCulled = false;
+  swarm.castShadow = false;
+  swarm.receiveShadow = false;
+  _pose.position.set(0, 0, 0);
+  _pose.rotation.set(0, 0, 0);
+  _pose.scale.setScalar(0);
+  _pose.updateMatrix();
+  for (let i = 0; i < count; i++) swarm.setMatrixAt(i, _pose.matrix);
+  return swarm;
+}
+
+function place(swarm: THREE.InstancedMesh, i: number, x: number, y: number, z: number, scale: number): void {
+  _pose.position.set(x, y, z);
+  _pose.scale.setScalar(Math.max(0, scale));
+  _pose.updateMatrix();
+  swarm.setMatrixAt(i, _pose.matrix);
+}
+
+/** A little face on a prop's front: two eyes and rosy cheeks. */
+function createFace(y: number, z: number, spread: number): THREE.BufferGeometry[] {
+  return [-1, 1].flatMap((side) => [
+    paint(new THREE.SphereGeometry(0.07, 12, 8).translate(side * spread, y, z), TOY_PALETTE.charcoal),
+    paint(
+      new THREE.SphereGeometry(0.075, 12, 8).scale(1, 0.6, 0.4).translate(side * spread * 1.75, y - 0.13, z - 0.02),
+      TOY_PALETTE.bubblegum,
+    ),
+  ]);
+}
+
+function createBubbleMachine(): Effect {
+  const root = new THREE.Group();
+  root.name = "VFX_BubbleMachine";
+  const mouthY = 1.62;
+  root.add(
+    paintedMesh(
+      [
+        ...createPlinthGeometry(0.95, 0.2, TOY_PALETTE.sky),
+        paint(new RoundedBoxGeometry(1.15, 0.82, 0.95, 4, 0.18).translate(0, 0.72, 0), TOY_PALETTE.bubblegum),
+        paint(new THREE.CylinderGeometry(0.46, 0.2, 0.5, 24).translate(0, 1.36, 0), TOY_PALETTE.sunny),
+        paint(new THREE.CylinderGeometry(0.38, 0.38, 0.02, 24).translate(0, mouthY - 0.005, 0), TOY_PALETTE.charcoal),
+        paint(
+          new THREE.TorusGeometry(0.44, 0.05, 8, 28).rotateX(Math.PI / 2).translate(0, mouthY - 0.01, 0),
+          TOY_PALETTE.white,
+        ),
+        // A crank on the side.
+        paint(
+          new THREE.CylinderGeometry(0.04, 0.04, 0.3, 10).rotateZ(Math.PI / 2).translate(0.7, 0.72, 0),
+          TOY_PALETTE.white,
+        ),
+        paint(new THREE.SphereGeometry(0.11, 14, 10).translate(0.86, 0.72, 0), TOY_PALETTE.sunny),
+        ...createFace(0.82, 0.48, 0.2),
+      ],
+      "VFX_BubbleMachineBody",
+    ),
+  );
+
+  const count = 28;
+  const film = new THREE.MeshPhysicalMaterial({
+    color: 0xcdf6ff,
+    roughness: 0.04,
+    transparent: true,
+    opacity: 0.55,
+    iridescence: 1,
+    iridescenceIOR: 1.35,
+    // A little light of their own, or a clear bubble is lost against the sky.
+    emissive: TOY_PALETTE.aqua,
+    emissiveIntensity: 0.3,
+    depthWrite: false,
+  });
+  const bubbles = createSwarm(new THREE.SphereGeometry(1, 18, 12), film, count, "VFX_Bubbles");
+  root.add(bubbles);
+  const random = createRandom(11);
+  const seeds = Array.from({ length: count }, () => ({
+    offset: random() * 6,
+    life: 4 + random() * 2.2,
+    size: 0.09 + random() * 0.17,
+    rise: 2.6 + random() * 1.4,
+    driftX: (random() - 0.5) * 2.4,
+    driftZ: (random() - 0.5) * 1.6,
+    sway: random() * TAU,
+  }));
 
   return {
-    objects: created,
-    dispose: () => {
-      for (const obj of created) obj.removeFromParent();
+    root,
+    solid: { radius: 0.8, halfHeight: 0.8 },
+    update(time) {
+      seeds.forEach((seed, i) => {
+        const t = ((time + seed.offset) % seed.life) / seed.life;
+        // Swell out of the mouth, wobble upward, then pop: a quick stretch and gone.
+        const pop = t > 0.95 ? 1 + ((t - 0.95) / 0.05) * 0.5 : 1;
+        const size = t > 0.99 ? 0 : seed.size * smooth(0, 0.12, t) * pop;
+        place(
+          bubbles,
+          i,
+          seed.driftX * t + Math.sin(time * 1.4 + seed.sway) * 0.16 * t,
+          mouthY + 0.05 + seed.rise * t,
+          seed.driftZ * t + Math.cos(time * 1.1 + seed.sway) * 0.16 * t,
+          size,
+        );
+      });
+      bubbles.instanceMatrix.needsUpdate = true;
     },
-    update: (dt: number) => {
-      for (const fn of updateFns) fn(dt);
+  };
+}
+
+function createCampfire(): Effect {
+  const root = new THREE.Group();
+  root.name = "VFX_FireGroup";
+  const stoneColors = [TOY_PALETTE.white, TOY_PALETTE.rock, TOY_PALETTE.lilac];
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 9; i++) {
+    const angle = (i / 9) * TAU;
+    parts.push(
+      paint(
+        new THREE.SphereGeometry(0.19, 12, 8)
+          .scale(1, 0.7, 1)
+          .translate(Math.cos(angle) * 0.82, 0.1, Math.sin(angle) * 0.82),
+        stoneColors[i % 3],
+      ),
+    );
+  }
+  // Four logs leaning in on each other, pale at the cut ends.
+  for (let i = 0; i < 4; i++) {
+    const angle = (i / 4) * TAU + 0.4;
+    const log = new THREE.CylinderGeometry(0.11, 0.12, 1.05, 12);
+    const painted = paintByFace(log, (center) => (Math.abs(center.y) > 0.5 ? 0xf6d7a6 : 0xc98a4b));
+    parts.push(
+      painted
+        .rotateZ(0.95)
+        .rotateY(-angle)
+        .translate(Math.cos(angle) * 0.3, 0.36, Math.sin(angle) * 0.3),
+    );
+  }
+  root.add(paintedMesh(parts, "VFX_FireLogs"));
+
+  // Three flames, one inside the next: a teardrop turned on a lathe. The outer two are drawn as
+  // their far walls only, so each shows as a band of colour around the one inside it.
+  const profile = [
+    [0, 0],
+    [0.3, 0.08],
+    [0.4, 0.34],
+    [0.3, 0.7],
+    [0.13, 1.08],
+    [0, 1.36],
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  const flameGeometry = new THREE.LatheGeometry(profile, 20);
+  const flames = [
+    { color: TOY_PALETTE.coral, size: 1.25, name: "VFX_FireOuter" },
+    { color: TOY_PALETTE.tangerine, size: 0.92, name: "VFX_FireMiddle" },
+    { color: TOY_PALETTE.lemon, size: 0.58, name: "VFX_FireCore" },
+  ].map((flame, i) => {
+    const made = new THREE.Mesh(
+      flameGeometry,
+      new THREE.MeshBasicMaterial({ color: flame.color, side: i < 2 ? THREE.BackSide : THREE.FrontSide }),
+    );
+    made.name = flame.name;
+    made.position.y = 0.22 + i * 0.02;
+    root.add(made);
+    return { mesh: made, size: flame.size };
+  });
+
+  const emberCount = 12;
+  const embers = createSwarm(
+    new THREE.OctahedronGeometry(1, 0),
+    new THREE.MeshBasicMaterial({ color: TOY_PALETTE.sunny }),
+    emberCount,
+    "VFX_FireEmbers",
+  );
+  const puffCount = 5;
+  const puffs = createSwarm(
+    new THREE.SphereGeometry(1, 14, 10),
+    new THREE.MeshStandardMaterial({ color: TOY_PALETTE.cream, roughness: 1 }),
+    puffCount,
+    "VFX_FirePuffs",
+  );
+  root.add(embers, puffs);
+  const random = createRandom(23);
+  const emberSeeds = Array.from({ length: emberCount }, () => ({
+    offset: random() * 3,
+    life: 1.6 + random() * 1.2,
+    angle: random() * TAU,
+    reach: 0.15 + random() * 0.5,
+  }));
+
+  const light = new THREE.PointLight(0xff8a3d, 6, 9, 2);
+  light.name = "VFX_FireLight";
+  light.position.y = 1.1;
+  light.castShadow = false;
+  root.add(light);
+
+  return {
+    root,
+    solid: { radius: 0.9, halfHeight: 0.14 },
+    update(time) {
+      flames.forEach(({ mesh, size }, i) => {
+        const lick = Math.sin(time * (7 + i * 2.3) + i * 1.7);
+        const lean = Math.sin(time * (3.1 + i) + i);
+        mesh.scale.set(size * (1 - lick * 0.07), size * (1 + lick * 0.13), size * (1 - lick * 0.07));
+        mesh.rotation.set(lean * 0.06, time * (1.2 + i * 0.5), lean * 0.08);
+      });
+      emberSeeds.forEach((seed, i) => {
+        const t = ((time + seed.offset) % seed.life) / seed.life;
+        const swirl = seed.angle + t * 2.4;
+        place(
+          embers,
+          i,
+          Math.cos(swirl) * seed.reach * (0.4 + t),
+          0.9 + t * 2.1,
+          Math.sin(swirl) * seed.reach * (0.4 + t),
+          0.055 * (1 - t) * smooth(0, 0.1, t),
+        );
+      });
+      for (let i = 0; i < puffCount; i++) {
+        const t = (time * 0.32 + i / puffCount) % 1;
+        // Round puffs of white smoke: they swell as they rise and are gone under the coin above.
+        const size = 0.3 * smooth(0, 0.3, t) * (1 - smooth(0.6, 1, t));
+        place(puffs, i, Math.sin(i * 2.4 + t * 3) * 0.3, 1.7 + t * 1.5, Math.cos(i * 1.9 + t * 2) * 0.3, size);
+      }
+      embers.instanceMatrix.needsUpdate = true;
+      puffs.instanceMatrix.needsUpdate = true;
+      light.intensity = 6 + Math.sin(time * 11) * 0.9 + Math.sin(time * 4.3) * 0.7;
+    },
+  };
+}
+
+function createConfettiPopper(): Effect {
+  const root = new THREE.Group();
+  root.name = "VFX_ConfettiPopper";
+  const mouthY = 1.22;
+  const cone = new THREE.Group();
+  cone.position.y = 0.2;
+  const stripes = paintByFace(new THREE.CylinderGeometry(0.46, 0.1, 1, 24, 6).translate(0, 0.5, 0), (center) =>
+    Math.floor(((Math.atan2(center.z, center.x) + Math.PI) / TAU) * 8 + center.y * 2.5) % 2
+      ? TOY_PALETTE.white
+      : TOY_PALETTE.coral,
+  );
+  cone.add(
+    paintedMesh(
+      [
+        stripes,
+        paint(new THREE.CylinderGeometry(0.4, 0.4, 0.02, 24).translate(0, 1.005, 0), TOY_PALETTE.charcoal),
+        paint(new THREE.TorusGeometry(0.46, 0.05, 8, 28).rotateX(Math.PI / 2).translate(0, 1, 0), TOY_PALETTE.sunny),
+      ],
+      "VFX_ConfettiCone",
+    ),
+  );
+  root.add(paintedMesh(createPlinthGeometry(0.7, 0.2, TOY_PALETTE.grape), "VFX_ConfettiStand"), cone);
+
+  const count = 90;
+  const confetti = createSwarm(
+    new THREE.PlaneGeometry(0.11, 0.17),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }),
+    count,
+    "VFX_Confetti",
+  );
+  const colors = [TOY_PALETTE.coral, TOY_PALETTE.sunny, TOY_PALETTE.sky, TOY_PALETTE.mint, TOY_PALETTE.bubblegum];
+  const tint = new THREE.Color();
+  for (let i = 0; i < count; i++) confetti.setColorAt(i, tint.set(colors[i % colors.length]));
+  root.add(confetti);
+  const random = createRandom(37);
+  const seeds = Array.from({ length: count }, () => ({
+    angle: random() * TAU,
+    spread: 0.5 + random() * 2.3,
+    launch: 6 + random() * 3.2,
+    spinX: 3 + random() * 6,
+    spinZ: 2 + random() * 5,
+    phase: random() * TAU,
+  }));
+
+  /** Seconds between pops, the wind-up before one, and how fast a launched piece slows. */
+  const period = 3.6;
+  const windUp = 0.5;
+  const drag = 2.2;
+  const fall = 1.5;
+
+  return {
+    root,
+    solid: { radius: 0.65, halfHeight: 0.6 },
+    update(time) {
+      const t = time % period;
+      // The cone swells before the pop and kicks down as it fires.
+      const swell = t > period - windUp ? (t - (period - windUp)) / windUp : 0;
+      const kick = Math.exp(-t * 9);
+      cone.scale.set(1 + swell * 0.12 - kick * 0.1, 1 - swell * 0.08 + kick * 0.22, 1 + swell * 0.12 - kick * 0.1);
+
+      const coast = (1 - Math.exp(-drag * t)) / drag;
+      const fade = 1 - smooth(period - windUp - 0.5, period - windUp, t);
+      seeds.forEach((seed, i) => {
+        const height = mouthY + seed.launch * coast - fall * t;
+        const landed = height <= 0.03;
+        const flutter = landed ? 0 : Math.sin(t * 5 + seed.phase) * 0.12;
+        _pose.position.set(
+          Math.cos(seed.angle) * seed.spread * coast + flutter,
+          Math.max(0.03, height),
+          Math.sin(seed.angle) * seed.spread * coast + flutter,
+        );
+        // A piece that has landed lies flat where it fell.
+        if (landed) _pose.rotation.set(Math.PI / 2, 0, seed.phase);
+        else _pose.rotation.set(seed.spinX * t + seed.phase, seed.phase, seed.spinZ * t);
+        _pose.scale.setScalar(fade);
+        _pose.updateMatrix();
+        confetti.setMatrixAt(i, _pose.matrix);
+      });
+      _pose.rotation.set(0, 0, 0);
+      confetti.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
+
+function createRainCloud(): Effect {
+  const root = new THREE.Group();
+  root.name = "VFX_RainCloud";
+  const cloudY = 4.25;
+  const cloudBottom = cloudY - 0.75;
+
+  // The rainbow the cloud rides on: an arch to walk under.
+  const bands = [TOY_PALETTE.coral, TOY_PALETTE.sunny, TOY_PALETTE.mint, TOY_PALETTE.sky, TOY_PALETTE.grape];
+  const rainbow = paintedMesh(
+    bands.map((color, i) => paint(new THREE.TorusGeometry(3.3 - i * 0.17, 0.085, 10, 56, Math.PI), color)),
+    "VFX_Rainbow",
+  );
+  rainbow.position.z = -1.1;
+  root.add(rainbow);
+
+  const cloud = new THREE.Group();
+  cloud.position.y = cloudY;
+  const puffs: Array<[number, number, number, number]> = [
+    [0, 0, 0, 0.86],
+    [-0.85, -0.12, 0.05, 0.62],
+    [0.85, -0.14, 0, 0.66],
+    [-0.38, 0.4, -0.1, 0.6],
+    [0.42, 0.42, 0, 0.62],
+    [0, -0.18, 0.3, 0.62],
+  ];
+  cloud.add(
+    paintedMesh(
+      [
+        ...puffs.map(([x, y, z, radius]) =>
+          paint(new THREE.SphereGeometry(radius, 22, 16).translate(x, y, z), TOY_PALETTE.white),
+        ),
+        ...createFace(-0.12, 0.9, 0.22),
+      ],
+      "VFX_RainCloudBody",
+    ),
+  );
+  root.add(cloud);
+
+  const dropCount = 44;
+  const drops = createSwarm(
+    new THREE.CapsuleGeometry(0.022, 0.15, 3, 6),
+    new THREE.MeshBasicMaterial({ color: TOY_PALETTE.sky }),
+    dropCount,
+    "VFX_RainDrops",
+  );
+  const rippleCount = 8;
+  const ripples = createSwarm(
+    new THREE.RingGeometry(0.86, 1, 20).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: TOY_PALETTE.white }),
+    rippleCount,
+    "VFX_RainRipples",
+  );
+  root.add(drops, ripples);
+  const random = createRandom(53);
+  const scatter = () => {
+    const angle = random() * TAU;
+    const reach = Math.sqrt(random());
+    return { x: Math.cos(angle) * reach * 1.25, z: Math.sin(angle) * reach * 0.6, offset: random() };
+  };
+  const dropSeeds = Array.from({ length: dropCount }, scatter);
+  const rippleSeeds = Array.from({ length: rippleCount }, scatter);
+
+  // A toy bolt that jumps out from under the cloud every few seconds.
+  const zigzag = new THREE.Shape(
+    [
+      [0.2, 0.62],
+      [-0.26, -0.06],
+      [-0.02, -0.06],
+      [-0.2, -0.62],
+      [0.3, 0.12],
+      [0.06, 0.12],
+      [0.36, 0.62],
+    ].map(([x, y]) => new THREE.Vector2(x, y)),
+  );
+  const bolt = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(zigzag, { depth: 0.1, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02 }),
+    new THREE.MeshStandardMaterial({
+      color: TOY_PALETTE.sunny,
+      roughness: 0.4,
+      emissive: TOY_PALETTE.tangerine,
+      emissiveIntensity: 0.6,
+    }),
+  );
+  bolt.name = "VFX_LightningBolt1";
+  bolt.position.set(1.05, cloudBottom - 0.55, 0.3);
+  const flash = new THREE.PointLight(0xfff2a8, 0, 12, 2);
+  flash.name = "VFX_LightningFlashLight";
+  flash.position.set(1.05, cloudBottom - 0.4, 0.6);
+  flash.castShadow = false;
+  root.add(bolt, flash);
+
+  const strikeEvery = 3.8;
+  const fallHeight = cloudBottom - 0.05;
+
+  return {
+    root,
+    update(time) {
+      const sinceStrike = time % strikeEvery;
+      // The bolt springs out, holds, and snaps back; the cloud flinches with it.
+      const out = smooth(0, 0.08, sinceStrike) * (1 - smooth(0.42, 0.5, sinceStrike));
+      const spring = 1 + Math.exp(-sinceStrike * 14) * 0.35;
+      bolt.scale.setScalar(out * spring);
+      flash.intensity = 14 * Math.exp(-sinceStrike * 16);
+      const flinch = Math.exp(-sinceStrike * 7) * 0.08;
+      cloud.position.y = cloudY + Math.sin(time * 0.9) * 0.07;
+      cloud.scale.set(1 + flinch, 1 - flinch, 1 + flinch);
+
+      dropSeeds.forEach((seed, i) => {
+        const travelled = (time * 0.9 + seed.offset) % 1;
+        place(drops, i, seed.x, cloudBottom - travelled * fallHeight, seed.z, 1);
+      });
+      rippleSeeds.forEach((seed, i) => {
+        const t = (time * 1.2 + seed.offset) % 1;
+        place(ripples, i, seed.x, 0.03, seed.z, 0.3 * t * (1 - smooth(0.75, 1, t)));
+      });
+      drops.instanceMatrix.needsUpdate = true;
+      ripples.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
+
+function createStarHoop(): Effect {
+  const root = new THREE.Group();
+  root.name = "VFX_StarHoop";
+  const hoopRadius = 1.5;
+  const centerY = 1.95;
+  const stripes = paintByFace(new THREE.TorusGeometry(hoopRadius, 0.13, 14, 72), (center) =>
+    Math.floor(((Math.atan2(center.y, center.x) + Math.PI) / TAU) * 18) % 2 ? TOY_PALETTE.white : TOY_PALETTE.teal,
+  ).translate(0, centerY, 0);
+  root.add(
+    paintedMesh(
+      [
+        stripes,
+        ...createPlinthGeometry(0.55, 0.16, TOY_PALETTE.sunny),
+        paint(
+          new THREE.CylinderGeometry(0.08, 0.1, centerY - hoopRadius - 0.1, 12).translate(
+            0,
+            (centerY - hoopRadius + 0.1) / 2,
+            0,
+          ),
+          TOY_PALETTE.white,
+        ),
+      ],
+      "VFX_StarHoopFrame",
+    ),
+  );
+
+  const starCount = 8;
+  const stars = createSwarm(
+    createStarGeometry(1, 0.34),
+    new THREE.MeshStandardMaterial({
+      color: 0xffc233,
+      roughness: 0.35,
+      emissive: 0xff9a00,
+      emissiveIntensity: 0.7,
+    }),
+    starCount,
+    "VFX_HoopStars",
+  );
+  const twinkleCount = 12;
+  // A four-pointed glint: two thin diamonds crossed.
+  const glint = new THREE.OctahedronGeometry(1, 0).scale(1, 0.16, 0.16);
+  const twinkles = createSwarm(
+    glint,
+    new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    twinkleCount * 2,
+    "VFX_HoopTwinkles",
+  );
+  root.add(stars, twinkles);
+  const random = createRandom(71);
+  const twinkleSeeds = Array.from({ length: twinkleCount }, () => {
+    const angle = random() * TAU;
+    const reach = hoopRadius * (0.35 + random() * 0.5);
+    return { x: Math.cos(angle) * reach, y: Math.sin(angle) * reach, offset: random(), rate: 0.5 + random() * 0.6 };
+  });
+
+  return {
+    root,
+    solid: { radius: 0.4, halfHeight: 0.2 },
+    update(time) {
+      // The stars wind around the hoop's tube as they travel along it.
+      for (let i = 0; i < starCount; i++) {
+        const along = time * 0.8 + (i / starCount) * TAU;
+        const around = time * 2.6 + i * 1.3;
+        const reach = hoopRadius + Math.cos(around) * 0.36;
+        _pose.position.set(Math.cos(along) * reach, centerY + Math.sin(along) * reach, Math.sin(around) * 0.36);
+        _pose.rotation.set(0, 0, time * 2 + i);
+        _pose.scale.setScalar(0.17 + Math.sin(time * 4 + i * 2) * 0.03);
+        _pose.updateMatrix();
+        stars.setMatrixAt(i, _pose.matrix);
+      }
+      twinkleSeeds.forEach((seed, i) => {
+        const t = (time * seed.rate + seed.offset) % 1;
+        const size = 0.22 * Math.sin(Math.PI * smooth(0, 0.5, t)) ** 2;
+        for (const turn of [0, 1]) {
+          _pose.position.set(seed.x, centerY + seed.y, 0);
+          _pose.rotation.set(0, 0, turn * (Math.PI / 2) + time * 0.6);
+          _pose.scale.setScalar(size);
+          _pose.updateMatrix();
+          twinkles.setMatrixAt(i * 2 + turn, _pose.matrix);
+        }
+      });
+      _pose.rotation.set(0, 0, 0);
+      stars.instanceMatrix.needsUpdate = true;
+      twinkles.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
+
+/** Build the station's five effects around `base`, the middle of the bay floor. */
+export function createVfxShowcase(base: THREE.Vector3): VfxShowcaseResult {
+  const layout: Array<[Effect, number, number]> = [
+    [createBubbleMachine(), -15, 0],
+    [createCampfire(), -5, 0],
+    [createConfettiPopper(), 0, -3.4],
+    [createRainCloud(), 5, 0],
+    [createStarHoop(), 15, 0],
+  ];
+  const solids: Array<{ center: THREE.Vector3; radius: number; halfHeight: number }> = [];
+  for (const [effect, x, z] of layout) {
+    effect.root.position.set(base.x + x, base.y, base.z + z);
+    effect.update(0);
+    if (effect.solid) {
+      solids.push({
+        center: new THREE.Vector3(base.x + x, base.y + effect.solid.halfHeight, base.z + z),
+        radius: effect.solid.radius,
+        halfHeight: effect.solid.halfHeight,
+      });
+    }
+  }
+
+  let time = 0;
+  return {
+    objects: layout.map(([effect]) => effect.root),
+    solids,
+    update(dt) {
+      time += dt;
+      for (const [effect] of layout) effect.update(time);
     },
   };
 }
