@@ -23,6 +23,8 @@ cd trailer/film
 npx hyperframes check                # lint, layout, contrast
 npx hyperframes preview              # scrub and edit in the Studio
 npx hyperframes render --quality delivery --output ../kinema-trailer.mp4
+cd ../..
+node trailer/capture/readme.mjs      # the main README's preview loop and 720p copy (docs/readme/)
 ```
 
 `shots.mjs` takes shot names (`open`, `rope`, `bounce`, `chase`, `buggy`, `drone`, `throw`, `build`)
