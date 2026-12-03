@@ -1,6 +1,6 @@
 /*
  * Menus: bright toy-box sky, chunky white pills with coloured icon tiles, and white cards for
- * the denser screens (settings, levels, help). Tokens live in src/ui/theme.css.
+ * the denser screens (settings, sandbox, create level, help). Tokens live in src/ui/theme.css.
  */
 
 :root {
@@ -377,6 +377,20 @@
   box-shadow: 0 6px 0 rgba(28, 39, 72, 0.1);
 }
 
+/* On a card the main action is a filled aqua pill, like the small action buttons beside it. */
+.menu-screen:not(.menu-screen-hero) .menu-button-primary {
+  min-height: 56px;
+  font-size: 20px;
+  background: var(--ui-aqua);
+  box-shadow: 0 4px 0 var(--ui-aqua-deep);
+  color: #fff;
+  animation: none;
+}
+
+.menu-screen:not(.menu-screen-hero) .menu-button-primary:hover {
+  box-shadow: 0 6px 0 var(--ui-aqua-deep);
+}
+
 /* ---- Tabs (settings) ---- */
 
 .menu-tabs {
@@ -605,7 +619,7 @@
   cursor: pointer;
 }
 
-/* ---- Level select ---- */
+/* ---- Sandbox and Create Level ---- */
 
 .menu-station-grid {
   display: grid;

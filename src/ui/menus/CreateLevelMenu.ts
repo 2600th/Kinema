@@ -1,67 +1,43 @@
 import { type LevelSaveMeta, LevelSaveStore } from "@level/LevelSaveStore";
-import {
-  SHOWCASE_COURSE_KEY,
-  SHOWCASE_STATION_INFO,
-  SHOWCASE_STATION_ORDER,
-  type ShowcaseStationKey,
-} from "@level/ShowcaseLayout";
 
-interface LevelSelectOptions {
-  onSelectLevel: (key: string) => void;
+interface CreateLevelMenuOptions {
+  onNewLevel: () => void;
   onEditLevel: (key: string) => void;
-  onSelectStation: (key: ShowcaseStationKey) => void;
-  onPlayProcedural: () => void;
+  onPlayLevel: (key: string) => void;
   onBack: () => void;
 }
 
-export class LevelSelectMenu {
-  readonly id = "levelSelect";
+/** Start a new level, or pick one of your saved levels to edit, play or delete. */
+export class CreateLevelMenu {
+  readonly id = "createLevel";
   readonly root: HTMLDivElement;
 
   private listContainer: HTMLDivElement;
-  private options: LevelSelectOptions;
 
-  constructor(options: LevelSelectOptions) {
-    this.options = options;
+  constructor(private options: CreateLevelMenuOptions) {
     this.root = document.createElement("div");
     this.root.className = "menu-screen";
 
-    // Title
     const title = document.createElement("h1");
     title.className = "menu-title";
-    title.textContent = "Level Select";
+    title.textContent = "Create Level";
     this.root.appendChild(title);
 
-    // The whole showcase corridor (always first, primary style)
-    const proceduralBtn = document.createElement("button");
-    proceduralBtn.className = "menu-button menu-button-primary";
-    proceduralBtn.textContent = "Full Showcase";
-    proceduralBtn.addEventListener("click", () => this.options.onPlayProcedural());
-    this.root.appendChild(proceduralBtn);
+    const newBtn = document.createElement("button");
+    newBtn.className = "menu-button menu-button-primary";
+    newBtn.textContent = "New Level";
+    newBtn.addEventListener("click", () => this.options.onNewLevel());
+    this.root.appendChild(newBtn);
 
-    // The designed course: every mechanic strung into one level with a start and a summit.
-    this.root.appendChild(this.createSectionHeader("Adventure"));
-    const courseGrid = document.createElement("div");
-    courseGrid.className = "menu-station-grid";
-    courseGrid.appendChild(this.createStationCard(SHOWCASE_COURSE_KEY));
-    this.root.appendChild(courseGrid);
+    const header = document.createElement("div");
+    header.className = "menu-section-header";
+    header.textContent = "Or carry on with one of yours";
+    this.root.appendChild(header);
 
-    // One card per showcase station, loaded on its own for a quick look
-    this.root.appendChild(this.createSectionHeader("Feature demos"));
-    const stationGrid = document.createElement("div");
-    stationGrid.className = "menu-station-grid";
-    for (const key of SHOWCASE_STATION_ORDER) {
-      stationGrid.appendChild(this.createStationCard(key));
-    }
-    this.root.appendChild(stationGrid);
-
-    // Scrollable level list
-    this.root.appendChild(this.createSectionHeader("Your levels"));
     this.listContainer = document.createElement("div");
     this.listContainer.className = "menu-level-list";
     this.root.appendChild(this.listContainer);
 
-    // Back button
     const backBtn = document.createElement("button");
     backBtn.className = "menu-button";
     backBtn.textContent = "Back";
@@ -89,7 +65,7 @@ export class LevelSelectMenu {
     if (levels.length === 0) {
       const empty = document.createElement("div");
       empty.className = "menu-level-empty";
-      empty.textContent = "No saved levels yet. Choose Create Level from the main menu to make one.";
+      empty.textContent = "No saved levels yet.";
       this.listContainer.appendChild(empty);
       return;
     }
@@ -97,29 +73,6 @@ export class LevelSelectMenu {
     for (const meta of levels) {
       this.listContainer.appendChild(this.createLevelCard(meta));
     }
-  }
-
-  private createSectionHeader(text: string): HTMLDivElement {
-    const header = document.createElement("div");
-    header.className = "menu-section-header";
-    header.textContent = text;
-    return header;
-  }
-
-  private createStationCard(key: ShowcaseStationKey): HTMLButtonElement {
-    const info = SHOWCASE_STATION_INFO[key];
-    const card = document.createElement("button");
-    card.className = "menu-station-card";
-    card.dataset.station = key;
-    const title = document.createElement("span");
-    title.className = "menu-station-title";
-    title.textContent = info.title;
-    const blurb = document.createElement("span");
-    blurb.className = "menu-station-blurb";
-    blurb.textContent = info.blurb;
-    card.append(title, blurb);
-    card.addEventListener("click", () => this.options.onSelectStation(key));
-    return card;
   }
 
   private createLevelCard(meta: LevelSaveMeta): HTMLDivElement {
@@ -147,17 +100,17 @@ export class LevelSelectMenu {
     const actions = document.createElement("div");
     actions.className = "menu-level-actions";
 
-    const playBtn = document.createElement("button");
-    playBtn.className = "menu-button-small";
-    playBtn.textContent = "Play";
-    playBtn.addEventListener("click", () => this.options.onSelectLevel(meta.key));
-    actions.appendChild(playBtn);
-
     const editBtn = document.createElement("button");
     editBtn.className = "menu-button-small";
     editBtn.textContent = "Edit";
     editBtn.addEventListener("click", () => this.options.onEditLevel(meta.key));
     actions.appendChild(editBtn);
+
+    const playBtn = document.createElement("button");
+    playBtn.className = "menu-button-small";
+    playBtn.textContent = "Play";
+    playBtn.addEventListener("click", () => this.options.onPlayLevel(meta.key));
+    actions.appendChild(playBtn);
 
     const deleteBtn = document.createElement("button");
     deleteBtn.className = "menu-button-small menu-button-danger";

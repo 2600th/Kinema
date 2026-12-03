@@ -1,8 +1,8 @@
 import { createMenuButton } from "./menuButton";
 
 interface MainMenuOptions {
-  onPlay: () => void;
-  onLevelSelect: () => void;
+  onPlayLevel: () => void;
+  onSandbox: () => void;
   onCreateLevel: () => void;
   onSettings: () => void;
   onHelp: () => void;
@@ -22,16 +22,16 @@ export class MainMenu {
     title.textContent = "Kinema";
     this.root.appendChild(title);
 
-    const playBtn = createMenuButton("Play", this.options.onPlay, "play");
+    const playBtn = createMenuButton("Play Level", this.options.onPlayLevel, "play");
     playBtn.classList.add("menu-button-primary");
-    const levelSelectBtn = createMenuButton("Levels", this.options.onLevelSelect, "levels");
+    const sandboxBtn = createMenuButton("Sandbox", this.options.onSandbox, "levels");
     const createLevelBtn = createMenuButton("Create Level", this.options.onCreateLevel, "create");
     const settingsBtn = createMenuButton("Settings", this.options.onSettings, "settings");
     const helpBtn = createMenuButton("Help", this.options.onHelp, "help");
     const quitBtn = createMenuButton("Quit", this.options.onQuit, "quit");
 
     this.root.appendChild(playBtn);
-    this.root.appendChild(levelSelectBtn);
+    this.root.appendChild(sandboxBtn);
     this.root.appendChild(createLevelBtn);
     this.root.appendChild(settingsBtn);
     this.root.appendChild(helpBtn);

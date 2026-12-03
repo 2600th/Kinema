@@ -5,12 +5,14 @@ import type { GameLoop } from "@core/GameLoop";
 import type { UserSettingsStore } from "@core/UserSettings";
 import type { InputManager } from "@input/InputManager";
 import { exitPointerLockIfSupported } from "@input/pointerLock";
-import type { ShowcaseStationKey } from "@level/ShowcaseLayout";
+import { LevelSaveStore } from "@level/LevelSaveStore";
+import { SHOWCASE_COURSE_KEY, type ShowcaseStationKey } from "@level/ShowcaseLayout";
 import type { RendererManager } from "@renderer/RendererManager";
+import { CreateLevelMenu } from "./CreateLevelMenu";
 import { HelpMenu } from "./HelpMenu";
-import { LevelSelectMenu } from "./LevelSelectMenu";
 import { MainMenu } from "./MainMenu";
 import { PauseMenu } from "./PauseMenu";
+import { SandboxMenu } from "./SandboxMenu";
 import { SettingsMenu } from "./SettingsMenu";
 import "./menus.css";
 
@@ -33,7 +35,8 @@ export class MenuManager {
   private mainMenu: MainMenu;
   private pauseMenu: PauseMenu;
   private settingsMenu: SettingsMenu;
-  private levelSelectMenu: LevelSelectMenu;
+  private sandboxMenu: SandboxMenu;
+  private createLevelMenu: CreateLevelMenu;
   private helpMenu: HelpMenu;
   private _onOverlayClick = this.handleOverlayClick.bind(this);
 
@@ -62,9 +65,9 @@ export class MenuManager {
       onBack: () => this.pop(),
     });
     this.mainMenu = new MainMenu({
-      onPlay: () => void this.handleStartRun(this.onPlay),
-      onLevelSelect: () => this.push(this.levelSelectMenu),
-      onCreateLevel: () => void this.handleCreateLevel(),
+      onPlayLevel: () => void this.handleStartRun(() => this.onPlayStation(SHOWCASE_COURSE_KEY)),
+      onSandbox: () => this.push(this.sandboxMenu),
+      onCreateLevel: () => this.openCreateLevel(),
       onSettings: () => this.push(this.settingsMenu),
       onHelp: () => this.push(this.helpMenu),
       onQuit: () => this.handleQuit(),
@@ -84,11 +87,15 @@ export class MenuManager {
       eventBus: this.eventBus,
       onBack: () => this.pop(),
     });
-    this.levelSelectMenu = new LevelSelectMenu({
-      onSelectLevel: (key) => void this.handleStartRun(() => this.onPlayLevel(key)),
-      onEditLevel: (key) => void this.handleOpenEditor(() => this.onEditLevel?.(key)),
+    this.sandboxMenu = new SandboxMenu({
+      onPlayAll: () => void this.handleStartRun(this.onPlay),
       onSelectStation: (key) => void this.handleStartRun(() => this.onPlayStation(key)),
-      onPlayProcedural: () => void this.handleStartRun(this.onPlay),
+      onBack: () => this.pop(),
+    });
+    this.createLevelMenu = new CreateLevelMenu({
+      onNewLevel: () => void this.handleCreateLevel(),
+      onEditLevel: (key) => void this.handleOpenEditor(() => this.onEditLevel?.(key)),
+      onPlayLevel: (key) => void this.handleStartRun(() => this.onPlayLevel(key)),
       onBack: () => this.pop(),
     });
 
@@ -96,7 +103,8 @@ export class MenuManager {
     this.wireButtonAudio(this.mainMenu.root);
     this.wireButtonAudio(this.pauseMenu.root);
     this.wireButtonAudio(this.settingsMenu.root);
-    this.wireButtonAudio(this.levelSelectMenu.root);
+    this.wireButtonAudio(this.sandboxMenu.root);
+    this.wireButtonAudio(this.createLevelMenu.root);
     this.wireButtonAudio(this.helpMenu.root);
 
     this.unsubs.push(
@@ -129,7 +137,8 @@ export class MenuManager {
     this.mainMenu.dispose();
     this.pauseMenu.dispose();
     this.settingsMenu.dispose();
-    this.levelSelectMenu.dispose();
+    this.sandboxMenu.dispose();
+    this.createLevelMenu.dispose();
     this.helpMenu.dispose();
     this.overlay.removeEventListener("click", this._onOverlayClick);
     this.overlay.remove();
@@ -190,6 +199,15 @@ export class MenuManager {
     void this.requestPointerLock();
     if (!this.gameLoop.isRunning()) {
       this.gameLoop.start();
+    }
+  }
+
+  /** New or existing? Only asked when a saved level exists; otherwise straight to a new level. */
+  private openCreateLevel(): void {
+    if (LevelSaveStore.list().length > 0) {
+      this.push(this.createLevelMenu);
+    } else {
+      void this.handleCreateLevel();
     }
   }
 

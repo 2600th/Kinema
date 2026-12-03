@@ -231,7 +231,7 @@ test.describe("Level editor", () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test("opens a saved level for editing from the Levels menu", async ({ page }) => {
+  test("opens a saved level for editing from Create Level", async ({ page }) => {
     test.setTimeout(180_000);
     await page.addInitScript(() => {
       const object = (id: string, brush: string, position: number[]) => ({
@@ -265,7 +265,9 @@ test.describe("Level editor", () => {
     });
 
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: "Levels", exact: true }).click({ timeout: 60_000 });
+    // With a level saved, Create Level asks first: a new one, or one of yours.
+    await page.getByRole("button", { name: "Create Level", exact: true }).click({ timeout: 60_000 });
+    await expect(page.getByRole("button", { name: "New Level" })).toBeVisible();
     await page.locator(".menu-level-card", { hasText: "Seeded" }).getByRole("button", { name: "Edit" }).click();
     await page.locator(".ke-toolbar-main").waitFor({ state: "visible", timeout: 120_000 });
 

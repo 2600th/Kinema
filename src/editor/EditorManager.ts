@@ -1286,7 +1286,7 @@ export class EditorManager {
     this.levelManager.setLevelMeta({ name, created: data.created });
     this.dirty = false;
     this.syncToolbarState();
-    this.overlay.notify(`Saved "${name}". Play it from Levels in the main menu.`, "success");
+    this.overlay.notify(`Saved "${name}". Find it under Create Level in the main menu.`, "success");
     this.eventBus.emit("editor:saved", { name });
   }
 

@@ -37,8 +37,9 @@ test("main menu renders correctly with no bootstrap errors", async ({ page }) =>
 
   // Verify main menu UI elements
   await expect(page.locator("text=Kinema")).toBeVisible();
-  // The hidden results card also says "Play again", so match the menu button exactly.
-  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Play Level", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sandbox", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create Level", exact: true })).toBeVisible();
   await expect(page.locator("text=Settings")).toBeVisible();
   await expect(page.locator("text=Quit")).toBeVisible();
 
@@ -51,6 +52,17 @@ test("main menu renders correctly with no bootstrap errors", async ({ page }) =>
     (e) => e.includes("Fatal") || e.includes("Uncaught"),
   );
   expect(fatalErrors).toHaveLength(0);
+});
+
+test("the sandbox screen offers the whole corridor or one station", async ({ page }) => {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Sandbox", exact: true }).click({ timeout: 60_000 });
+
+  await expect(page.getByRole("button", { name: "Whole Sandbox" })).toBeVisible();
+  await expect(page.locator(".menu-screen.active .menu-station-card")).toHaveCount(14);
+
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("button", { name: "Play Level", exact: true })).toBeVisible();
 });
 
 test("settings menu tabs are accessible", async ({ page }) => {

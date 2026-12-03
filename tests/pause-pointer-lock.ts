@@ -6,7 +6,7 @@ test("pause overlay click returns focus to gameplay and restores pointer lock", 
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await page.locator("canvas").waitFor({ state: "visible", timeout: 15_000 });
   await page.waitForFunction(() => Boolean((window as any).__KINEMA__), undefined, { timeout: 60_000 });
-  await page.getByRole("button", { name: "Play" }).click();
+  await page.getByRole("button", { name: "Play Level" }).click();
   await page.waitForFunction(() => !document.querySelector(".loading-screen"), undefined, { timeout: 120_000 });
   await page.waitForTimeout(2_000);
   await page.evaluate(() => {
