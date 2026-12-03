@@ -96,6 +96,7 @@ Every image is the running game, captured at 1600x900 on the WebGPU renderer.
 - **Movement that feels good.** Coyote time, jump buffering, apex hang, double jump, crouch, ladders, ropes, grab, carry, and throw.
 - **Game feel built in.** Hitstop, FOV punch, camera shake, squash and stretch, particles, and a drop shadow.
 - **Living worlds.** Creatures that path-find on a navmesh, chase you, and can be stomped flat.
+- **Ambient life.** Jack-in-the-boxes crane their necks to watch you, birds scatter underfoot, monkeys lob coconuts from the trees, and one toy changes whenever you look away. All posed with IK in code.
 - **Portals.** Warp rings with a live view of the other side. Momentum carries through.
 - **Vehicles and toys.** A buggy, a hover drone, bounce pads, boost pads, and moving platforms.
 - **A level editor.** Click to place pieces, press `F1` to play what you built.
@@ -159,6 +160,7 @@ Rope, vehicle, gamepad, and touch mappings are in the in-app **Help** menu.
 | A new mechanic or feature system | Implement `RuntimeSystem`, register it in `Game.ts`, emit or subscribe to events |
 | A bouncy surface | Set `userData.bouncePad = { strength, radius }` on any mesh; `BouncePadSystem` finds it |
 | Enemies or critters | `src/creatures/` (procedural rigs, pure brain functions, navcat crowd in `CreatureSystem`) |
+| Ambient creatures | `src/creatures/ambient/` (FABRIK and two-bone IK in `ik.ts`, one file per creature, spots in `ambientLayout.ts`) |
 | Portals | `src/portals/` (`portalMath.ts` for transforms, `PortalView.ts` for the off-axis camera) |
 | Feedback and feel | `src/juice/` (particles, hitstop, FOV punch, squash and stretch) and `FeedbackPlayer` |
 | Sounds or music | `src/audio/SFXEngine.ts` and the data-only score in `src/audio/musicScore.ts` |
