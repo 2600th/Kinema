@@ -52,7 +52,7 @@ Open <http://localhost:5173>, then:
 
 About five minutes, start to finish.
 
-1. **Play.** Walk the showcase corridor: 14 feature stations in a row.
+1. **Play.** Walk the showcase corridor: 14 feature stations in a row. Run at the birds on the way, and see who pops out of the boxes.
 2. **Levels, then Sky Garden Run.** A three-act course with five checkpoint flags, three hidden big coins, and medals at the end.
 3. **Levels, then any Feature demo card.** Loads one station on its own.
 4. **Creature Garden.** Stomp a chomper. Press `T` to send a critter somewhere and `N` to see the navmesh.
@@ -67,8 +67,13 @@ Every image is the running game, captured at 1600x900 on the WebGPU renderer.
 
 | Sky Garden Run | The creature garden |
 |---|---|
-| ![The start gate of Sky Garden Run](docs/readme/sky-garden-run.webp) | ![Chompers closing in on the hero in the meadow](docs/readme/sky-garden-meadow.webp) |
+| ![The start of Sky Garden Run: the gate, the stepping stones, and a monkey hanging in the tree](docs/readme/sky-garden-run.webp) | ![Chompers closing in on the hero in the meadow](docs/readme/sky-garden-meadow.webp) |
 | A designed three-act level, from stepping stones up to a summit beacon. | Chompers patrol and chase through meadows that part around the hero's feet. |
+
+| The world notices you | Toy effects |
+|---|---|
+| ![A jack-in-the-box has popped open and cranes its neck toward the hero](docs/readme/ambient-life.webp) | ![The effects station: a campfire, a confetti popper, and a rain cloud riding a rainbow](docs/readme/station-effects.webp) |
+| Jack-in-the-boxes pop up to watch you pass, birds scatter, and monkeys lob coconuts. | Bubbles, a campfire, confetti, a rain cloud, and a star hoop, built from the level's own toy parts. |
 
 | Warp Rings | Level editor |
 |---|---|
@@ -76,7 +81,7 @@ Every image is the running game, captured at 1600x900 on the WebGPU renderer.
 | Paired rings show a live view of the other side. Your momentum carries through. | A new level opens on a playable starter scene. |
 
 <details>
-<summary><b>More screenshots:</b> creatures, vehicles, the whole showcase, the main menu</summary>
+<summary><b>More screenshots:</b> creatures, vehicles, materials, the whole showcase, the main menu</summary>
 
 <br>
 
@@ -84,6 +89,8 @@ Every image is the running game, captured at 1600x900 on the WebGPU renderer.
 |---|---|
 | ![Creature Garden station](docs/readme/station-creature-garden.webp) | ![Driving the wind-up buggy](docs/readme/station-vehicles.webp) |
 | Critters wander and flee on a navmesh. Stomp a chomper to flatten it, or bounce off the mushroom caps. | A wind-up buggy and a hover drone, both driveable and both modelled in code. |
+
+![The materials station: ten toy finishes on turntables, from a gummy cube to a magma core](docs/readme/station-materials.webp)
 
 ![The showcase corridor from above: fourteen feature stations in a row](docs/readme/showcase-overview.webp)
 
@@ -115,6 +122,7 @@ Every image is the running game, captured at 1600x900 on the WebGPU renderer.
 | Character | Dynamic floating-capsule controller with coyote time, jump buffering, apex hang, double jump, crouch, ladders, ropes, and grab/carry/throw |
 | Hero | An original wind-up toy robot built in code on the animation rig: a face screen that blinks and reacts, idle fidgets, a victory dance |
 | Creatures and AI | navcat navmesh crowds; critters wander and flee, chompers patrol, chase, and can be stomped flat |
+| Ambient life | Jack-in-the-boxes on FABRIK necks, bird flocks that scatter and resettle, tree monkeys on two-bone IK arms throwing physics coconuts, and a toy that changes when it is out of view |
 | Portals | Warp ring pairs with off-axis live portal views, momentum-preserving transfer, a floor and ceiling loop, and a ball cannon |
 | Toys | Data-driven bounce pads (`userData.bouncePad`), springy mushrooms, a trampoline, boost pads, and moving platforms |
 | Vehicles | Driveable wind-up buggy and ring-guarded hover drone, both modelled in code (`vehicleModels.ts`) |
@@ -345,7 +353,7 @@ flowchart TD
 | `src/editor/` | In-browser level editor, brushes, tools, panels, and serialization |
 | `src/ui/` | HUD, loading screen, menus, and debug panel |
 | `src/systems/` | Runtime feature systems registered by `src/Game.ts` |
-| `public/assets/` | Models, HDR environments, sprites, and other static assets |
+| `public/assets/` | The character model, HDR environments, and colour-grading LUTs |
 | `tests/` | Playwright browser coverage and screenshot-oriented verification |
 
 Path aliases such as `@core`, `@character`, `@creatures`, `@portals`, and `@renderer` are configured in `tsconfig.json` and `vite.config.ts` for every top-level domain under `src/`.
@@ -408,10 +416,7 @@ Two things are included only when the build runs on Vercel (the build sets `VERC
 
 - Universal Animation Library and Universal Animation Library 2 animation packs by Quaternius (CC0 1.0)
 - HDR environments from Poly Haven (CC0)
-- Cloud lightning model by Kyyy_24 (CC BY 4.0)
-- Smoke particle textures by Kenney (CC0)
 - Fredoka and Nunito typefaces (SIL Open Font License 1.1), packaged by Fontsource
-- Fire effect inspired by the Shadertoy "Night Campfire" by Maurogik
 
 ## 📄 License
 
