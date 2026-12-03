@@ -80,23 +80,17 @@ Every image is the running game, captured at 1600x900 on the WebGPU renderer.
 | ![Warp Rings station](docs/readme/station-warp-rings.webp) | ![The level editor on its starter scene](docs/readme/level-editor.webp) |
 | Paired rings show a live view of the other side. Your momentum carries through. | A new level opens on a playable starter scene. |
 
-<details>
-<summary><b>More screenshots:</b> creatures, vehicles, materials, the whole showcase, the main menu</summary>
-
-<br>
-
 | Creature Garden station | Vehicles |
 |---|---|
 | ![Creature Garden station](docs/readme/station-creature-garden.webp) | ![Driving the wind-up buggy](docs/readme/station-vehicles.webp) |
 | Critters wander and flee on a navmesh. Stomp a chomper to flatten it, or bounce off the mushroom caps. | A wind-up buggy and a hover drone, both driveable and both modelled in code. |
 
-![The materials station: ten toy finishes on turntables, from a gummy cube to a magma core](docs/readme/station-materials.webp)
+| Materials | Main menu |
+|---|---|
+| ![The materials station: ten toy finishes on turntables, from a gummy cube to a magma core](docs/readme/station-materials.webp) | ![Kinema main menu](docs/readme/main-menu.webp) |
+| Ten toy finishes on turntables, from a gummy cube to a magma core. | Play the level, open the sandbox, or build your own. |
 
 ![The showcase corridor from above: fourteen feature stations in a row](docs/readme/showcase-overview.webp)
-
-![Kinema main menu](docs/readme/main-menu.webp)
-
-</details>
 
 ## ✨ What you get
 
